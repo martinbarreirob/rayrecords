@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import type { Editor } from '@tiptap/core';
 import { ScrollFade } from './scroll-fade';
+import { ScrollMore } from './scroll-more';
 
 /** How the text is shown: formatted, or as its Markdown source to write it. */
 type MarkdownMode = 'view' | 'edit';
@@ -33,7 +34,7 @@ type MarkdownMode = 'view' | 'edit';
  */
 @Component({
   selector: 'app-markdown-editor',
-  imports: [ScrollFade],
+  imports: [ScrollFade, ScrollMore],
   host: { '[class.grows]': '!scrolls()' },
   styles: `
     @use './breakpoints' as bp;
@@ -95,10 +96,10 @@ type MarkdownMode = 'view' | 'edit';
       mask-image: none;
     }
 
-    /* Air under the last line, so it is never read or written against the edge. */
+    /* A little air under the last line; the strip with the three dots under the box gives the rest. */
     .box,
     .source {
-      padding-bottom: var(--space-7);
+      padding-bottom: var(--space-2);
     }
 
     .box {
@@ -263,7 +264,7 @@ type MarkdownMode = 'view' | 'edit';
       </div>
     </div>
 
-    <div #body class="body" appScrollFade [class.writing]="mode() === 'edit'">
+    <div #body #fade="scrollFade" class="body" appScrollFade [class.writing]="mode() === 'edit'">
       @if (mode() === 'edit') {
         <textarea
           #source
@@ -291,6 +292,10 @@ type MarkdownMode = 'view' | 'edit';
         }
       </div>
     </div>
+
+    @if (scrolls()) {
+      <app-scroll-more [of]="fade" />
+    }
   `,
 })
 export class MarkdownEditor {

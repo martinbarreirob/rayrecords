@@ -70,18 +70,25 @@ describe('ItemSidebar', () => {
     };
   }
 
-  it('is a modal with the title and the description on the left and the properties on the right', () => {
+  it('is a modal with the title, its properties and buttons under it, and then the description', () => {
     const fixture = setup();
     const panel = el(fixture).querySelector('.panel')!;
-    expect(panel.querySelector('.main textarea.title')).not.toBeNull();
-    expect(panel.querySelector('.main app-markdown-editor.description')).not.toBeNull();
+    const blocks = [...panel.querySelector('.content')!.children];
+    expect(blocks.map((block) => block.classList[0])).toEqual(['head', 'props', 'description']);
     expect(panel.querySelector<HTMLTextAreaElement>('textarea.title')!.value).toBe(
       'Reserva online',
     );
     expect(description(fixture).value()).toBe('Probar con el calendario');
     const props = panel.querySelector('.props')!;
-    const labels = [...props.querySelectorAll('.label')].map((l) => l.textContent!.trim());
-    expect(labels).toEqual(['Properties', 'Etiquetas']);
+    // When it was created, state, priority and labels, in this order.
+    const meta = [...props.querySelector('.meta')!.children];
+    expect(meta.map((one) => one.textContent!.trim())).toEqual([
+      '4 nov 2026',
+      'En curso',
+      'Sin prioridad',
+      '',
+    ]);
+    expect(meta[3]!.getAttribute('aria-label')).toBe('Etiquetas');
     // The delete button is the last thing of the properties.
     expect(props.lastElementChild!.textContent!.trim()).toBe('Eliminar');
     expect(panel.getAttribute('role')).toBe('dialog');
@@ -134,7 +141,7 @@ describe('ItemSidebar', () => {
     title.focus();
     expect(document.activeElement).toBe(title);
     el(fixture)
-      .querySelector('.props .label')!
+      .querySelector('.props .created')!
       .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(document.activeElement).not.toBe(title);
     el(fixture).remove();
@@ -208,6 +215,7 @@ describe('ItemSidebar', () => {
       expect(chips[0]!.textContent).toContain('Por hacer');
       expect(chips[1]!.textContent).toContain('Sin prioridad');
       expect(root.querySelector('.props .btn.danger')).toBeNull();
+      expect(root.querySelector('.created')).toBeNull();
       root.remove();
     });
 
@@ -373,7 +381,7 @@ describe('ItemSidebar', () => {
     panel.click();
     expect(el(fixture).querySelector('.panel')!.classList).not.toContain('leaving');
     el(fixture)
-      .querySelector('.props .label')!
+      .querySelector('.props .created')!
       .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(panel);
     expect(closed).toBe(0);

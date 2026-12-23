@@ -2,6 +2,8 @@ import { DestroyRef, Directive, ElementRef, afterNextRender, inject, signal } fr
 
 /** Scrolled distances under this many pixels count as being at the edge. */
 const EDGE = 2;
+/** How much of what is in sight `down` moves: the last lines stay, to keep the place. */
+const STEP = 0.8;
 
 /**
  * Fades the top and bottom edges of a scrolling box while there is more content that way, so
@@ -11,6 +13,7 @@ const EDGE = 2;
  */
 @Directive({
   selector: '[appScrollFade]',
+  exportAs: 'scrollFade',
   host: {
     class: 'scroll-fade',
     '[class.fade-top]': 'top()',
@@ -22,7 +25,8 @@ export class ScrollFade {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly top = signal(false);
-  protected readonly bottom = signal(false);
+  /** There is more below. */
+  readonly bottom = signal(false);
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -39,6 +43,16 @@ export class ScrollFade {
         mutation.observe(this.element, { childList: true, subtree: true });
         destroyRef.onDestroy(() => mutation.disconnect());
       }
+    });
+  }
+
+  /** Goes down almost a screenful, or to the end when less is left. */
+  down(): void {
+    const still =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.element.scrollBy({
+      top: Math.round(this.element.clientHeight * STEP),
+      behavior: still ? 'auto' : 'smooth',
     });
   }
 

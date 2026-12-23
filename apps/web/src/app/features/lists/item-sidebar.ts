@@ -25,12 +25,15 @@ import {
 } from '@rayrecords/shared';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
+import { formatDate, formatDateTime } from '../../core/format';
 import { RefreshBus } from '../../core/refresh';
 import { COPY_FAILED, copyText } from '../../core/text-export';
 import { BottomSheet, type SheetState } from '../../core/ui/bottom-sheet';
 import { Dropdown } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
 import { MarkdownEditor } from '../../core/ui/markdown-editor';
+import { ScrollFade } from '../../core/ui/scroll-fade';
+import { ScrollMore } from '../../core/ui/scroll-more';
 import { injectIsPhone } from '../../core/ui/viewport';
 import { NoticeService } from '../../core/ui/notice.service';
 import { DRAFT_ID, columnHue, createRequest, hueStyle } from './board-logic';
@@ -50,9 +53,9 @@ const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select, a[href], [tabindex]:not([tabindex="-1"])';
 
 /**
- * A card of a board opened for editing, laid out like an issue in Linear: the title and the
- * description on the left, the properties on the right (state, labels, done, more details) and
- * the delete button at the very end. On a desktop it is a modal in the middle of the screen,
+ * A card of a board opened for editing, in one column: the title, under it its properties (when it
+ * was created, state, priority, labels) with the buttons that copy and delete it, and then the
+ * description, with air under it and three dots to go down while there is more. On a desktop it is a modal in the middle of the screen,
  * which closes with its X button, Escape or a click outside; on a phone it is a sheet that rises
  * from the bottom. The title and the description are saved when they lose the
  * focus and when it closes. The description is Markdown, with a switch between its source and
@@ -72,6 +75,8 @@ const FOCUSABLE =
     Icon,
     MarkdownEditor,
     PriorityIcon,
+    ScrollFade,
+    ScrollMore,
     StatusIcon,
   ],
   host: {
@@ -105,22 +110,24 @@ const FOCUSABLE =
         animation: pop-out 0.16s ease-in forwards;
       }
 
+      /*
+       * The title, the properties and the mode switch of the description stay in sight: only the
+       * text of the description scrolls (inside the editor), over the strip with the three dots.
+       */
       .content {
         flex: 1 1 auto;
-        grid-template-rows: minmax(0, 1fr);
         min-height: 0;
-      }
-
-      /*
-       * The title and the mode switch of the description stay in sight: only the text of the
-       * description scrolls (inside the editor), and the properties in their own column.
-       */
-      .main {
-        padding-bottom: 0;
+        padding: var(--space-5) var(--space-5) var(--space-2);
         overflow: hidden;
       }
 
-      /* Its text scrolls down to the edge of the panel, the scrollbar beside the properties. */
+      /* Many labels scroll in their place rather than push the description out. */
+      .meta {
+        max-height: 124px;
+        overflow-y: auto;
+      }
+
+      /* The scrollbar goes at the edge of the panel, away from the text. */
       .description {
         --editor-bleed: var(--space-5);
 
@@ -129,20 +136,8 @@ const FOCUSABLE =
       }
 
       .error {
-        margin-bottom: var(--space-5);
+        margin-bottom: var(--space-3);
       }
-
-      /* The close button heads the properties column. */
-      .props {
-        padding-top: var(--space-3);
-        overflow-y: auto;
-        overscroll-behavior: contain;
-      }
-    }
-
-    .props-head {
-      display: flex;
-      justify-content: flex-end;
     }
 
     @keyframes pop-in {
@@ -179,38 +174,44 @@ const FOCUSABLE =
     }
 
     .content {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 232px;
-      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .head {
+      display: flex;
+      flex: none;
+      align-items: flex-start;
+      gap: var(--space-3);
     }
 
     /*
      * No header over it: the title of the card is the first thing of the sheet. The sheet has a
-     * maximum height, so the whole card (title, description, properties) scrolls here.
+     * maximum height, so the whole card (title, properties, description) scrolls here.
      */
     .sheet-body {
       min-height: 0;
       scroll-padding-block: var(--space-6);
-      padding: 0 var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+      padding: 0 var(--space-4);
       overflow-y: auto;
       overscroll-behavior: contain;
+      /* The line being written is never dimmed. */
+      mask-image: none;
     }
 
-    .main {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-      min-width: 0;
-      padding: var(--space-5);
+    .sheet-more {
+      padding-block: var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
     }
 
     /* A long title wraps and grows down, never sideways. */
     .title {
       display: block;
-      flex: none;
-      width: 100%;
+      flex: 1 1 auto;
+      min-width: 0;
       margin: 0;
-      padding: var(--space-2) 0;
+      padding: var(--space-1) 0;
       border: 0;
       outline: 0;
       background: transparent;
@@ -231,61 +232,45 @@ const FOCUSABLE =
       min-height: 220px;
     }
 
+    /* Under the title: what the card is on the left, what can be done with it on the right. */
     .props {
+      display: flex;
+      flex: none;
+      align-items: flex-start;
+      gap: var(--space-2) var(--space-4);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--line-soft);
       color: color-mix(in srgb, var(--text) 72%, var(--muted));
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-5);
-      padding: var(--space-5) var(--space-4);
-      border-left: 1px solid var(--line);
-      background: var(--surface);
     }
 
-    .group {
+    .meta {
       display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1) var(--space-2);
+      min-width: 0;
     }
 
-    .label {
-      margin-bottom: var(--space-1);
-      color: var(--muted);
-      font-size: var(--text-xs);
-      font-weight: 500;
-    }
-
-    .option {
-      display: flex;
+    .created {
+      display: inline-flex;
       align-items: center;
       gap: var(--space-2);
-      width: 100%;
       min-height: var(--control-height);
-      padding: 0 var(--space-2);
-      border: 0;
-      border-radius: var(--radius-control);
-      background: transparent;
-      color: var(--text);
-      font: inherit;
+      margin-right: var(--space-1);
+      color: var(--muted);
       font-size: var(--text-sm);
-      text-align: left;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--row-hover);
-      }
-
-      &[aria-pressed='true'] {
-        background: var(--hue-soft, var(--surface));
-        color: var(--hue-text, var(--text));
-        font-weight: 500;
-      }
-
-      .tick {
-        margin-left: auto;
-      }
+      white-space: nowrap;
     }
 
-    /* The labels go one under the other, a little larger than on a card. */
+    .actions {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: var(--control-height);
+    }
+
     /* The labels fill the space there is, one after another, and the "+" comes last. */
     .tags {
       display: flex;
@@ -341,19 +326,6 @@ const FOCUSABLE =
       }
     }
 
-    /* A select that reads as a property: the value with its icon, the options open under it. */
-
-    .props-list app-dropdown {
-      align-self: flex-start;
-    }
-
-    .end {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      margin-top: auto;
-    }
-
     .no-priority {
       width: 1.2em;
       height: 1.2em;
@@ -373,41 +345,17 @@ const FOCUSABLE =
     }
 
     @include bp.below(tablet) {
-      .end .btn {
-        min-height: var(--touch-target);
-      }
-
-      .content {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .main {
-        padding: 0;
-      }
-
       .props {
-        gap: var(--space-4);
-        margin-top: var(--space-4);
-        padding: var(--space-4) 0 0;
-        border-top: 1px solid var(--line-soft);
-        border-left: 0;
-        background: transparent;
+        flex-direction: column;
       }
 
-      /* The state and the priority side by side, under their label. */
-      .props-list {
-        flex-flow: row wrap;
-        align-items: center;
-        gap: var(--space-1) var(--space-3);
+      .actions {
+        width: 100%;
 
-        .label {
-          flex: 1 1 100%;
-          margin-bottom: 0;
+        .btn {
+          flex: 1 1 0;
+          min-height: var(--touch-target);
         }
-      }
-
-      .option {
-        min-height: var(--touch-target);
       }
 
       .title {
@@ -418,7 +366,7 @@ const FOCUSABLE =
   template: `
     <ng-template #content>
       <div class="content" (mousedown)="releaseFocus($event)">
-        <div class="main">
+        <div class="head">
           <textarea
             #titleInput
             class="title"
@@ -432,39 +380,26 @@ const FOCUSABLE =
             (keydown.enter)="descriptionInput.focus(); $event.preventDefault()"
             (blur)="commit(); titleInput.value = title()"
           ></textarea>
-
-          <app-markdown-editor
-            #descriptionInput
-            class="description"
-            label="Descripción"
-            placeholder="Añade una descripción: detalles, enlaces, lo que haga falta…"
-            [scrolls]="!phone()"
-            [value]="text()"
-            (valueChange)="text.set($event)"
-            (blurred)="commit()"
-          />
-
-          @if (error(); as message) {
-            <p class="alert error" role="alert">{{ message }}</p>
+          @if (!phone()) {
+            <button
+              type="button"
+              class="btn ghost icon close"
+              aria-label="Cerrar"
+              title="Cerrar (Esc)"
+              (click)="close($event)"
+            >
+              <app-icon name="x" />
+            </button>
           }
         </div>
 
         <div class="props">
-          @if (!phone()) {
-            <div class="props-head">
-              <button
-                type="button"
-                class="btn ghost icon close"
-                aria-label="Cerrar"
-                title="Cerrar (Esc)"
-                (click)="close($event)"
-              >
-                <app-icon name="x" />
-              </button>
-            </div>
-          }
-          <div class="group props-list">
-            <span class="label">Properties</span>
+          <div class="meta" role="group" aria-label="Propiedades">
+            @if (!draft()) {
+              <span class="created" [title]="'Creada el ' + createdAt()">
+                <app-icon name="calendar" />{{ createdOn() }}
+              </span>
+            }
             <app-dropdown label="Cambiar el estado">
               <span trigger [class]="'choice hue-' + state().hue" [style]="state().style">
                 <app-status-icon [kind]="state().icon" />{{ state().label }}
@@ -514,11 +449,7 @@ const FOCUSABLE =
                 }
               </div>
             </app-dropdown>
-          </div>
-
-          <div class="group">
-            <span class="label" id="labels-label">Etiquetas</span>
-            <div class="tags" role="list" aria-labelledby="labels-label">
+            <div class="tags" role="list" aria-label="Etiquetas">
               @for (tag of item().tags; track tag) {
                 <span class="tag-chip" role="listitem"
                   >{{ tag }}
@@ -558,22 +489,42 @@ const FOCUSABLE =
               }
             </div>
           </div>
-
-          <div class="end">
+          <div class="actions">
             @if (list() && title().trim()) {
-              <button type="button" class="btn" data-copy (click)="copy()">
+              <button
+                type="button"
+                class="btn sm"
+                data-copy
+                title="Copiar la tarjeta como texto"
+                (click)="copy()"
+              >
                 <app-icon [name]="copied() ? 'check' : 'copy'" />
-                {{ copied() ? 'Copiado' : 'Copiar como texto' }}
+                {{ copied() ? 'Copiado' : 'Copiar' }}
               </button>
             }
             @if (!draft()) {
-              <button type="button" class="btn danger" (click)="remove.emit()">
+              <button type="button" class="btn sm danger" (click)="remove.emit()">
                 <app-icon name="trash" />
                 Eliminar
               </button>
             }
           </div>
         </div>
+
+        <app-markdown-editor
+          #descriptionInput
+          class="description"
+          label="Descripción"
+          placeholder="Añade una descripción: detalles, enlaces, lo que haga falta…"
+          [scrolls]="!phone()"
+          [value]="text()"
+          (valueChange)="text.set($event)"
+          (blurred)="commit()"
+        />
+
+        @if (error(); as message) {
+          <p class="alert error" role="alert">{{ message }}</p>
+        }
       </div>
     </ng-template>
 
@@ -584,9 +535,10 @@ const FOCUSABLE =
         bare
         [(state)]="sheet"
       >
-        <div class="sheet-body">
+        <div class="sheet-body" appScrollFade #fade="scrollFade">
           <ng-container *ngTemplateOutlet="content" />
         </div>
+        <app-scroll-more class="sheet-more" [of]="fade" />
       </app-bottom-sheet>
     } @else {
       <div
@@ -656,6 +608,8 @@ export class ItemSidebar {
   /** The press that ends in a click on the backdrop started on it too (not a selection dragged out). */
   private pressedOutside = false;
   protected readonly priority = computed(() => priorityOf(this.item()));
+  protected readonly createdOn = computed(() => formatDate(this.item().createdAt));
+  protected readonly createdAt = computed(() => formatDateTime(this.item().createdAt));
   protected readonly labels = PRIORITY_LABELS;
   protected readonly priorityOptions: { value: Priority | null; label: string }[] = [
     { value: null, label: 'Sin prioridad' },
