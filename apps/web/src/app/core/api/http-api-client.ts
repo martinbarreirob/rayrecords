@@ -41,6 +41,7 @@ import type {
   ImportResult,
   Item,
   List,
+  ListLabel,
   ListsLayout,
   LoginInput,
   Manufacturer,
@@ -188,6 +189,10 @@ export class HttpApiClient extends ApiClient {
 
   override updateList(id: string, input: UpdateList): Observable<List> {
     return this.http.patch<List>(`/api/lists/${id}`, input);
+  }
+
+  override saveListLabel(id: string, label: ListLabel): Observable<List> {
+    return this.http.put<List>(`/api/lists/${id}/labels`, label);
   }
 
   override archivedLists(): Observable<List[]> {

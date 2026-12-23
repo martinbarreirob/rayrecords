@@ -1,5 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import type { Extra, FieldDef, Item, List } from '@rayrecords/shared';
+import { labelDot } from './label-logic';
 import { FormsModule } from '@angular/forms';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TableModule } from 'primeng/table';
@@ -45,10 +46,8 @@ import { Icon } from '../../core/ui/icon';
       text-decoration: line-through;
     }
 
-    .done .tag-chip {
-      --hue: var(--muted);
-      --hue-soft: var(--surface-2);
-      --hue-text: var(--muted);
+    .done .label-dot {
+      --label: var(--label-grey);
     }
 
     .done .link-icon {
@@ -222,7 +221,7 @@ import { Icon } from '../../core/ui/icon';
                   }
                 }
                 @for (tag of item.tags; track tag) {
-                  <span [class]="'tag-chip'">{{ tag }}</span>
+                  <span class="tag-chip"><span [class]="dot(tag)"></span>{{ tag }}</span>
                 }
               </span>
             </td>
@@ -244,7 +243,7 @@ import { Icon } from '../../core/ui/icon';
             <td class="col-opt">
               <span class="tags">
                 @for (tag of item.tags; track tag) {
-                  <span [class]="'tag-chip'">{{ tag }}</span>
+                  <span class="tag-chip"><span [class]="dot(tag)"></span>{{ tag }}</span>
                 }
               </span>
             </td>
@@ -282,6 +281,7 @@ import { Icon } from '../../core/ui/icon';
 })
 export class ListTable {
   readonly list = input.required<List>();
+  protected readonly dot = (tag: string) => labelDot(this.list().labels, tag);
   readonly items = input.required<Item[]>();
 
   readonly edit = output<Item>();

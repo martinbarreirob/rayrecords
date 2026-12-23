@@ -39,6 +39,7 @@ import type {
   ImportResult,
   Item,
   List,
+  ListLabel,
   ListsLayout,
   LoginInput,
   Manufacturer,
@@ -180,6 +181,8 @@ export abstract class ApiClient {
   abstract lists(): Observable<List[]>;
   abstract createList(input: CreateList): Observable<List>;
   abstract updateList(id: string, input: UpdateList): Observable<List>;
+  /** Keeps a label in the list, or changes the colour of the one with that name. */
+  abstract saveListLabel(id: string, label: ListLabel): Observable<List>;
   /** Archived lists, most recently edited first. */
   abstract archivedLists(): Observable<List[]>;
   /** Deletes the list with its items (and their history). */

@@ -17,7 +17,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import type { BoardColumn, Extra, FieldDef, Item, MoveItem } from '@rayrecords/shared';
+import type { BoardColumn, Extra, FieldDef, Item, ListLabel, MoveItem } from '@rayrecords/shared';
 import {
   columnHue,
   hueStyle,
@@ -31,6 +31,7 @@ import {
   todayLocal,
 } from './board-logic';
 import { formatField } from './field-format';
+import { labelDot } from './label-logic';
 import { Icon } from '../../core/ui/icon';
 import { FitViewport } from '../../core/ui/fit-viewport';
 import { ScrollFade } from '../../core/ui/scroll-fade';
@@ -202,10 +203,8 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
       }
     }
 
-    .done .tag-chip {
-      --hue: var(--muted);
-      --hue-soft: var(--surface-2);
-      --hue-text: var(--muted);
+    .done .label-dot {
+      --label: var(--label-grey);
     }
 
     .kbody {
@@ -517,14 +516,16 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
                           <span class="tag-chip">{{ badge }}</span>
                         }
                         @for (tag of meta.tags; track tag) {
-                          <span class="tag-chip">{{ tag }}</span>
+                          <span class="tag-chip"><span [class]="dot(tag)"></span>{{ tag }}</span>
                         }
                         @if (meta.more.length > 0) {
                           <span class="tag-chip more" [attr.aria-label]="meta.more.join(', ')"
                             >+{{ meta.more.length }}
                             <span class="pop" aria-hidden="true">
                               @for (tag of meta.more; track tag) {
-                                <span class="tag-chip">{{ tag }}</span>
+                                <span class="tag-chip"
+                                  ><span [class]="dot(tag)"></span>{{ tag }}</span
+                                >
                               }
                             </span>
                           </span>
@@ -580,6 +581,9 @@ export class ListBoard {
   readonly columns = input.required<BoardColumn[]>();
   readonly items = input.required<Item[]>();
   readonly fieldDefs = input<FieldDef[]>([]);
+  /** The labels kept in the list: the colour of the dot of each one. */
+  readonly labels = input<readonly ListLabel[]>([]);
+  protected readonly dot = (tag: string) => labelDot(this.labels(), tag);
   /** The card whose detail is open: it is the one shown as selected. */
   readonly openId = input<string | null>(null);
 

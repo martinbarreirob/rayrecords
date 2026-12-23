@@ -12,6 +12,7 @@ export function toList(doc: ListDoc): List {
     ...(doc.captureAlias !== undefined && { captureAlias: doc.captureAlias }),
     fieldDefs: doc.fieldDefs,
     ...(doc.board !== undefined && { board: doc.board }),
+    ...(doc.labels !== undefined && { labels: doc.labels }),
     order: doc.order,
     archived: doc.archived,
     createdAt: doc.createdAt.toISOString(),

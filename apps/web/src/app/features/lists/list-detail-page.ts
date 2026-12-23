@@ -38,6 +38,7 @@ import {
 } from './board-logic';
 import { exportFileName, itemsToCsv, itemsToText } from './export-logic';
 import { ItemDialog } from './item-dialog';
+import { labelDot } from './label-logic';
 import { ItemSidebar } from './item-sidebar';
 import { ListBoard, type BoardMove } from './list-board';
 import { ListSettings } from './list-settings';
@@ -356,10 +357,10 @@ const EXPORTS: readonly ExportOption[] = [
               appendTo="body"
             >
               <ng-template #selectedItem let-label>
-                <span class="tag-chip">{{ label }}</span>
+                <span class="tag-chip"><span [class]="dot(label)"></span>{{ label }}</span>
               </ng-template>
               <ng-template #item let-label>
-                <span class="tag-chip">{{ label }}</span>
+                <span class="tag-chip"><span [class]="dot(label)"></span>{{ label }}</span>
               </ng-template>
             </p-select>
           }
@@ -391,6 +392,7 @@ const EXPORTS: readonly ExportOption[] = [
               [items]="items"
               [openId]="openId()"
               [fieldDefs]="list.fieldDefs"
+              [labels]="list.labels ?? []"
               (move)="move($event)"
               (create)="newCard($event)"
               (open)="openCard($event.id)"
@@ -419,6 +421,7 @@ const EXPORTS: readonly ExportOption[] = [
             <app-item-sidebar
               [item]="card"
               [list]="list"
+              [usedTags]="knownTags()"
               [columns]="board.columns"
               (moveTo)="moveCard(card, $event)"
               (remove)="askRemove(card)"
@@ -505,6 +508,7 @@ export class ListDetailPage {
   protected readonly knownTags = computed(() =>
     [...new Set((this.items() ?? []).flatMap((item) => item.tags))].sort(),
   );
+  protected readonly dot = (tag: string) => labelDot(this.list()?.labels, tag);
   /** What the search box and the label filter leave. */
   protected readonly visible = computed(() => {
     const items = this.items();

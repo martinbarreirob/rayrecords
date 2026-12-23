@@ -21,6 +21,7 @@ import {
   type Extra,
   type Item,
   type List,
+  type ListLabel,
   type UpdateItem,
 } from '@rayrecords/shared';
 import { ApiClient } from '../../core/api/api-client';
@@ -38,6 +39,8 @@ import { injectIsPhone } from '../../core/ui/viewport';
 import { NoticeService } from '../../core/ui/notice.service';
 import { DRAFT_ID, columnHue, createRequest, hueStyle } from './board-logic';
 import { itemToText } from './export-logic';
+import { labelDot, labelOptions } from './label-logic';
+import { LabelPicker } from './label-picker';
 import { PriorityIcon } from './priority-icon';
 import { StatusIcon, columnIcon } from './status-icon';
 import {
@@ -73,6 +76,7 @@ const FOCUSABLE =
     Dropdown,
     BottomSheet,
     Icon,
+    LabelPicker,
     MarkdownEditor,
     PriorityIcon,
     ScrollFade,
@@ -81,6 +85,7 @@ const FOCUSABLE =
   ],
   host: {
     '(document:keydown.escape)': 'escape($event)',
+    '(document:keydown.l)': 'openLabels($event)',
   },
   styles: `
     @use '../../core/ui/breakpoints' as bp;
@@ -276,38 +281,13 @@ const FOCUSABLE =
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--space-2);
+      gap: var(--space-1);
     }
 
     .tags .tag-chip {
-      padding: 2px var(--space-1) 2px var(--space-3);
-      border-radius: var(--radius-pill);
+      padding: 1px var(--space-1) 1px var(--space-2);
       color: inherit;
-      font-size: var(--text-sm);
-    }
-
-    .add-tag {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 26px;
-      height: 26px;
-      padding: 0;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-pill);
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--row-hover);
-      }
-    }
-
-    .tag-input {
-      width: 150px;
-      min-height: 28px;
-      padding-block: 0;
+      font-size: var(--text-xs);
     }
 
     /* The chip is the shared .tag-chip; the button takes the place of its end. */
@@ -450,43 +430,24 @@ const FOCUSABLE =
               </div>
             </app-dropdown>
             <div class="tags" role="list" aria-label="Etiquetas">
-              @for (tag of item().tags; track tag) {
+              @for (tag of tags(); track tag) {
                 <span class="tag-chip" role="listitem"
-                  >{{ tag }}
+                  ><span [class]="dot(tag)"></span>{{ tag }}
                   <button
                     type="button"
                     [attr.aria-label]="'Quitar la etiqueta ' + tag"
-                    (click)="removeTag(tag)"
+                    (click)="toggleTag(tag)"
                   >
                     <app-icon name="x" />
                   </button>
                 </span>
               }
-              @if (addingTag()) {
-                <input
-                  #tagInput
-                  class="input tag-input"
-                  type="text"
-                  autocomplete="off"
-                  maxlength="40"
-                  aria-label="Añadir etiqueta"
-                  placeholder="Etiqueta y Intro"
-                  (keydown.enter)="
-                    addTag(tagInput.value); tagInput.value = ''; $event.preventDefault()
-                  "
-                  (keydown.escape)="stopAddTag($event)"
-                  (blur)="addingTag.set(false)"
-                />
-              } @else {
-                <button
-                  type="button"
-                  class="add-tag"
-                  aria-label="Añadir etiqueta"
-                  (click)="addingTag.set(true)"
-                >
-                  <app-icon name="plus" />
-                </button>
-              }
+              <app-label-picker
+                [selected]="tags()"
+                [options]="labelOptions()"
+                (toggled)="toggleTag($event)"
+                (saved)="saveLabel($event)"
+              />
             </div>
           </div>
           <div class="actions">
@@ -573,6 +534,8 @@ export class ItemSidebar {
   readonly columns = input<BoardColumn[]>([]);
   /** The list of the card; with it the card can be copied as text. */
   readonly list = input<List>();
+  /** The labels the cards of the list carry, kept with a colour or not. */
+  readonly usedTags = input<readonly string[]>([]);
 
   readonly moveTo = output<string>();
   readonly remove = output<void>();
@@ -596,12 +559,25 @@ export class ItemSidebar {
     computation: () => false,
   });
   protected readonly titleMax = ITEM_TITLE_MAX;
-  /** The field to type a new label shows after pressing the "+" button. */
-  protected readonly addingTag = signal(false);
+  /** Changes of the labels on their way to the API. */
+  private savingTags = 0;
+  /** The labels of the card, as they are being changed: a reload halfway does not undo them. */
+  protected readonly tags = linkedSignal<Item, string[]>({
+    source: () => this.item(),
+    computation: (item, previous) =>
+      previous && this.savingTags > 0 && previous.source.id === item.id
+        ? previous.value
+        : item.tags,
+  });
+  /** What the menu of labels offers: the ones kept in the list and any other its cards use. */
+  protected readonly labelOptions = computed(() =>
+    labelOptions(this.list()?.labels, [...this.usedTags(), ...this.tags()]),
+  );
+  protected readonly dot = (tag: string) => labelDot(this.list()?.labels, tag);
   /** The panel is sliding out: it tells its owner once it is gone. */
   protected readonly leaving = signal(false);
   private leaveTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly tagField = viewChild<ElementRef<HTMLInputElement>>('tagInput');
+  private readonly labelPicker = viewChild(LabelPicker);
   private readonly titleField = viewChild<ElementRef<HTMLTextAreaElement>>('titleInput');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -641,8 +617,6 @@ export class ItemSidebar {
     effect(() => {
       if (this.sheet() === 'closed') untracked(() => this.closed.emit());
     });
-    // The field takes the focus as soon as it appears.
-    effect(() => this.tagField()?.nativeElement.focus());
     // A new card starts with the cursor in its title.
     effect(() => {
       const field = this.titleField()?.nativeElement;
@@ -764,20 +738,43 @@ export class ItemSidebar {
     }
   }
 
-  protected addTag(value: string): void {
-    const tag = value.trim().toLowerCase().slice(0, 40);
-    const tags = this.item().tags;
-    if (!tag || tags.includes(tag)) return;
-    this.patch(this.item().id, { tags: [...tags, tag] });
+  /** Puts a label on the card, or takes it off if it has it. */
+  protected toggleTag(tag: string): void {
+    const tags = this.tags();
+    this.setTags(tags.includes(tag) ? tags.filter((one) => one !== tag) : [...tags, tag]);
   }
 
-  protected stopAddTag(event: Event): void {
-    event.stopPropagation();
-    this.addingTag.set(false);
+  /** Keeps a label with its colour in the list and, when the card does not have it, puts it on. */
+  protected saveLabel(label: ListLabel & { add: boolean }): void {
+    const list = this.list();
+    if (!list) return;
+    const { name, color, add } = label;
+    const id = this.item().id;
+    this.api.saveListLabel(list.id, { name, color }).subscribe({
+      next: () => {
+        this.error.set('');
+        this.bus.changed();
+        // The card may have been changed for another meanwhile.
+        if (add && this.item().id === id && !this.tags().includes(name)) this.toggleTag(name);
+      },
+      error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+    });
   }
 
-  protected removeTag(tag: string): void {
-    this.patch(this.item().id, { tags: this.item().tags.filter((t) => t !== tag) });
+  /** The labels show at once; several in a row are saved each over the one before. */
+  private setTags(tags: string[]): void {
+    this.tags.set(tags);
+    if (!this.draft()) this.savingTags++;
+    this.patch(this.item().id, { tags });
+  }
+
+  /** «L» opens the labels, unless something is being typed. */
+  protected openLabels(event: Event): void {
+    const target = event.target as HTMLElement;
+    if (target !== document.body && !this.host.nativeElement.contains(target)) return;
+    if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    event.preventDefault();
+    this.labelPicker()?.show();
   }
 
   /** Saves a change of the card and tells the other screens; `onSaved` runs when it went through. */
@@ -795,11 +792,18 @@ export class ItemSidebar {
     }
     this.api.updateItem(id, update).subscribe({
       next: () => {
+        if (update.tags) this.savingTags--;
         onSaved?.();
         this.error.set('');
         this.bus.changed();
       },
-      error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+      error: (error: unknown) => {
+        if (update.tags) {
+          this.savingTags--;
+          this.tags.set(this.item().tags);
+        }
+        this.error.set(apiErrorMessage(error));
+      },
     });
   }
 

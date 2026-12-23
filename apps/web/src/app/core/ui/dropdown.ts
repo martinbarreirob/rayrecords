@@ -238,7 +238,8 @@ export class Dropdown {
     const above = rect.top - GAP - EDGE;
     // What its content asks for, whatever height it was given before, up to the most a menu takes.
     const frame = panel.offsetHeight - panel.clientHeight;
-    const wanted = Math.min(panel.scrollHeight + frame, MAX_HEIGHT, window.innerHeight * 0.6);
+    const most = Math.min(MAX_HEIGHT, window.innerHeight * 0.6);
+    const wanted = Math.min(panel.scrollHeight + frame, most);
     const up = wanted > below && above > below;
     this.position.set({
       top: up ? null : rect.bottom + GAP,
@@ -250,8 +251,19 @@ export class Dropdown {
           window.innerWidth - panel.offsetWidth - EDGE,
         ),
       ),
-      height: Math.min(wanted, Math.max(MIN_HEIGHT, up ? above : below)),
+      // The room there is, not what the content takes now: it may grow with the menu open.
+      height: Math.min(most, Math.max(MIN_HEIGHT, up ? above : below)),
     });
+  }
+
+  /** Opens the menu from outside (a keyboard shortcut); already open, it stays. */
+  show(): void {
+    if (!this.open()) this.toggle();
+  }
+
+  /** Gives the focus back to the button, once what had it in the menu is gone. */
+  focus(): void {
+    this.trigger()?.nativeElement.focus({ preventScroll: true });
   }
 
   close(): void {

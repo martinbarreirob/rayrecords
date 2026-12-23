@@ -1,6 +1,13 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import type { BoardColumn, CreateItem, Item, List, UpdateItem } from '@rayrecords/shared';
+import type {
+  BoardColumn,
+  CreateItem,
+  Item,
+  List,
+  ListLabel,
+  UpdateItem,
+} from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { MarkdownEditor } from '../../core/ui/markdown-editor';
@@ -30,14 +37,20 @@ const columns: BoardColumn[] = [
 describe('ItemSidebar', () => {
   let updates: { id: string; input: UpdateItem }[];
   let creates: CreateItem[];
+  let labels: ListLabel[];
 
   function setup(shown: Item = item, attached = false): ComponentFixture<ItemSidebar> {
     updates = [];
     creates = [];
+    labels = [];
     const api = {
       createItem: (input: CreateItem) => {
         creates.push(input);
         return of({ ...item, ...input, id: 'c'.repeat(24) } as unknown as Item);
+      },
+      saveListLabel: (_id: string, label: ListLabel) => {
+        labels.push(label);
+        return of({} as List);
       },
       updateItem: (id: string, input: UpdateItem) => {
         updates.push({ id, input });
@@ -190,16 +203,114 @@ describe('ItemSidebar', () => {
     expect(updates[0]!.input.title).toBe('Reserva online nueva');
   });
 
-  it('a plus button at the end of the labels shows the field to add one', async () => {
-    const fixture = setup();
-    const root = el(fixture);
-    expect(root.querySelector('input[aria-label="Añadir etiqueta"]')).toBeNull();
-    root.querySelector<HTMLElement>('button.add-tag')!.click();
-    fixture.detectChanges();
-    const input = root.querySelector<HTMLInputElement>('input[aria-label="Añadir etiqueta"]')!;
-    input.value = ' Urgente ';
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(updates).toEqual([{ id: item.id, input: { tags: ['urgente'] } }]);
+  describe('labels', () => {
+    const list = {
+      id: item.listId,
+      name: 'Web',
+      fieldDefs: [],
+      board: { columns },
+      labels: [{ name: 'urgente', color: 'red' }],
+    } as unknown as List;
+
+    function open(tags: string[] = ['web']) {
+      const fixture = setup({ ...item, tags }, true);
+      fixture.componentRef.setInput('list', list);
+      fixture.componentRef.setInput('usedTags', ['web', 'api']);
+      fixture.detectChanges();
+      // «L» opens the menu.
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }));
+      fixture.detectChanges();
+      const input = document.querySelector<HTMLInputElement>('.menu input')!;
+      return {
+        fixture,
+        rows: () =>
+          [...document.querySelectorAll<HTMLElement>('.menu .row')].map((row) =>
+            row.querySelector('.name')!.textContent!.trim(),
+          ),
+        row: (name: string) =>
+          [...document.querySelectorAll<HTMLElement>('.menu .row')].find((row) =>
+            row.textContent!.includes(name),
+          )!,
+        type: (text: string) => {
+          input.value = text;
+          input.dispatchEvent(new Event('input'));
+          fixture.detectChanges();
+        },
+        press: (key: string) => {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+          fixture.detectChanges();
+        },
+        chips: () =>
+          [...el(fixture).querySelectorAll('.tags .tag-chip')].map((c) => c.textContent!.trim()),
+      };
+    }
+
+    afterEach(() => document.body.replaceChildren());
+
+    it('offers the ones of the card first and then the rest of the list, each with its colour', () => {
+      const menu = open();
+      expect(menu.rows()).toEqual(['web', 'api', 'urgente']);
+      expect(menu.row('web').getAttribute('aria-selected')).toBe('true');
+      expect(menu.row('urgente').querySelector('.label-dot')!.classList).toContain('label-red');
+      expect(menu.row('api').querySelector('.label-dot')!.classList).toContain('label-grey');
+    });
+
+    it('ticks several on and off without closing, each saved over the one before', () => {
+      const menu = open();
+      menu.row('urgente').click();
+      menu.fixture.detectChanges();
+      menu.row('web').click();
+      menu.fixture.detectChanges();
+      // They keep their place while the menu is open.
+      expect(menu.rows()).toEqual(['web', 'api', 'urgente']);
+      expect(updates.map((u) => u.input.tags)).toEqual([['web', 'urgente'], ['urgente']]);
+      expect(menu.chips()).toEqual(['urgente']);
+    });
+
+    it('creates what was typed after asking for its colour, and puts it on the card', () => {
+      const menu = open();
+      menu.type(' Diseño ');
+      expect(menu.rows()).toEqual(['Crear etiqueta: «diseño»']);
+      menu.press('Enter');
+      expect(menu.rows()).toHaveLength(9);
+      expect(labels).toEqual([]);
+      menu.type('naran');
+      menu.press('Enter');
+      expect(labels).toEqual([{ name: 'diseño', color: 'orange' }]);
+      expect(updates.map((u) => u.input)).toEqual([{ tags: ['web', 'diseño'] }]);
+      expect(document.querySelector('.menu .row')).toBeNull();
+    });
+
+    it('goes back from the colours with Escape, and out with another, the card still open', () => {
+      const menu = open();
+      menu.type('nueva');
+      menu.press('Enter');
+      menu.press('Escape');
+      expect(menu.rows()).toEqual(['web', 'api', 'urgente']);
+      menu.press('Escape');
+      expect(document.querySelector('.menu .row')).toBeNull();
+      expect(el(menu.fixture).querySelector('.panel')!.classList).not.toContain('leaving');
+    });
+
+    it('changes the colour of a label without touching the card', () => {
+      const menu = open();
+      menu.row('api').querySelector<HTMLElement>('.recolor')!.click();
+      menu.fixture.detectChanges();
+      menu.row('Verde').click();
+      menu.fixture.detectChanges();
+      expect(labels).toEqual([{ name: 'api', color: 'green' }]);
+      expect(updates).toEqual([]);
+      expect(menu.rows()).toEqual(['web', 'api', 'urgente']);
+    });
+
+    it('does not open with an L typed in the title', () => {
+      const fixture = setup(item, true);
+      el(fixture)
+        .querySelector('textarea.title')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }));
+      fixture.detectChanges();
+      expect(document.querySelector('app-dropdown [aria-expanded="true"]')).toBeNull();
+    });
   });
 
   describe('a new card', () => {

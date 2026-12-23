@@ -91,6 +91,16 @@
   --hue-teal: #1f9aa8;
   --hue-teal-soft: #e0f4f6;
   --hue-teal-text: #0e6b76;
+  // Colours of a label: only its dot carries them, so they need no soft nor text tone.
+  --label-grey: #6b6f76;
+  --label-red: #eb5757;
+  --label-orange: #f2914a;
+  --label-yellow: #e6b100;
+  --label-green: #27a644;
+  --label-teal: #00b0c2;
+  --label-blue: #1f6fe0;
+  --label-purple: #5e6ad2;
+  --label-pink: #ee72b1;
   --text: #2f2f2f;
   --muted: #737373;
   --accent: #2b2b2b;
@@ -143,6 +153,9 @@
   --hue-teal: #5cc6d3;
   --hue-teal-soft: #123036;
   --hue-teal-text: #8ddbe5;
+  --label-grey: #95999f;
+  --label-blue: #4c91f2;
+  --label-purple: #7f8aec;
   --text: #d8d8d8;
   --muted: #9a9a9a;
   --accent: #ededed;

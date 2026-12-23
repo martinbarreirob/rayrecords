@@ -712,7 +712,7 @@
   }
 }
 
-/* A label: always grey (soft background, near-black text, thin border) and small. */
+/* A label: small and white with a thin border; only its dot (`.label-dot`) has colour. */
 .tag-chip {
   display: inline-flex;
   align-items: center;
@@ -720,12 +720,27 @@
   padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--surface-2);
+  background: var(--surface);
   color: color-mix(in srgb, var(--text) 55%, var(--muted));
   font-size: 11px;
   font-weight: 400;
   line-height: 1.55;
   white-space: nowrap;
+}
+
+/* The colour of a label: `class="label-dot label-red"`; without one it is grey. */
+.label-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--label, var(--label-grey));
+}
+
+@each $name in 'grey', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink' {
+  .label-#{$name} {
+    --label: var(--label-#{$name});
+  }
 }
 
 /* External link as an icon next to a title (no button or text). */

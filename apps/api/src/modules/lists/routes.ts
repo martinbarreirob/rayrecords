@@ -1,6 +1,8 @@
 import {
   CreateListSchema,
+  ListLabelSchema,
   ListSchema,
+  MAX_LIST_LABELS,
   ListsLayoutSchema,
   ObjectIdString,
   UpdateListSchema,
@@ -171,6 +173,43 @@ export const listsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       if (!doc) throw new ApiError(404, 'not_found', 'La lista no existe');
       return toList(doc);
+    },
+  );
+
+  /**
+   * Keeps a label in the list, or gives a new colour to the one with that name. One label at a time
+   * and in the database itself, so two saved at once are both kept.
+   */
+  app.put(
+    '/lists/:id/labels',
+    { schema: { params: IdParams, body: ListLabelSchema, response: { 200: ListSchema } } },
+    async (request) => {
+      const _id = new ObjectId(request.params.id);
+      const { name, color } = request.body;
+      const updatedAt = new Date();
+      const doc =
+        (await c.lists.findOneAndUpdate(
+          { _id, 'labels.name': name },
+          { $set: { 'labels.$.color': color, updatedAt } },
+          { returnDocument: 'after' },
+        )) ??
+        (await c.lists.findOneAndUpdate(
+          {
+            _id,
+            'labels.name': { $ne: name },
+            [`labels.${MAX_LIST_LABELS - 1}`]: { $exists: false },
+          },
+          { $push: { labels: { name, color } }, $set: { updatedAt } },
+          { returnDocument: 'after' },
+        ));
+      if (doc) return toList(doc);
+      if (!(await c.lists.findOne({ _id }, { projection: { _id: 1 } })))
+        throw new ApiError(404, 'not_found', 'La lista no existe');
+      throw new ApiError(
+        409,
+        'too_many_labels',
+        `Una lista admite ${MAX_LIST_LABELS} etiquetas como mucho`,
+      );
     },
   );
 

@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { EVENTS_LIST_SLUG } from '../event-constants';
-import { BOARD_COLORS, COLUMN_ICONS, HEX_COLOR } from '../presets/list-presets';
-import { FieldKey, IsoDateTime, ObjectIdString } from './common';
+import {
+  BOARD_COLORS,
+  COLUMN_ICONS,
+  HEX_COLOR,
+  LABEL_COLORS,
+  MAX_LIST_LABELS,
+} from '../presets/list-presets';
+import { FieldKey, IsoDateTime, ObjectIdString, TagSchema } from './common';
 
 /**
  * A list describes itself: it carries its own field definitions (`fieldDefs`) and, if it is a board,
@@ -38,6 +44,13 @@ export const BoardColumn = z.object({
 });
 export type BoardColumn = z.infer<typeof BoardColumn>;
 
+/**
+ * A label of a list: a tag its items can carry, with a colour. Items still hold plain tags, so one
+ * that was never given a colour here (typed in a capture, say) works just the same, in grey.
+ */
+export const ListLabelSchema = z.object({ name: TagSchema, color: z.enum(LABEL_COLORS) });
+export type ListLabel = z.infer<typeof ListLabelSchema>;
+
 export const ListKind = z.enum(['media', 'shopping', 'board', 'free']);
 export type ListKind = z.infer<typeof ListKind>;
 
@@ -53,6 +66,8 @@ export const ListSchema = z.object({
   captureAlias: CaptureAlias.optional(),
   fieldDefs: z.array(FieldDef).max(30),
   board: z.object({ columns: z.array(BoardColumn).min(1).max(12) }).optional(),
+  /** The labels kept in the list, each name once; missing when it has none yet. */
+  labels: z.array(ListLabelSchema).max(MAX_LIST_LABELS).optional(),
   order: z.number(),
   archived: z.boolean(),
   createdAt: IsoDateTime,

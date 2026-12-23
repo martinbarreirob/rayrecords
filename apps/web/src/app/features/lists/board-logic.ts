@@ -227,7 +227,7 @@ export function hueStyle(color: string | undefined): Record<string, string> | nu
 }
 
 /** Lower case without accents, for comparing what the user types with what is stored. */
-function plain(text: string): string {
+export function plain(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

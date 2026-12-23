@@ -7,6 +7,23 @@ export type BoardColor = (typeof BOARD_COLORS)[number];
 /** A column colour may also be any RGB colour, as `#rrggbb`. */
 export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
+/** Colours of a label (its dot, the `--label-*` tokens of the web), in the order they are offered. */
+export const LABEL_COLORS = [
+  'grey',
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink',
+] as const;
+export type LabelColor = (typeof LABEL_COLORS)[number];
+
+/** The most labels a list keeps. */
+export const MAX_LIST_LABELS = 100;
+
 /** The simple icons a board column can show for its state, from not started to finished. */
 export const COLUMN_ICONS = [
   'backlog',
