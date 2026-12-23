@@ -3,6 +3,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
   DEFAULT_TIME_ZONE,
+  addDays,
   todayIn,
   type Availability,
   type Reservation,
@@ -12,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 import { AVAILABILITY_DELAY_MS } from './reservation-dialog';
-import { ZOOM_STORAGE_KEY } from './reservations-logic';
+import { ZOOM_STORAGE_KEY, dayLabel } from './reservations-logic';
 import { ReservationsPage } from './reservations-page';
 import { SETTINGS, plan, reservation } from './restaurant-testing';
 
@@ -393,12 +394,10 @@ describe('ReservationsPage', () => {
   });
 
   it('searches every day once two letters are typed', async () => {
+    // Far from today, whenever this runs: a near day would read «Hoy», «Mañana» or «Ayer».
+    const date = addDays(today, 30);
     const reservations = vi.fn((query: { q?: string; date?: string }) =>
-      of(
-        query.q
-          ? [reservation({ name: 'Ana Gil', date: '2026-12-24', time: '14:00' })]
-          : [ana, luis],
-      ),
+      of(query.q ? [reservation({ name: 'Ana Gil', date, time: '14:00' })] : [ana, luis]),
     );
     const { fixture } = setup({ reservations });
     await settle(fixture);
@@ -410,7 +409,7 @@ describe('ReservationsPage', () => {
     await settle(fixture);
     expect(reservations).toHaveBeenLastCalledWith({ q: 'gil' });
     expect(text()).toContain('Ana Gil');
-    expect(text()).toContain('Jueves 24 dic · 14:00');
+    expect(text()).toContain(`${dayLabel(date, today)} · 14:00`);
     fixture.destroy();
   });
 });
