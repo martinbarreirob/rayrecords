@@ -1,6 +1,7 @@
 import type { PaperWidth, ReceiptShop, Voucher } from '@rayrecords/shared';
 import {
   DEFAULT_RECEIPT_TEXT,
+  GIFT_VOUCHER_TITLE,
   rollStyles,
   type ReceiptFormat,
   type ReceiptText,
@@ -11,9 +12,10 @@ import { escapeHtml, receiptMarkdown } from './receipt-markdown';
 export const COMPENSATION_VOUCHER_TITLE = 'Vale de compensación';
 
 /**
- * A compensation voucher as a standalone HTML page for the receipt roll: who issues it, its code in
- * large type, the amount, until when it is accepted, the shop's voucher note and its closing line.
- * It has no ticket behind it, so it is printed on its own. Every text from the user is escaped;
+ * A voucher as a standalone HTML page for the receipt roll: who issues it, its code in large type,
+ * the amount, until when it is accepted, the shop's voucher note and its closing line. A
+ * compensation one has no ticket behind it, so it is printed on its own; a gift one, when its paper
+ * is asked for again. Every text from the user is escaped;
  * nothing depends on the app's styles.
  */
 export function voucherHtml(
@@ -23,6 +25,7 @@ export function voucherHtml(
   format: ReceiptFormat,
   text: ReceiptText = DEFAULT_RECEIPT_TEXT,
 ): string {
+  const title = voucher.gift ? GIFT_VOUCHER_TITLE : COMPENSATION_VOUCHER_TITLE;
   const money = (cents: number) => escapeHtml(format.money(cents));
   const day = format.day ?? format.date;
   const markdown = (cls: string, source: string, tag = 'div') =>
@@ -39,7 +42,7 @@ export function voucherHtml(
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>${COMPENSATION_VOUCHER_TITLE} ${escapeHtml(voucher.code)}</title>
+<title>${title} ${escapeHtml(voucher.code)}</title>
 <style>${rollStyles(width, text)}
   .code { margin: 0 0 3mm; text-align: center; font-size: 18px; font-weight: bold; letter-spacing: 1px; }
   .code span { display: block; font-size: 12px; letter-spacing: 0; }
@@ -57,7 +60,7 @@ export function voucherHtml(
 <body>
 <header>${header}</header>
 <div class="meta">
-  <p class="kind">${COMPENSATION_VOUCHER_TITLE}</p>
+  <p class="kind">${title}</p>
   <p>Fecha: ${escapeHtml(day(voucher.createdAt))}</p>
   <p>${voucher.expiresAt ? `Válido hasta el ${escapeHtml(day(voucher.expiresAt))}` : 'Sin caducidad'}</p>
 </div>

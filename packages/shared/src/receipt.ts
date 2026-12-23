@@ -138,10 +138,12 @@ export interface Receipt {
   gift: { code: string; until: string | null } | null;
   /** The voucher an exchange left in the customer's favour; `null` otherwise. */
   voucherIssued: { code: string; amountCents: number; expiresAt: string | null } | null;
+  /** The gift vouchers sold with the ticket, each printed on its own paper; empty with none. */
+  giftVouchers: { code: string; amountCents: number; expiresAt: string | null }[];
   /** The voucher that paid (part of) the sale and what it kept; `null` otherwise. */
   voucherPaid: { code: string; amountCents: number; balanceCents: number } | null;
   /**
-   * What was paid in the till: the total minus the voucher. Below zero only on a refunding
+   * What was paid in the till: the total minus the voucher, plus the gift vouchers sold. Below zero only on a refunding
    * rectification: what was given back.
    */
   dueCents: number;
@@ -296,14 +298,18 @@ export function voidBlock(
 
 /**
  * Why a ticket cannot be rectified, or `null` when it can: a voided one (it counts nowhere, there
- * is nothing to correct) and a rectifying invoice (a correction is made against the original
- * ticket). A ticket in a cash close can: the rectification goes to the next close. An exchange
+ * is nothing to correct), a rectifying invoice (a correction is made against the original ticket)
+ * and one that only sold gift vouchers (no goods to correct: it is voided). A ticket in a cash close can: the rectification goes to the next close. An exchange
  * ticket can too, against what it has left.
  */
-export function rectifyBlock(ticket: Pick<Ticket, 'voidedAt' | 'series'>): string | null {
+export function rectifyBlock(
+  ticket: Pick<Ticket, 'voidedAt' | 'series' | 'giftVouchers'> & Partial<Pick<Ticket, 'lines'>>,
+): string | null {
   if (ticket.voidedAt) return 'El ticket está anulado: no se puede rectificar';
   if (ticket.series)
     return 'Una factura rectificativa no se rectifica: rectifica el ticket original';
+  if (ticket.giftVouchers?.length && !ticket.lines?.length)
+    return 'Este ticket solo tiene cheques regalo: si hay un error, anúlalo';
   return null;
 }
 
@@ -403,6 +409,7 @@ export function buildReceipt(ticket: Ticket, shop: ReceiptShop): Receipt {
         }
       : null,
     voucherIssued: ticket.voucherIssued ?? null,
+    giftVouchers: ticket.giftVouchers ?? [],
     voucherPaid: ticket.voucherPaid ?? null,
     dueCents,
     // A ticket made before payments were recorded prints no method: it would be a guess.

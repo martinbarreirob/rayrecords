@@ -15,11 +15,14 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import {
   DEFAULT_TIME_ZONE,
+  MAX_GIFT_VOUCHERS,
+  MAX_GIFT_VOUCHER_CENTS,
   documentNumberLabel,
   rectifyBlock,
   ticketDueCents,
   ticketNumberLabel,
   unitsLeft,
+  unitsOnSale,
   type Product,
   type ProductSales,
   type StockCategory,
@@ -29,6 +32,7 @@ import {
 } from '@rayrecords/shared';
 import { TicketCustomerDialog } from '../tickets/ticket-customer-dialog';
 import { BusinessStore } from '../../../core/business/business.store';
+import { AmountDialog } from './amount-dialog';
 import { GiftDialog } from './gift-dialog';
 import { PaymentDialog, type PaymentChoice } from './payment-dialog';
 import { CompensationVoucherDialog } from './compensation-voucher-dialog';
@@ -82,6 +86,9 @@ const DRAG_SLOP = 6;
 /** Pixels of drag that are enough to open or close the sheet. */
 const DRAG_COMMIT = 60;
 
+/** The amounts a gift voucher is usually sold for. */
+const GIFT_VOUCHER_PRESETS = [10_00, 20_00, 30_00, 50_00, 100_00];
+
 const DAY = new Intl.DateTimeFormat('es-ES', {
   day: 'numeric',
   month: 'short',
@@ -116,6 +123,7 @@ function clamp(value: number, min: number, max: number): number {
     GiftDialog,
     PaymentDialog,
     CompensationVoucherDialog,
+    AmountDialog,
   ],
   host: {
     class: 'page',
@@ -138,8 +146,19 @@ function clamp(value: number, min: number, max: number): number {
         title="Un vale para el cliente sin cobrar nada"
         (click)="openCompensation()"
       >
-        <app-icon name="gift" />
+        <app-icon name="ticket" />
         <span class="compensation-label">Generar vale</span>
+      </button>
+      <button
+        type="button"
+        class="btn compensation gift-voucher"
+        aria-label="Cheque regalo"
+        [title]="giftVoucherBlock() || 'Vende un vale pagado por adelantado, para regalar'"
+        [disabled]="!!giftVoucherBlock() || saving()"
+        (click)="giftVoucherOpen.set(true)"
+      >
+        <app-icon name="gift" />
+        <span class="compensation-label">Cheque regalo</span>
       </button>
       <app-add-button
         label="Buscar producto"
@@ -166,6 +185,9 @@ function clamp(value: number, min: number, max: number): number {
                 }
                 @if (last.voucherCode) {
                   · vale {{ last.voucherCode }}
+                }
+                @if (last.giftVoucherCodes; as codes) {
+                  · {{ codes.includes(',') ? 'cheques regalo' : 'cheque regalo' }} {{ codes }}
                 }
               </span>
               <a
@@ -232,7 +254,7 @@ function clamp(value: number, min: number, max: number): number {
                   <li
                     class="tile"
                     [class]="size"
-                    [class.out]="tile.product.quantity === 0"
+                    [class.out]="unitsOnSale(tile.product) === 0"
                     [class.dragging]="draggingId() === tile.product.id"
                     [attr.draggable]="canAdd(tile.product) ? 'true' : null"
                     (dragstart)="onDragStart($event, tile.product)"
@@ -252,14 +274,16 @@ function clamp(value: number, min: number, max: number): number {
                     }
                     <span class="tile-name">{{ tile.product.name }}</span>
                     <span class="tile-stock">
-                      @if (tile.product.quantity === 0) {
+                      @if (unitsOnSale(tile.product) === 0) {
                         Agotado
-                      } @else {
+                      } @else if (!tile.product.noStock) {
                         {{ tile.product.quantity }} en stock
                       }
                     </span>
                     <span class="tile-foot">
-                      <span class="tile-price num">{{ money(tile.product.priceCents) }}</span>
+                      <span class="tile-price num">
+                        {{ tile.product.openPrice ? 'Libre' : money(tile.product.priceCents) }}
+                      </span>
                       <button
                         type="button"
                         class="btn sm add"
@@ -330,9 +354,9 @@ function clamp(value: number, min: number, max: number): number {
             <strong class="sheet-total num">{{ dueText() }}</strong>
           </button>
           <h2 id="cart-title">{{ rectifying() ? 'Rectificativa' : 'Carrito' }}</h2>
-          @if (total().units) {
+          @if (itemCount(); as count) {
             <span class="muted cart-count">
-              {{ total().units }} {{ total().units === 1 ? 'unidad' : 'unidades' }}
+              {{ count }} {{ count === 1 ? 'unidad' : 'unidades' }}
             </span>
           }
           <button
@@ -532,13 +556,13 @@ function clamp(value: number, min: number, max: number): number {
               </section>
             }
 
-            @if (rows().length) {
+            @if (rows().length || giftVouchers().length) {
               <ul class="lines">
                 @for (row of rows(); track row.productId) {
                   <li class="line">
                     <div class="line-text">
                       <span class="line-name" [title]="row.name">{{ row.name }}</span>
-                      @if (rectifying()) {
+                      @if (rectifying() || row.openPrice) {
                         <span class="line-unit line-price muted">
                           <input
                             #price
@@ -609,6 +633,24 @@ function clamp(value: number, min: number, max: number): number {
                     </button>
                   </li>
                 }
+                @for (cents of giftVouchers(); track $index) {
+                  <li class="line">
+                    <div class="line-text">
+                      <span class="line-name">Cheque regalo</span>
+                      <span class="line-unit muted">Se imprime con su código al cobrar</span>
+                    </div>
+                    <span class="line-total num">{{ money(cents) }}</span>
+                    <button
+                      type="button"
+                      class="btn ghost icon danger line-remove"
+                      title="Quitar"
+                      [attr.aria-label]="'Quitar el cheque regalo de ' + money(cents)"
+                      (click)="cart.removeGiftVoucher($index)"
+                    >
+                      <app-icon name="trash" />
+                    </button>
+                  </li>
+                }
               </ul>
             } @else if (!loaded() && !voucher()) {
               <p class="cart-empty">
@@ -636,6 +678,12 @@ function clamp(value: number, min: number, max: number): number {
                     <div>
                       <dt class="muted">Vale {{ voucher()?.code }}</dt>
                       <dd class="num">−{{ money(voucherUse()) }}</dd>
+                    </div>
+                  }
+                  @if (giftVouchersCents()) {
+                    <div>
+                      <dt class="muted">Cheques regalo</dt>
+                      <dd class="num">{{ money(giftVouchersCents()) }}</dd>
                     </div>
                   }
                 </dl>
@@ -774,6 +822,26 @@ function clamp(value: number, min: number, max: number): number {
       (confirmed)="createCompensation($event)"
       (closed)="compensationOpen.set(false)"
     />
+
+    <app-amount-dialog
+      heading="Cheque regalo"
+      hint="El cliente lo paga ahora y quien lo reciba lo gasta cuando quiera, de una vez o por partes. Se imprime con su código y su caducidad; el IVA se aplica al gastarlo."
+      [open]="giftVoucherOpen()"
+      [presets]="giftVoucherPresets"
+      [maxCents]="maxGiftVoucherCents"
+      (confirmed)="addGiftVoucher($event)"
+      (closed)="giftVoucherOpen.set(false)"
+    />
+
+    <app-amount-dialog
+      label="Precio por unidad (€)"
+      hint="Este producto se vende al precio que escribas, con el IVA incluido."
+      [heading]="cart.asking()?.name ?? ''"
+      [open]="!!cart.asking()"
+      [startCents]="cart.asking()?.priceCents ?? 0"
+      (confirmed)="cart.addPriced($event)"
+      (closed)="cart.asking.set(null)"
+    />
   `,
 })
 export class SalesPage {
@@ -815,6 +883,12 @@ export class SalesPage {
   protected readonly abs = Math.abs;
   protected readonly numberLabel = ticketNumberLabel;
   protected readonly unitsLeft = unitsLeft;
+  protected readonly unitsOnSale = unitsOnSale;
+  /** «Cheque regalo»: vouchers sold for money, each with its amount. */
+  protected readonly giftVouchers = this.cart.giftVouchers;
+  protected readonly giftVoucherOpen = signal(false);
+  protected readonly giftVoucherPresets = GIFT_VOUCHER_PRESETS;
+  protected readonly maxGiftVoucherCents = MAX_GIFT_VOUCHER_CENTS;
   protected readonly uncategorized = UNCATEGORIZED_LOOK;
   protected readonly ghostTiles = [
     'wide',
@@ -857,6 +931,8 @@ export class SalesPage {
         /** «000051» or «R-000003». */
         label: string;
         voucherCode?: string;
+        /** The codes of the gift vouchers sold, «VL-7K3Q9X, VL-2M4N6P». */
+        giftVoucherCodes?: string;
         /** A rectifying invoice: the number of the ticket it corrects. */
         rectifies?: number;
       }
@@ -890,6 +966,19 @@ export class SalesPage {
     ),
   );
   protected readonly total = computed(() => cartTotal(this.rows()));
+  /** What the gift vouchers cost: paid in the till, but outside the goods a voucher can pay. */
+  protected readonly giftVouchersCents = computed(() =>
+    this.giftVouchers().reduce((sum, cents) => sum + cents, 0),
+  );
+  /** Everything in the cart: units of products and gift vouchers. */
+  protected readonly itemCount = computed(() => this.total().units + this.giftVouchers().length);
+  /** Why a gift voucher cannot go in the cart now; empty when it can. */
+  protected readonly giftVoucherBlock = computed(() => {
+    if (this.loaded()) return 'Vende el cheque regalo en un ticket aparte del cambio';
+    if (this.giftVouchers().length >= MAX_GIFT_VOUCHERS)
+      return `Un ticket admite ${MAX_GIFT_VOUCHERS} cheques regalo como mucho`;
+    return '';
+  });
   /** The returns of the loaded ticket: none until a line is ticked. */
   protected readonly exchange = computed<ExchangeDraft | null>(() => {
     const ticket = this.loaded();
@@ -910,6 +999,7 @@ export class SalesPage {
   protected readonly hasSale = computed(
     () =>
       this.rows().length > 0 ||
+      this.giftVouchers().length > 0 ||
       !!this.loaded() ||
       !!this.voucher() ||
       !!this.customer() ||
@@ -932,13 +1022,14 @@ export class SalesPage {
     ),
   );
   /**
-   * What the till takes: the new products, minus the returns, minus the voucher. While rectifying
+   * What the till takes: the new products, minus the returns, minus the voucher, plus the gift
+   * vouchers. While rectifying
    * it may go below zero: what is given back to the customer.
    */
   protected readonly dueCents = computed(() =>
     this.rectifying()
       ? this.difference() - this.voucherUse()
-      : this.balance().payCents - this.voucherUse(),
+      : this.balance().payCents - this.voucherUse() + this.giftVouchersCents(),
   );
   protected readonly dueText = computed(() =>
     this.rectifying() ? formatSignedCents(this.dueCents()) : formatCents(this.dueCents()),
@@ -947,8 +1038,10 @@ export class SalesPage {
     if (this.rectifying()) return 'Diferencia';
     return this.exchange() || this.voucherUse() ? 'A pagar' : 'Total';
   });
-  /** Something to print: new products, or lines given back (an exchange or a rectification). */
-  protected readonly canCheckout = computed(() => this.rows().length > 0 || !!this.exchange());
+  /** Something to print: new products, gift vouchers, or lines given back (`exchange`). */
+  protected readonly canCheckout = computed(
+    () => this.rows().length > 0 || this.giftVouchers().length > 0 || !!this.exchange(),
+  );
   protected readonly printLabel = computed(() => {
     if (this.rectifying()) {
       const due = this.dueCents();
@@ -974,7 +1067,7 @@ export class SalesPage {
   protected readonly dragOffset = signal(0);
   protected readonly dragging = signal(false);
   protected readonly summary = computed(() => {
-    const units = this.total().units;
+    const units = this.itemCount();
     return units ? `${units} ${units === 1 ? 'artículo' : 'artículos'}` : 'Vacío';
   });
   private readonly sheet = viewChild<ElementRef<HTMLElement>>('sheet');
@@ -1106,7 +1199,7 @@ export class SalesPage {
 
   /** There is stock left beyond what the cart already holds. */
   protected canAdd(product: Product): boolean {
-    return product.quantity > this.inCart(product.id);
+    return unitsOnSale(product) > this.inCart(product.id);
   }
 
   /** Alt N: starts looking for what to sell. */
@@ -1307,11 +1400,22 @@ export class SalesPage {
     this.wantsGift.set(!!ticket.giftCode);
   }
 
-  /** The price typed for a line of a rectification; the product's own price, or nothing, drops it. */
+  protected addGiftVoucher(cents: number): void {
+    this.printed.set(null);
+    this.cart.addGiftVoucher(cents);
+    this.giftVoucherOpen.set(false);
+  }
+
+  /**
+   * The price typed for a line: the one of a product with an open price, or the one a rectification
+   * corrects (the product's own price drops it). Nothing valid leaves it as it was.
+   */
   protected typePrice(row: CartRow, input: HTMLInputElement): void {
     const cents = eurosToCents(input.value);
     const own = this.stock().find(({ id }) => id === row.productId)?.priceCents;
-    if (cents !== null && cents >= 0) {
+    if (row.openPrice) {
+      if (cents !== null && cents > 0) this.cart.setPrice(row.productId, cents);
+    } else if (cents !== null && cents >= 0) {
       this.prices.update((prices) => {
         const { [row.productId]: _old, ...rest } = prices;
         return cents === own ? rest : { ...rest, [row.productId]: cents };
@@ -1327,6 +1431,11 @@ export class SalesPage {
     if (this.rectifying()) {
       this.redeemOpen.set(false);
       this.error.set('Termina o cancela la rectificación antes de hacer un cambio');
+      return;
+    }
+    if (this.giftVouchers().length) {
+      this.redeemOpen.set(false);
+      this.error.set('Cobra o quita el cheque regalo antes de hacer un cambio');
       return;
     }
     this.loaded.set(ticket);
@@ -1407,6 +1516,7 @@ export class SalesPage {
     if (!parked) return;
     this.cart.parked.set(this.hasSale() ? this.snapshot() : null);
     this.cart.lines.set(parked.lines);
+    this.giftVouchers.set(parked.giftVouchers);
     this.loaded.set(parked.ticket);
     this.choices.set(parked.choices);
     this.voucher.set(parked.voucher);
@@ -1420,6 +1530,7 @@ export class SalesPage {
   private snapshot(): ParkedSale {
     return {
       lines: this.cart.lines(),
+      giftVouchers: this.giftVouchers(),
       ticket: this.loaded(),
       choices: this.choices(),
       voucher: this.voucher(),
@@ -1451,6 +1562,7 @@ export class SalesPage {
     const customer = this.customer();
     const rectifying = this.rectifying();
     const prices = rectifying ? this.prices() : {};
+    const giftVouchers = this.giftVouchers();
     // What comes back of the loaded ticket: the returns of an exchange, or what a rectification takes off.
     const given = exchange && {
       ticketId: exchange.ticketId,
@@ -1465,11 +1577,14 @@ export class SalesPage {
     this.saving.set(true);
     this.api
       .createTicket({
-        lines: rows.map(({ productId, quantity }) => ({
+        lines: rows.map(({ productId, quantity, unitPriceCents, openPrice }) => ({
           productId,
           quantity,
-          ...(prices[productId] !== undefined && { unitPriceCents: prices[productId] }),
+          ...((openPrice || prices[productId] !== undefined) && { unitPriceCents }),
         })),
+        ...(giftVouchers.length && {
+          giftVouchers: giftVouchers.map((amountCents) => ({ amountCents })),
+        }),
         ...(customer && { customer }),
         // A gift receipt lists what is taken: none without new products.
         ...(this.wantsGift() && rows.length > 0 && { gift: true }),
@@ -1500,6 +1615,9 @@ export class SalesPage {
             // A rectification says the difference, with its sign; a sale, what the till took.
             totalCents: ticket.rectifies ? ticket.totalCents : ticketDueCents(ticket),
             ...(ticket.voucherIssued && { voucherCode: ticket.voucherIssued.code }),
+            ...(ticket.giftVouchers && {
+              giftVoucherCodes: ticket.giftVouchers.map(({ code }) => code).join(', '),
+            }),
             ...(ticket.rectifies && { rectifies: ticket.rectifies.number }),
           });
           // The units left in the stock changed.

@@ -22,7 +22,7 @@ import {
 } from '@rayrecords/shared';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
-import { eurosToCents, formatCents } from '../../../core/format';
+import { eurosToCents, formatCents, formatUnits } from '../../../core/format';
 import { readStored, writeStored } from '../../../core/storage';
 import { Icon } from '../../../core/ui/icon';
 import { InfoTip } from '../../../core/ui/info-tip';
@@ -128,6 +128,38 @@ function lastPick(key: string, known: readonly string[]): string | null {
       font-size: var(--text-xs);
     }
 
+    /* How it is sold: two boxes to tick, each with what it changes under its name. */
+    .modes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-2) var(--space-4);
+    }
+
+    .mode {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      cursor: pointer;
+
+      input {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin: 2px 0 0;
+        accent-color: var(--accent);
+      }
+    }
+
+    .mode-text {
+      display: grid;
+      gap: 2px;
+    }
+
+    .input:disabled {
+      background: var(--surface-2);
+      cursor: not-allowed;
+    }
+
     /* No wider than its text: hovering it shows the info tip, hovering the field does not. */
     .label-row {
       display: flex;
@@ -189,6 +221,15 @@ function lastPick(key: string, known: readonly string[]): string | null {
       .grid > .half,
       .grid > .wide {
         grid-column: auto;
+      }
+
+      .modes {
+        grid-template-columns: 1fr;
+        gap: var(--space-3);
+      }
+
+      .mode {
+        min-height: var(--touch-target);
       }
 
       .grid .input,
@@ -330,6 +371,38 @@ function lastPick(key: string, known: readonly string[]): string | null {
         </ng-template>
       </div>
 
+      <div class="modes wide" role="group" aria-label="Cómo se vende">
+        <label class="mode">
+          <input
+            [id]="fieldId('noStock')"
+            type="checkbox"
+            [checked]="draft().noStock"
+            (change)="patch('noStock', $any($event.target).checked)"
+          />
+          <span class="mode-text">
+            <span>No lleva stock</span>
+            <small class="help">
+              Se vende sin límite: no se cuenta, no se agota y no suma en el valor del stock.
+              @if (forgottenUnits(); as units) {
+                Al guardar se olvidan las {{ units }} que hay.
+              }
+            </small>
+          </span>
+        </label>
+        <label class="mode">
+          <input
+            [id]="fieldId('openPrice')"
+            type="checkbox"
+            [checked]="draft().openPrice"
+            (change)="patch('openPrice', $any($event.target).checked)"
+          />
+          <span class="mode-text">
+            <span>Preguntar el precio al vender</span>
+            <small class="help">El precio se escribe al añadirlo al carrito.</small>
+          </span>
+        </label>
+      </div>
+
       <label class="field">
         <span class="label-row">
           Cantidad
@@ -347,9 +420,10 @@ function lastPick(key: string, known: readonly string[]): string | null {
           inputmode="numeric"
           appNumeric="integer"
           autocomplete="off"
-          placeholder="0"
+          [placeholder]="draft().noStock ? '—' : '0'"
+          [disabled]="draft().noStock"
           [attr.aria-invalid]="invalid() === 'quantity' ? 'true' : null"
-          [ngModel]="draft().quantity"
+          [ngModel]="draft().noStock ? '' : draft().quantity"
           (ngModelChange)="patch('quantity', $event)"
         />
       </label>
@@ -370,9 +444,10 @@ function lastPick(key: string, known: readonly string[]): string | null {
           inputmode="numeric"
           appNumeric="integer"
           autocomplete="off"
-          placeholder="0"
+          [placeholder]="draft().noStock ? '—' : '0'"
+          [disabled]="draft().noStock"
           [attr.aria-invalid]="invalid() === 'minQuantity' ? 'true' : null"
-          [ngModel]="draft().minQuantity"
+          [ngModel]="draft().noStock ? '' : draft().minQuantity"
           (ngModelChange)="patch('minQuantity', $event)"
         />
       </label>
@@ -452,11 +527,15 @@ function lastPick(key: string, known: readonly string[]): string | null {
 
       <label class="field">
         <span class="label-row">
-          PVP (€)
+          {{ draft().openPrice ? 'PVP orientativo (€)' : 'PVP (€)' }}
           <app-info-tip
             class="end"
             label="PVP"
-            text="Precio de venta al público: lo que paga el cliente por una unidad, con el IVA incluido."
+            [text]="
+              draft().openPrice
+                ? 'El precio que se propone al venderlo, con el IVA incluido. Se puede cambiar en cada venta o dejarlo vacío.'
+                : 'Precio de venta al público: lo que paga el cliente por una unidad, con el IVA incluido.'
+            "
           />
         </span>
         <input
@@ -658,7 +737,8 @@ export class ProductForm {
   });
   /** What a unit leaves, worked out as the price and the cost are typed. */
   protected readonly marginHelp = computed(() => {
-    const { price, cost, vatRate: typedRate } = this.draft();
+    const { price, cost, vatRate: typedRate, openPrice } = this.draft();
+    if (openPrice) return 'El margen depende del precio que se escriba en cada venta.';
     const vatRate = parseVatRate(typedRate);
     const priceCents = price.trim() === '' ? 0 : eurosToCents(price);
     const costCents = cost.trim() === '' ? 0 : eurosToCents(cost);
@@ -667,6 +747,12 @@ export class ProductForm {
     if (costCents === 0)
       return 'Sin precio de compra: el beneficio de este producto se cuenta como todo el PVP.';
     return `Margen por unidad, sin IVA: ${netMarginText(priceCents, costCents, vatRate)}`;
+  });
+  /** The units a product has now that ticking «No lleva stock» would drop: «12 unidades», or ''. */
+  protected readonly forgottenUnits = computed(() => {
+    const units = this.product()?.quantity ?? 0;
+    if (!this.draft().noStock || !units) return '';
+    return `${formatUnits(units)} ${units === 1 ? 'unidad' : 'unidades'}`;
   });
   readonly error = signal('');
   protected readonly invalid = signal<DraftField | null>(null);

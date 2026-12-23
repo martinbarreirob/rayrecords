@@ -21,7 +21,7 @@ import {
   voidReasonText,
 } from './cash';
 import { csvAmount } from './csv';
-import { buildReceipt, EMPTY_SHOP } from './receipt';
+import { buildReceipt, EMPTY_SHOP, rectifyBlock } from './receipt';
 import type { Ticket } from './schemas/sales';
 
 const line = (quantity: number, unitPriceCents: number, vatRate = 21) => ({
@@ -311,5 +311,48 @@ describe('rectifications in the till', () => {
       rectification(9, -100, { payment: 'cash' }),
     ]);
     expect(totals).toMatchObject({ tickets: 4, firstNumber: 5, lastNumber: 7 });
+  });
+});
+
+describe('gift vouchers in the till', () => {
+  const gift = (amountCents: number) => ({ code: 'VL-AAAAAA', amountCents, expiresAt: null });
+
+  it('charges them with the goods, after the voucher that paid for these', () => {
+    const mixed = ticket(1, {
+      giftVouchers: [gift(5000), gift(2000)],
+      voucherPaid: { code: 'VL-BBBBBB', amountCents: 400, balanceCents: 0 },
+      payment: 'cash',
+    });
+    expect(ticketDueCents(mixed)).toBe(1000 - 400 + 7000);
+    expect(ticketCashCents(mixed)).toBe(7600);
+  });
+
+  it('counts their money but not as a sale, until they are spent', () => {
+    const sold = ticket(1, {
+      lines: [],
+      totalCents: 0,
+      giftVouchers: [gift(5000)],
+      payment: 'card',
+    });
+    const day = cashTotals([sold, ticket(2, { payment: 'cash' })]);
+    expect(day).toMatchObject({
+      cashCents: 1000,
+      cardCents: 5000,
+      giftVouchers: 1,
+      giftVouchersCents: 5000,
+    });
+    expect(salesCents(day)).toBe(1000);
+    expect(day.vat.reduce((sum, row) => sum + row.totalCents, 0)).toBe(1000);
+
+    const spent = cashTotals([
+      ticket(3, { voucherPaid: { code: 'VL-AAAAAA', amountCents: 1000, balanceCents: 4000 } }),
+    ]);
+    expect(salesCents(spent)).toBe(1000);
+    expect(spent.cashCents).toBe(0);
+  });
+
+  it('does not let a ticket that only sold them be rectified', () => {
+    expect(rectifyBlock(ticket(1, { lines: [], giftVouchers: [gift(5000)] }))).toContain('anúlalo');
+    expect(rectifyBlock(ticket(1, { giftVouchers: [gift(5000)] }))).toBeNull();
   });
 });

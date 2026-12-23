@@ -215,7 +215,7 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
           @let voucher = result.voucher;
           <section class="preview" aria-label="Vale encontrado">
             <h3>
-              <span>Vale {{ voucher.code }}</span>
+              <span>{{ voucher.gift ? 'Cheque regalo' : 'Vale' }} {{ voucher.code }}</span>
               <span class="num">{{ money(voucher.balanceCents) }}</span>
             </h3>
             <dl>
@@ -235,7 +235,9 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
               <dd>{{ voucher.expiresAt ? day(voucher.expiresAt) : 'Sin caducidad' }}</dd>
               @if (voucher.issuedBy; as issued) {
                 <dt>Emitido en</dt>
-                <dd>cambio n.º {{ numberLabel(issued.number) }}</dd>
+                <dd>
+                  {{ voucher.gift ? 'ticket' : 'cambio' }} n.º {{ numberLabel(issued.number) }}
+                </dd>
               } @else {
                 <dt>Origen</dt>
                 <dd>

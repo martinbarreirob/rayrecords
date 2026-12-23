@@ -28,9 +28,16 @@ const PROJECTION = { ...TOTALS_PROJECTION, customer: 1, rectifies: 1 } as const;
 
 type ExportTicketDoc = TotalsTicketDoc & Pick<ExportTicketWithParty, 'customer' | 'rectifies'>;
 
-/** A ticket made out to a customer, or a rectifying invoice, as a stored-ticket filter. */
+/**
+ * A ticket made out to a customer, or a rectifying invoice, as a stored-ticket filter (the same
+ * documents as `isInvoice`: one that only sold gift vouchers invoices nothing yet).
+ */
 const INVOICE_FILTER: Filter<TicketDoc> = {
-  $or: [{ customer: { $type: 'object' } }, seriesFilter(RECTIFICATION_SERIES)],
+  $or: [
+    { customer: { $type: 'object' }, 'lines.0': { $exists: true } },
+    { customer: { $type: 'object' }, 'returns.0': { $exists: true } },
+    seriesFilter(RECTIFICATION_SERIES),
+  ],
 };
 
 /**

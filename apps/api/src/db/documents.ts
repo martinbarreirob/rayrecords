@@ -159,6 +159,7 @@ export type TicketDoc = Omit<
   | 'returns'
   | 'exchangeOf'
   | 'voucherIssued'
+  | 'giftVouchers'
   | 'voidedAt'
   | 'rectifies'
   | 'rectifiedBy'
@@ -171,6 +172,8 @@ export type TicketDoc = Omit<
   exchangeOf?: TicketRefDoc;
   /** Only on an exchange that left something in the customer's favour. */
   voucherIssued?: { code: string; amountCents: number; expiresAt: Date | null };
+  /** Only on a ticket that sold gift vouchers: each with the code of its voucher. */
+  giftVouchers?: { code: string; amountCents: number; expiresAt: Date | null }[];
   /** Only on a voided ticket: when it was voided. */
   voidedAt?: Date;
   /** Only on a rectifying invoice (series R): the ticket it corrects, with its issue date. */
@@ -187,7 +190,7 @@ export interface TicketRefDoc {
   series?: TicketSeries;
 }
 
-/** A voucher: a balance under a printed code, issued by an exchange and spent in later sales. */
+/** A voucher: a balance under a printed code, issued by an exchange, sold or given, and spent in later sales. */
 export interface VoucherDoc {
   _id: ObjectId;
   code: string;
@@ -197,6 +200,8 @@ export interface VoucherDoc {
   /** `null` on a compensation voucher, made by hand with no ticket behind it. */
   issuedBy: { ticketId: ObjectId; number: number } | null;
   compensation?: { reason: string };
+  /** Sold for money with the ticket of `issuedBy`. */
+  gift?: true;
   redemptions: (TicketRefDoc & { amountCents: number; createdAt: Date })[];
   createdAt: Date;
   /** Voided: it no longer pays for anything. The balance stays as it was. */

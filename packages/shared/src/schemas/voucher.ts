@@ -24,6 +24,11 @@ export const VoucherSchema = z.object({
    * courtesy). What it pays for is not a sale: the cash close counts it apart, as compensations.
    */
   compensation: z.object({ reason: z.string() }).optional(),
+  /**
+   * Only on a gift voucher: sold for money, with the ticket in `issuedBy`, for someone to spend
+   * later. Its sale is not a sale of goods: what it pays for is, with its VAT.
+   */
+  gift: z.literal(true).optional(),
   /** Each sale it paid for, oldest first. */
   redemptions: z.array(
     z.object({
@@ -53,11 +58,12 @@ export const CreateCompensationVoucherSchema = z.object({
 export type CreateCompensationVoucher = z.infer<typeof CreateCompensationVoucherSchema>;
 
 /**
- * The vouchers, newest first: every one or only the compensation ones (given by hand), made between
- * the days `from` and `to` (in the app's time zone, both included) when given.
+ * The vouchers, newest first: every one, only the compensation ones (given by hand) or those the
+ * tickets screen lists (`listed`: compensation and gift ones; an exchange's shows on its ticket),
+ * made between the days `from` and `to` (in the app's time zone, both included) when given.
  */
 export const VouchersQuerySchema = z.object({
-  kind: z.literal('compensation').optional(),
+  kind: z.enum(['compensation', 'listed']).optional(),
   from: DateOnlySchema.optional(),
   to: DateOnlySchema.optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(200),

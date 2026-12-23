@@ -123,10 +123,12 @@ import { CartStore } from '../management/sales/cart.store';
                   }
                 </span>
                 <span class="meta">
-                  <span>{{ money(product.priceCents) }}</span>
-                  <span [class.out]="product.quantity === 0">
-                    {{ product.quantity === 0 ? 'Agotado' : product.quantity + ' uds.' }}
-                  </span>
+                  <span>{{ product.openPrice ? 'Libre' : money(product.priceCents) }}</span>
+                  @if (!product.noStock) {
+                    <span [class.out]="product.quantity === 0">
+                      {{ product.quantity === 0 ? 'Agotado' : product.quantity + ' uds.' }}
+                    </span>
+                  }
                 </span>
               </div>
             }

@@ -183,6 +183,7 @@ describe('cart', () => {
         unitPriceCents: 60,
         totalCents: 240,
         max: 10,
+        openPrice: false,
       },
       {
         productId: coffee.id,
@@ -191,6 +192,7 @@ describe('cart', () => {
         unitPriceCents: 350,
         totalCents: 700,
         max: 3,
+        openPrice: false,
       },
     ]);
     expect(cartTotal(rows)).toEqual({ units: 6, totalCents: 940 });
@@ -239,6 +241,7 @@ describe('pricedRows', () => {
     unitPriceCents: 900,
     totalCents: 1800,
     max: 3,
+    openPrice: false,
   };
 
   it('charges a row at the price of its own', () => {

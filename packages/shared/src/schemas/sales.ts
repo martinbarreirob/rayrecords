@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { Cents, IsoDateTime, ObjectIdString } from './common';
 import { VatRateSchema } from './stock';
-import { MAX_VOID_NOTE_LENGTH, PAYMENT_METHODS, TICKET_SERIES, VOID_REASONS } from '../cash';
+import {
+  MAX_GIFT_VOUCHERS,
+  MAX_GIFT_VOUCHER_CENTS,
+  MAX_VOID_NOTE_LENGTH,
+  PAYMENT_METHODS,
+  TICKET_SERIES,
+  VOID_REASONS,
+} from '../cash';
 
 /** How the customer paid what was left after any voucher. */
 export const PaymentMethodSchema = z.enum(PAYMENT_METHODS);
@@ -72,7 +79,7 @@ export const TicketSchema = z.object({
    * exchange whose returns are worth more than what is taken (that rest is `voucherIssued`) and on
    * a rectifying invoice that takes off more than it adds (refunded in cash or by card: `payment`).
    * A voucher spent on it does not lower it (`voucherPaid` is a means of payment, not a discount):
-   * what is paid in the till is the total minus the voucher.
+   * what is paid in the till is the total minus the voucher, plus the gift vouchers sold.
    */
   totalCents: Cents,
   /**
@@ -99,6 +106,20 @@ export const TicketSchema = z.object({
   /** Only on an exchange that left something in the customer's favour: the voucher it issued. */
   voucherIssued: z
     .object({ code: z.string(), amountCents: Cents.positive(), expiresAt: IsoDateTime.nullable() })
+    .optional(),
+  /**
+   * Gift vouchers sold with the ticket. They are not lines nor part of `totalCents`: what is paid
+   * for them is money in the till (`ticketDueCents`), but no goods were sold and no VAT is due until
+   * they are spent.
+   */
+  giftVouchers: z
+    .array(
+      z.object({
+        code: z.string(),
+        amountCents: Cents.positive(),
+        expiresAt: IsoDateTime.nullable(),
+      }),
+    )
     .optional(),
   /** Only on a sale paid (in part) with a voucher: how much it took and what the voucher kept. */
   voucherPaid: z
@@ -191,8 +212,8 @@ const ReturnedUnitsSchema = z.object({
 
 /**
  * The cart: which products and how many. Names and prices are read from the stock. It may be empty
- * only on an exchange (the customer gives back and takes nothing: all of it goes to a voucher) or
- * on a rectification that only takes lines off.
+ * only on an exchange (the customer gives back and takes nothing: all of it goes to a voucher), on
+ * a rectification that only takes lines off or when only gift vouchers are sold.
  */
 export const CreateTicketSchema = z
   .object({
@@ -202,13 +223,19 @@ export const CreateTicketSchema = z
           productId: ObjectIdString,
           quantity: SoldQuantity,
           /**
-           * Only on a rectification: the unit price (VAT included) to charge instead of the
-           * product's current one, to correct a price rung wrong.
+           * The unit price (VAT included) to charge instead of the product's current one: always
+           * for a product with an open price, and on a rectification to correct a price rung
+           * wrong. Refused on anything else.
            */
           unitPriceCents: Cents.nonnegative().max(100_000_00).optional(),
         }),
       )
       .max(200),
+    /** Gift vouchers to sell, one per item: each gets its own code. Only on a plain sale. */
+    giftVouchers: z
+      .array(z.object({ amountCents: Cents.positive().max(MAX_GIFT_VOUCHER_CENTS) }))
+      .max(MAX_GIFT_VOUCHERS)
+      .optional(),
     customer: TicketCustomerSchema.optional(),
     /** Sold as a gift: the ticket gets a code and a second, price-free receipt is printed. */
     gift: z.boolean().optional(),
@@ -228,7 +255,10 @@ export const CreateTicketSchema = z
     rectify: z
       .object({ ticketId: ObjectIdString, returns: z.array(ReturnedUnitsSchema).max(200) })
       .optional(),
-    /** A voucher to pay with: the server takes from it as much as the sale costs, up to its balance. */
+    /**
+     * A voucher to pay with: the server takes from it as much as the goods cost, up to its balance.
+     * It never pays for a gift voucher.
+     */
     voucher: PayingVoucherSchema.optional(),
     /**
      * How the rest is paid; cash when left out. Ignored when nothing is left to pay. On a
@@ -238,17 +268,21 @@ export const CreateTicketSchema = z
     /** Cash only: what the customer handed over, at least what is due, to print the change. */
     cashGivenCents: Cents.positive().max(100_000_00).optional(),
   })
-  .refine((body) => body.lines.length > 0 || body.exchange || body.rectify?.returns.length, {
-    message: 'El carrito está vacío',
-    path: ['lines'],
-  })
+  .refine(
+    (body) =>
+      body.lines.length > 0 ||
+      body.exchange ||
+      body.rectify?.returns.length ||
+      body.giftVouchers?.length,
+    { message: 'El carrito está vacío', path: ['lines'] },
+  )
   .refine((body) => !(body.exchange && body.rectify), {
     message: 'Un cambio no puede ser también una rectificación',
     path: ['rectify'],
   })
-  .refine((body) => body.rectify || body.lines.every((line) => line.unitPriceCents === undefined), {
-    message: 'Solo una rectificación puede cambiar un precio',
-    path: ['lines'],
+  .refine((body) => !(body.giftVouchers?.length && (body.exchange || body.rectify)), {
+    message: 'Vende el cheque regalo en un ticket aparte',
+    path: ['giftVouchers'],
   });
 export type CreateTicket = z.infer<typeof CreateTicketSchema>;
 

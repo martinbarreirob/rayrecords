@@ -54,11 +54,16 @@ function toProduct(doc: ProductDoc): Product {
     priceCents: doc.priceCents,
     costCents: doc.costCents ?? 0,
     vatRate: doc.vatRate ?? DEFAULT_VAT_RATE,
+    ...(doc.noStock && { noStock: true }),
+    ...(doc.openPrice && { openPrice: true }),
     ...(doc.notes !== undefined && { notes: doc.notes }),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
 }
+
+/** What a product that does not work with stock holds: nothing to count, value or warn about. */
+const NO_UNITS = { quantity: 0, minQuantity: 0 } as const;
 
 export const stockRoutes: FastifyPluginAsyncZod = async (app) => {
   const c = app.data;
@@ -188,6 +193,7 @@ export const stockRoutes: FastifyPluginAsyncZod = async (app) => {
       const doc: ProductDoc = {
         _id: new ObjectId(),
         ...rest,
+        ...(rest.noStock && NO_UNITS),
         ...(sku !== undefined && { sku }),
         ...(notes !== undefined && { notes }),
         categoryId: await categoryRef(categoryId),
@@ -213,6 +219,15 @@ export const stockRoutes: FastifyPluginAsyncZod = async (app) => {
       else if (sku !== undefined) set.sku = sku;
       if (notes === null) unset['notes'] = '';
       else if (notes !== undefined) set.notes = notes;
+      if (rest.noStock) Object.assign(set, NO_UNITS);
+      else if (rest.noStock === undefined && (rest.quantity || rest.minQuantity)) {
+        // The restock buttons send only a quantity: it must not give units to a product without.
+        const current = await c.products.findOne(
+          { _id: new ObjectId(request.params.id) },
+          { projection: { noStock: 1 } },
+        );
+        if (current?.noStock) Object.assign(set, NO_UNITS);
+      }
 
       const doc = await c.products.findOneAndUpdate(
         { _id: new ObjectId(request.params.id) },

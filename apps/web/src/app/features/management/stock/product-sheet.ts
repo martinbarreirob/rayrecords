@@ -20,7 +20,7 @@ import { NoticeService } from '../../../core/ui/notice.service';
 import { CategoryBadge } from '../../categories/category-badge';
 import { UNCATEGORIZED_LOOK } from '../../categories/uncategorized';
 import { ProductForm } from './product-form';
-import { marginText, restockedMessage, type ProductRow } from './stock-logic';
+import { marginText, priceText, restockedMessage, type ProductRow } from './stock-logic';
 
 /** The quick steps to either side of the amount; anything else is typed (a minus takes units out). */
 const ADD_STEPS = [1, 5, 10] as const;
@@ -297,11 +297,11 @@ const MAX_UNITS = 1_000_000;
             <dl class="stat-strip">
               <div>
                 <dt>Stock</dt>
-                <dd>{{ units(product.quantity) }}</dd>
+                <dd>{{ product.level === 'none' ? 'No lleva' : units(product.quantity) }}</dd>
               </div>
               <div>
                 <dt>Precio unidad</dt>
-                <dd>{{ money(product.priceCents) }}</dd>
+                <dd>{{ price(product) }}</dd>
               </div>
               <div>
                 <dt>Coste unidad</dt>
@@ -309,21 +309,23 @@ const MAX_UNITS = 1_000_000;
               </div>
               <div>
                 <dt>Margen</dt>
-                <dd>{{ margin(product) }}</dd>
+                <dd>{{ product.openPrice ? '—' : margin(product) }}</dd>
               </div>
               <div>
                 <dt>Valor total</dt>
-                <dd>{{ money(product.valueCents) }}</dd>
+                <dd>{{ product.level === 'none' ? '—' : money(product.valueCents) }}</dd>
               </div>
             </dl>
             @if (meta(product); as text) {
               <p class="meta">{{ text }}</p>
             }
             <div class="action-list actions">
-              <button type="button" class="action-row" (click)="openRestock()">
-                <app-icon name="plus" />
-                Ajustar stock
-              </button>
+              @if (product.level !== 'none') {
+                <button type="button" class="action-row" (click)="openRestock()">
+                  <app-icon name="plus" />
+                  Ajustar stock
+                </button>
+              }
               <button type="button" class="action-row" (click)="state.set('expanded')">
                 <app-icon name="pencil" />
                 Editar producto
@@ -388,6 +390,7 @@ export class ProductSheet {
   private readonly notices = inject(NoticeService);
   protected readonly form = viewChild(ProductForm);
   protected readonly money = formatCents;
+  protected readonly price = priceText;
   protected margin = (product: Pick<Product, 'priceCents' | 'costCents'>): string =>
     marginText(product.priceCents, product.costCents);
   protected readonly addSteps = ADD_STEPS;

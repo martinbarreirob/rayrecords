@@ -43,6 +43,50 @@ describe('receiptHtml', () => {
     expect(html).toContain('6,10 €');
   });
 
+  describe('with gift vouchers', () => {
+    const giftVouchers = [
+      { code: 'VL-AAAAAA', amountCents: 5000, expiresAt: '2027-05-18T10:30:00.000Z' },
+      { code: 'VL-BBBBBB', amountCents: 2000, expiresAt: null },
+    ];
+    const print = (sold: Ticket) => {
+      const receipt = buildReceipt(sold, shop);
+      const html = receiptHtml(receipt, 80, format, { copies: copiesOf(receipt) });
+      return [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.copy')].map(
+        (copy) => copy.textContent!.replace(/\s+/g, ' '),
+      );
+    };
+
+    it('prints a paper for each, and what was paid outside the total of the goods', () => {
+      const papers = print({ ...ticket, giftVouchers, payment: 'cash' });
+      expect(papers).toHaveLength(3);
+      expect(papers[0]).toContain('Factura simplificada');
+      expect(papers[0]).toContain('TOTAL6,10 €');
+      expect(papers[0]).toContain('Cheque regalo VL-AAAAAA50,00 €');
+      expect(papers[0]).toContain('A pagar76,10 €');
+      expect(papers[1]).toContain('VL-AAAAAA');
+      expect(papers[1]).toContain('IMPORTE50,00 €');
+      expect(papers[1]).toContain('Válido hasta');
+      expect(papers[2]).toContain('VL-BBBBBB');
+      expect(papers[2]).toContain('Sin caducidad');
+    });
+
+    it('is a proof of payment, not an invoice, when nothing else was sold', () => {
+      const [paper] = print({
+        ...ticket,
+        lines: [],
+        totalCents: 0,
+        giftVouchers,
+        payment: 'card',
+      });
+      expect(paper).toContain('Justificante de pago');
+      expect(paper).not.toContain('Factura');
+      expect(paper).not.toContain('Cuota');
+      expect(paper).not.toContain('0 artículos');
+      expect(paper).toContain('A pagar70,00 €');
+      expect(paper).toContain('Pagado con tarjeta70,00 €');
+    });
+  });
+
   it('says how the till took it, with what was handed over and the change', () => {
     const card = receiptHtml(buildReceipt({ ...ticket, payment: 'card' }, shop), 80, format);
     expect(card).toContain('Pagado con tarjeta');

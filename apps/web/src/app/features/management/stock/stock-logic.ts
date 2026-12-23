@@ -2,18 +2,17 @@ import { NO_CATEGORY } from '../../categories/uncategorized';
 import {
   DEFAULT_VAT_RATE,
   isVatRate,
+  stockLevel,
   type CreateProduct,
   type Manufacturer,
   type Product,
   type ProductSales,
   type StockCategory,
+  type StockLevel,
   type VatRate,
 } from '@rayrecords/shared';
 import { centsToField, eurosToCents, formatCents, formatUnits } from '../../../core/format';
 import { normalizeText } from '../../../core/text';
-
-/** How a product stands: sold out, at or under its minimum, or fine. */
-export type StockLevel = 'ok' | 'low' | 'out';
 
 /** Category filter: every product, only the uncategorized ones, or one category id. */
 export type CategoryFilter = 'all' | 'none' | (string & {});
@@ -60,13 +59,15 @@ export const LEVEL_CHOICES: readonly { id: LevelFilter; label: string }[] = [
   { id: 'ok', label: 'Con stock' },
   { id: 'low', label: 'Stock bajo' },
   { id: 'out', label: 'Agotado' },
+  { id: 'none', label: 'No llevan stock' },
 ];
 
-/** A minimum of 0 means the product has no low-stock warning. */
-export function levelOf(product: Pick<Product, 'quantity' | 'minQuantity'>): StockLevel {
-  if (product.quantity === 0) return 'out';
-  if (product.minQuantity > 0 && product.quantity <= product.minQuantity) return 'low';
-  return 'ok';
+/** What the price column says of a product whose price is asked at each sale. */
+export const OPEN_PRICE_LABEL = 'Libre';
+
+/** «12,50 €», or «Libre» when the till asks for the price. */
+export function priceText(product: Pick<Product, 'priceCents' | 'openPrice'>): string {
+  return product.openPrice ? OPEN_PRICE_LABEL : formatCents(product.priceCents);
 }
 
 export function toRows(
@@ -87,7 +88,7 @@ export function toRows(
       categoryName: category?.name ?? NO_CATEGORY,
       manufacturerName: (product.manufacturerId && makers.get(product.manufacturerId)?.name) || '',
       soldUnits: sold.get(product.id) ?? 0,
-      level: levelOf(product),
+      level: stockLevel(product),
       valueCents: product.quantity * product.priceCents,
       marginCents:
         Math.round((product.priceCents * 100) / (100 + product.vatRate)) - product.costCents,
@@ -178,6 +179,10 @@ export interface ProductDraft {
   cost: string;
   /** Whole percentage, as typed. */
   vatRate: string;
+  /** It does not work with stock: no quantity, no minimum, never sold out. */
+  noStock: boolean;
+  /** The till asks for its price; `price` is then only the one it suggests. */
+  openPrice: boolean;
   notes: string;
 }
 
@@ -191,6 +196,8 @@ export const EMPTY_DRAFT: ProductDraft = {
   price: '',
   cost: '',
   vatRate: String(DEFAULT_VAT_RATE),
+  noStock: false,
+  openPrice: false,
   notes: '',
 };
 
@@ -229,6 +236,8 @@ export function draftOf(product: Product): ProductDraft {
     price: product.priceCents ? centsToField(product.priceCents) : '',
     cost: product.costCents ? centsToField(product.costCents) : '',
     vatRate: String(product.vatRate),
+    noStock: !!product.noStock,
+    openPrice: !!product.openPrice,
     notes: product.notes ?? '',
   };
 }
@@ -246,6 +255,8 @@ export interface ProductValues {
   priceCents: number;
   costCents: number;
   vatRate: VatRate;
+  noStock: boolean;
+  openPrice: boolean;
   notes: string | null;
 }
 
@@ -255,11 +266,12 @@ export type DraftResult =
 export function readDraft(draft: ProductDraft): DraftResult {
   const name = draft.name.trim();
   if (!name) return { ok: false, field: 'name', message: 'El nombre no puede estar vacío' };
-  const quantity = parseQuantity(draft.quantity);
+  // Without stock its two boxes are off: whatever was typed in them does not count.
+  const quantity = draft.noStock ? 0 : parseQuantity(draft.quantity);
   if (quantity === null) {
     return { ok: false, field: 'quantity', message: 'La cantidad debe ser un número entero' };
   }
-  const minQuantity = parseQuantity(draft.minQuantity);
+  const minQuantity = draft.noStock ? 0 : parseQuantity(draft.minQuantity);
   if (minQuantity === null) {
     return { ok: false, field: 'minQuantity', message: 'El mínimo debe ser un número entero' };
   }
@@ -291,6 +303,8 @@ export function readDraft(draft: ProductDraft): DraftResult {
       priceCents,
       costCents,
       vatRate,
+      noStock: draft.noStock,
+      openPrice: draft.openPrice,
       notes: draft.notes.trim() || null,
     },
   };

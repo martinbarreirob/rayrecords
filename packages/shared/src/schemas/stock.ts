@@ -66,6 +66,16 @@ export const ProductSchema = z.object({
   costCents: Cents.nonnegative(),
   /** The VAT inside the price and on top of the cost, as a whole percentage. */
   vatRate: VatRateSchema,
+  /**
+   * It does not work with stock (a service, something without a limit): sales and purchases never
+   * change its quantity, which stays at 0, and it never runs out. Missing reads as false.
+   */
+  noStock: z.boolean().optional(),
+  /**
+   * The till asks for its price at each sale; `priceCents` is then only the one suggested (0 for
+   * none). Missing reads as false.
+   */
+  openPrice: z.boolean().optional(),
   notes: z.string().trim().min(1).max(500).optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -82,6 +92,8 @@ export const CreateProductSchema = z.object({
   priceCents: Cents.nonnegative().default(0),
   costCents: Cents.nonnegative().default(0),
   vatRate: VatRateSchema.default(DEFAULT_VAT_RATE),
+  noStock: z.boolean().optional(),
+  openPrice: z.boolean().optional(),
   notes: ProductSchema.shape.notes,
 });
 export type CreateProduct = z.input<typeof CreateProductSchema>;
@@ -97,6 +109,8 @@ export const UpdateProductSchema = z.object({
   priceCents: Cents.nonnegative().optional(),
   costCents: Cents.nonnegative().optional(),
   vatRate: VatRateSchema.optional(),
+  noStock: z.boolean().optional(),
+  openPrice: z.boolean().optional(),
   notes: z.string().trim().min(1).max(500).nullable().optional(),
 });
 export type UpdateProduct = z.infer<typeof UpdateProductSchema>;

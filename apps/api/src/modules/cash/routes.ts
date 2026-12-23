@@ -54,6 +54,7 @@ export const TOTALS_PROJECTION = {
   'voucherPaid.amountCents': 1,
   'voucherPaid.compensation': 1,
   'voucherIssued.amountCents': 1,
+  'giftVouchers.amountCents': 1,
   exchangeOf: 1,
   cashClose: 1,
   createdAt: 1,

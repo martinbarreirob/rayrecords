@@ -451,7 +451,13 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
                               <small class="muted">{{ item.product.sku }}</small>
                             }
                           </span>
-                          <span class="muted small">Stock {{ count(item.product.quantity) }}</span>
+                          <span class="muted small">
+                            {{
+                              item.product.noStock
+                                ? 'No lleva stock'
+                                : 'Stock ' + count(item.product.quantity)
+                            }}
+                          </span>
                         } @else {
                           <app-icon name="plus" />
                           <span class="s-name">Crear el producto «{{ item.name }}»</span>

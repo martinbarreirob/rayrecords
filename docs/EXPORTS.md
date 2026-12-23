@@ -232,6 +232,11 @@ optional extra block.
 5. Vouchers: a sale paid with a voucher counts the day it is redeemed; a voucher issued in an
    exchange is not a sale. Agreed?
 6. Must the card total per day match the terminal's settlements?
+7. Gift vouchers sold for money: the app leaves them out of the sales and charges their VAT when they
+   are spent (multi-purpose voucher). If everything the shop sells goes at one rate, should the VAT
+   be declared when the voucher is sold instead (single-purpose)? Meanwhile their money is in the
+   cash and the card of the day, in a column of its own («Cheques regalo vendidos» in the closes,
+   «Cheques regalo» in the tickets).
 
 ## 3. Provider `restaurant` (Restauración)
 

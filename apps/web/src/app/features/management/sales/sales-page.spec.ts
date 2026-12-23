@@ -1005,4 +1005,81 @@ describe('SalesPage', () => {
     expect(el(fixture).querySelector('.alert[role="alert"]')).not.toBeNull();
     expect(lineNames(fixture)).toEqual(['Café']);
   });
+
+  /** Types an amount in the dialog that asks for one and adds it to the cart. */
+  async function typeAmount(fixture: ComponentFixture<SalesPage>, text: string): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = document.querySelector<HTMLInputElement>('#amount-value')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    document.querySelector('#amount-form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+  }
+
+  it('asks for the price of a product that has none, never runs out of it and sends it', async () => {
+    const engraving = product(4, {
+      name: 'Grabado',
+      quantity: 0,
+      priceCents: 0,
+      noStock: true,
+      openPrice: true,
+    });
+    const { fixture, api } = setup({ products: () => of([engraving, coffee]) });
+    expect(tile(fixture, 'Grabado').textContent).not.toContain('Agotado');
+    expect(tile(fixture, 'Grabado').textContent).toContain('Libre');
+
+    addToCart(fixture, 'Grabado');
+    expect(lineNames(fixture)).toEqual([]);
+    await typeAmount(fixture, '0');
+    expect(lineNames(fixture)).toEqual([]);
+    await typeAmount(fixture, '12,50');
+    expect(lineNames(fixture)).toEqual(['Grabado']);
+    // Another unit goes at the price already typed.
+    addToCart(fixture, 'Grabado');
+    expect(el(fixture).querySelector('.line-total')?.textContent).toContain('25,00');
+
+    const price = el(fixture).querySelector<HTMLInputElement>('.line-price .input')!;
+    price.value = '15';
+    price.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    printTicket(fixture);
+    expect(api.createTicket).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lines: [{ productId: engraving.id, quantity: 2, unitPriceCents: 1500 }],
+      }),
+    );
+  });
+
+  it('sells gift vouchers of several amounts with the goods, outside what a voucher pays', async () => {
+    const { fixture, api } = setup();
+    addToCart(fixture, 'Café');
+    button(el(fixture), 'Cheque regalo').click();
+    await typeAmount(fixture, '50');
+    button(el(fixture), 'Cheque regalo').click();
+    await typeAmount(fixture, '20');
+    expect(lineNames(fixture)).toEqual(['Café', 'Cheque regalo', 'Cheque regalo']);
+
+    TestBed.inject(CartStore).voucher.set({
+      code: 'VL-ABC123',
+      balanceCents: 10000,
+      expiresAt: null,
+      acceptExpired: false,
+    });
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('.cart-total strong')?.textContent).toContain('70,00');
+
+    printTicket(fixture, 'Tarjeta');
+    expect(api.createTicket).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lines: [{ productId: coffee.id, quantity: 1 }],
+        giftVouchers: [{ amountCents: 5000 }, { amountCents: 2000 }],
+        payment: 'card',
+      }),
+    );
+    expect(TestBed.inject(CartStore).giftVouchers()).toEqual([]);
+  });
 });

@@ -28,6 +28,7 @@ export function toVoucher(doc: VoucherDoc): Voucher {
       ? { ticketId: doc.issuedBy.ticketId.toHexString(), number: doc.issuedBy.number }
       : null,
     ...(doc.compensation && { compensation: doc.compensation }),
+    ...(doc.gift && { gift: true as const }),
     redemptions: doc.redemptions.map((r) => ({
       ticketId: r.ticketId.toHexString(),
       number: r.number,
@@ -41,16 +42,17 @@ export function toVoucher(doc: VoucherDoc): Voucher {
 }
 
 /**
- * Vouchers are issued by exchanges and spent by the sales (`POST /tickets`); here they are looked
- * up, so the till can show the balance and the expiry before applying one, and compensation
- * vouchers are made by hand. Either kind can be voided.
+ * Vouchers are issued by exchanges, sold as gift vouchers and spent by the sales (all in
+ * `POST /tickets`); here they are looked up, so the till can show the balance and the expiry before
+ * applying one, and compensation vouchers are made by hand. Any of them can be voided.
  */
 export const vouchersRoutes: FastifyPluginAsyncZod = async (app) => {
   const c = app.data;
 
   /**
-   * The vouchers, newest first: every one or only the compensation ones (given by hand), made
-   * between the days `from` and `to` when given.
+   * The vouchers, newest first: every one, only the compensation ones (given by hand) or those the
+   * tickets screen lists (compensation and gift ones), made between the days `from` and `to` when
+   * given.
    */
   app.get(
     '/vouchers',
@@ -61,7 +63,8 @@ export const vouchersRoutes: FastifyPluginAsyncZod = async (app) => {
       const docs = await c.vouchers
         .find({
           ...(createdAt && { createdAt }),
-          ...(kind && { compensation: { $exists: true } }),
+          ...(kind === 'compensation' && { compensation: { $exists: true } }),
+          ...(kind === 'listed' && { $or: [{ compensation: { $exists: true } }, { gift: true }] }),
         })
         .sort({ createdAt: -1 })
         .limit(limit)

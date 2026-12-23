@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { documentNumberLabel, type Ticket } from '@rayrecords/shared';
+import { documentNumberLabel, ticketAmountCents, type Ticket } from '@rayrecords/shared';
 import { formatCents, formatSignedCents } from '../../../core/format';
 import { formatTicketDate, voidSummary } from '../tickets/tickets-logic';
 import { ticketPayLabel } from './cash-logic';
@@ -75,11 +75,13 @@ import { ticketPayLabel } from './cash-logic';
       }
     </span>
     <span class="muted pay">{{ payLabel(t) }}</span>
-    <span class="num amount">{{ t.series ? signed(t.totalCents) : money(t.totalCents) }}</span>
+    <span class="num amount">{{ t.series ? signed(t.totalCents) : money(amount(t)) }}</span>
   `,
 })
 export class CashTicketCells {
   readonly ticket = input.required<Ticket>();
+  /** With the gift vouchers it sold: what the customer took is worth that. */
+  protected readonly amount = ticketAmountCents;
   /** Left out of the close, or voided after it. */
   readonly out = input(false);
   /** A phone leaves out how it was paid, for room. */

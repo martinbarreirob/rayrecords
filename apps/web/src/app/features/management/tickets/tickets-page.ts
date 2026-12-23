@@ -60,6 +60,7 @@ import {
   orderedRange,
   presetOf,
   presetRange,
+  giftVouchersTotal,
   ticketsTotal,
   toTicketRows,
   unitsLabel,
@@ -373,12 +374,21 @@ import { Router, RouterLink } from '@angular/router';
                       </td>
                       <td class="c-when">
                         {{ voucher.when }}
-                        <span
-                          class="badge accent"
-                          title="Vale para el cliente: no es una venta ni cuenta en el cierre de caja"
-                        >
-                          Vale
-                        </span>
+                        @if (voucher.gift) {
+                          <span
+                            class="badge accent"
+                            title="Vendido por adelantado: será una venta cuando se gaste"
+                          >
+                            Cheque
+                          </span>
+                        } @else {
+                          <span
+                            class="badge accent"
+                            title="Vale para el cliente: no es una venta ni cuenta en el cierre de caja"
+                          >
+                            Vale
+                          </span>
+                        }
                       </td>
                       <td class="c-state">
                         <span class="badge" [class.success]="voucher.state === 'ok'">
@@ -418,6 +428,11 @@ import { Router, RouterLink } from '@angular/router';
                         @if (row.voucherIssued) {
                           <span class="badge" [title]="'Vale ' + row.voucherIssued.code">Vale</span>
                         }
+                        @if (row.giftVouchers?.length) {
+                          <span class="badge" title="Con este ticket se vendió un cheque regalo"
+                            >Cheque</span
+                          >
+                        }
                         @if (row.giftCode) {
                           <span class="badge" [title]="'Ticket regalo ' + row.giftCode"
                             >Regalo</span
@@ -439,7 +454,7 @@ import { Router, RouterLink } from '@angular/router';
                         }
                       </td>
                       <td class="num c-units">{{ row.units }}</td>
-                      <td class="num c-total">{{ money(row.totalCents) }}</td>
+                      <td class="num c-total">{{ money(row.amountCents) }}</td>
                     </tr>
                   }
                 }
@@ -475,11 +490,11 @@ import { Router, RouterLink } from '@angular/router';
           [state]="sheetOpen() ? 'expanded' : 'closed'"
           (stateChange)="sheetOpen.set($event !== 'closed')"
           [collapsible]="false"
-          [label]="ticket ? title(ticket) : shownVoucher ? 'Vale ' + shownVoucher.code : 'Ticket'"
+          [label]="ticket ? title(ticket) : shownVoucher ? voucherTitle(shownVoucher) : 'Ticket'"
         >
           <span sheetHeader class="sheet-title">
             @if (shownVoucher) {
-              <span class="sheet-name">Vale {{ shownVoucher.code }}</span>
+              <span class="sheet-name">{{ voucherTitle(shownVoucher) }}</span>
               <span class="muted">{{ shownVoucher.when }}</span>
             }
             @if (ticket) {
@@ -533,7 +548,7 @@ import { Router, RouterLink } from '@angular/router';
           } @else if (selectedVoucher(); as voucher) {
             <header class="receipt-head">
               <span class="head-title">
-                <h2>Vale {{ voucher.code }}</h2>
+                <h2>{{ voucherTitle(voucher) }}</h2>
                 <span class="muted" title="Fecha de emisión">{{ voucher.when }}</span>
               </span>
             </header>
@@ -594,7 +609,7 @@ import { Router, RouterLink } from '@angular/router';
                   ? 'Copia sin precios con el código ' + ticket.giftCode
                   : 'Crea el código y saca la copia sin precios'
               "
-              [disabled]="busy()"
+              [disabled]="busy() || !ticket.lines.length"
               (click)="giftReceipt(ticket)"
             >
               <app-icon name="gift" />
@@ -809,6 +824,16 @@ import { Router, RouterLink } from '@angular/router';
               <span class="line-total num">{{ money(line.totalCents) }}</span>
             </li>
           }
+          @for (sold of receipt?.giftVouchers ?? []; track sold.code) {
+            <li>
+              <span class="line-qty num">1 ×</span>
+              <span class="line-name">
+                Cheque regalo
+                <small class="muted"> {{ sold.code }} · el IVA se aplica al gastarlo </small>
+              </span>
+              <span class="line-total num">{{ money(sold.amountCents) }}</span>
+            </li>
+          }
         </ul>
       </div>
       <footer class="receipt-foot">
@@ -818,7 +843,7 @@ import { Router, RouterLink } from '@angular/router';
           </span>
           <span class="total">
             {{ ticket.series ? 'Diferencia' : 'Total' }}
-            <strong class="num">{{ money(ticket.totalCents) }}</strong>
+            <strong class="num">{{ money(ticket.amountCents) }}</strong>
           </span>
         </div>
         <!-- How the till took it (or gave it back); it can be corrected until a cash close takes
@@ -887,8 +912,20 @@ import { Router, RouterLink } from '@angular/router';
     <ng-template #voucherDetail let-voucher>
       <div class="receipt-body" appScrollFade>
         <p class="alert info voucher-note" role="note">
-          Vale generado sin cobrar nada: no es una venta y no cuenta en el cierre de caja. Lo que
-          paga se suma aparte.
+          @if (voucher.gift) {
+            Cheque regalo cobrado con el
+            <button
+              type="button"
+              class="link"
+              (click)="showTicket(voucher.issuedBy.ticketId, voucher.issuedBy.number)"
+            >
+              ticket n.º {{ numberLabel(voucher.issuedBy.number) }}</button
+            >. Será una venta, con su IVA, cuando se gaste. Si lo anulas aquí, el dinero cobrado no
+            cambia; para deshacer la venta entera, anula el ticket.
+          } @else {
+            Vale generado sin cobrar nada: no es una venta y no cuenta en el cierre de caja. Lo que
+            paga se suma aparte.
+          }
         </p>
         <dl class="voucher-facts">
           <div>
@@ -948,12 +985,12 @@ import { Router, RouterLink } from '@angular/router';
           @if (voucher.state !== 'voided') {
             <button type="button" class="btn primary" (click)="printVoucher(voucher)">
               <app-icon name="printer" />
-              Imprimir vale
+              {{ voucher.gift ? 'Imprimir cheque' : 'Imprimir vale' }}
             </button>
           }
           @if (voidableVoucher(voucher)) {
             <button type="button" class="btn danger" (click)="openVoucherVoid(voucher)">
-              Anular vale
+              {{ voucher.gift ? 'Anular cheque' : 'Anular vale' }}
             </button>
           }
         </div>
@@ -1197,7 +1234,10 @@ export class TicketsPage {
     const voucherText = vouchers === 1 ? '1 vale' : `${vouchers} vales`;
     if (this.kind() === 'vouchers') return voucherText;
     const noun = visible.length === 1 ? 'ticket' : 'tickets';
-    const tickets = `${visible.length} ${noun} · ${formatCents(ticketsTotal(visible))}`;
+    const sold = giftVouchersTotal(visible);
+    const tickets =
+      `${visible.length} ${noun} · ${formatCents(ticketsTotal(visible))}` +
+      (sold ? ` · ${formatCents(sold)} en cheques regalo` : '');
     return vouchers ? `${tickets} · ${voucherText}` : tickets;
   });
 
@@ -1305,20 +1345,10 @@ export class TicketsPage {
   private load(): void {
     const { from, to } = this.range();
     this.request?.unsubscribe();
-    this.voucherRequest?.unsubscribe();
     this.loading.set(true);
     const close = this.closeNumber();
     const state = this.state();
-    if (this.loadVouchers()) {
-      this.voucherRequest = this.api
-        .vouchers({ kind: 'compensation', ...(from && { from }), ...(to && { to }) })
-        .subscribe({
-          next: (vouchers) => this.vouchers.set(vouchers),
-          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-        });
-    } else {
-      this.vouchers.set([]);
-    }
+    this.loadVoucherList();
     this.request = this.api
       .tickets({
         limit: TICKETS_LIMIT,
@@ -1338,6 +1368,22 @@ export class TicketsPage {
           this.error.set(apiErrorMessage(error));
           this.loading.set(false);
         },
+      });
+  }
+
+  /** The vouchers of the chosen days, while the filters let them show. */
+  private loadVoucherList(): void {
+    const { from, to } = this.range();
+    this.voucherRequest?.unsubscribe();
+    if (!this.loadVouchers()) {
+      this.vouchers.set([]);
+      return;
+    }
+    this.voucherRequest = this.api
+      .vouchers({ kind: 'listed', ...(from && { from }), ...(to && { to }) })
+      .subscribe({
+        next: (vouchers) => this.vouchers.set(vouchers),
+        error: (error: unknown) => this.error.set(apiErrorMessage(error)),
       });
   }
 
@@ -1614,6 +1660,10 @@ export class TicketsPage {
     this.voidOpen.set(true);
   }
 
+  protected voucherTitle(voucher: Voucher): string {
+    return `${voucher.gift ? 'Cheque regalo' : 'Vale'} ${voucher.code}`;
+  }
+
   /**
    * Voids the chosen ticket once its number was typed again and a reason picked: it stays in the
    * list, marked, and no longer counts in the totals (a close that took it in keeps its figures).
@@ -1628,7 +1678,7 @@ export class TicketsPage {
         this.voidSaving.set(false);
         this.voidOpen.set(false);
         this.pickedId.set(saved.id);
-        this.replace(saved);
+        this.replaceWithVouchers(saved);
         this.notices.done(`Ticket n.º ${documentNumberLabel(saved)} anulado.`);
       },
       error: (error: unknown) => {
@@ -1658,7 +1708,7 @@ export class TicketsPage {
       next: (saved) => {
         this.reopenSaving.set(false);
         this.pickedId.set(saved.id);
-        this.replace(saved);
+        this.replaceWithVouchers(saved);
         this.notices.done(`Ticket n.º ${documentNumberLabel(saved)} reabierto.`);
       },
       error: (error: unknown) => {
@@ -1666,6 +1716,15 @@ export class TicketsPage {
         this.error.set(apiErrorMessage(error));
       },
     });
+  }
+
+  /**
+   * A ticket voided or reopened takes the place of its old copy; the gift vouchers it sold follow it,
+   * so their list is read again.
+   */
+  private replaceWithVouchers(saved: Ticket): void {
+    this.replace(saved);
+    if (saved.giftVouchers?.length) this.loadVoucherList();
   }
 
   /** A ticket saved on the server takes the place of its old copy, loaded or looked up. */

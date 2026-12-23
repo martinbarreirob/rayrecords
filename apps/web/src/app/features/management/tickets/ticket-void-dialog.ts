@@ -97,7 +97,7 @@ import { DialogModule } from 'primeng/dialog';
           Anular es para un ticket que no debió existir; si la venta fue real pero tiene un error,
           rectifícala. El ticket seguirá en la lista marcado como anulado, pero no contará en los
           totales. Sus unidades vuelven al stock y, si se pagó con un vale, el vale recupera ese
-          importe.
+          importe. Los cheques regalo que vendió dejan de funcionar.
           @if (series()) {
             Lo que quitó del ticket original vuelve a contar en él. Una rectificativa anulada no se
             reabre: si hace falta, se hace otra.

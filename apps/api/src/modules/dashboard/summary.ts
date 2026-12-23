@@ -1,6 +1,8 @@
 import {
   DEFAULT_VAT_RATE,
   addDays,
+  stockLevel,
+  ticketAmountCents,
   todayIn,
   vatBreakdown,
   type Dashboard,
@@ -62,7 +64,8 @@ function totalsOf(ticket: TicketDoc, productById: ReadonlyMap<string, ProductDoc
     totalCents: ticket.totalCents,
     vatCents: vatOf(ticket),
     costCents: soldCost - restockedCost,
-    tickets: 1,
+    // One that only sold gift vouchers is not a sale yet: it would lower the average ticket.
+    tickets: ticket.giftVouchers?.length && !ticket.lines.length ? 0 : 1,
     units: unitsOf(ticket),
   };
 }
@@ -152,11 +155,13 @@ export function summarize(
     out: 0,
   };
   for (const product of products) {
+    const level = stockLevel(product);
     stock.units += product.quantity;
     stock.valueCents += product.quantity * product.priceCents;
     stock.costValueCents += product.quantity * (product.costCents ?? 0);
-    if (product.quantity === 0) stock.out += 1;
-    else if (product.minQuantity > 0 && product.quantity <= product.minQuantity) stock.low += 1;
+    // One that does not work with stock never runs out: it counts with those that are fine.
+    if (level === 'out') stock.out += 1;
+    else if (level === 'low') stock.low += 1;
     else stock.ok += 1;
   }
 
@@ -190,11 +195,7 @@ export function summarize(
       totalCents: purchases.reduce((sum, purchase) => sum + purchase.totalCents, 0),
     },
     lowStock: products
-      .filter(
-        (product) =>
-          product.quantity === 0 ||
-          (product.minQuantity > 0 && product.quantity <= product.minQuantity),
-      )
+      .filter((product) => ['out', 'low'].includes(stockLevel(product)))
       .sort((a, b) => a.quantity - b.quantity || a.name.localeCompare(b.name, 'es'))
       .slice(0, LOW_STOCK)
       .map((product) => ({
@@ -204,11 +205,13 @@ export function summarize(
         minQuantity: product.minQuantity,
       })),
     stock,
-    // A product deleted since has no stock to show.
+    // A product deleted since, or that does not work with stock, has none to show.
     topStock: [...sold]
       .flatMap(([id, item]) => {
         const product = productById.get(id);
-        return product ? [{ product, units: item.units, totalCents: item.totalCents }] : [];
+        return product && !product.noStock
+          ? [{ product, units: item.units, totalCents: item.totalCents }]
+          : [];
       })
       .sort((a, b) => b.units - a.units || b.totalCents - a.totalCents)
       .slice(0, TOP_STOCK)
@@ -226,7 +229,7 @@ export function summarize(
         id: ticket._id.toHexString(),
         number: ticket.number,
         createdAt: ticket.createdAt.toISOString(),
-        totalCents: ticket.totalCents,
+        totalCents: ticketAmountCents(ticket),
         units: unitsOf(ticket),
       })),
   };

@@ -159,7 +159,7 @@ describe('management export tables', () => {
 
   it('adds up the footer of the tickets table without keeping the tickets', () => {
     expect(ticketsFooter(accumulate())).toEqual([
-      ['Total', '6 tickets', null, null, null, 210, 0, 5000, 880, 5880],
+      ['Total', '6 tickets', null, null, null, 210, 0, 0, 5000, 880, 5880],
     ]);
     expect(ticketsFooter(newAccumulator())).toEqual([]);
   });

@@ -4,6 +4,7 @@ import {
   byRateDesc,
   csvDate,
   documentNumberLabel,
+  giftVouchersCents,
   salesCents,
   ticketDueCents,
   ticketVatRows,
@@ -34,19 +35,28 @@ export type ExportTicketWithParty = ExportTicket & {
 
 /**
  * An invoice, for the ledger: a ticket made out to a customer (a qualified simplified invoice) or
- * a rectifying invoice (series R). The rest are plain tickets, summed by day.
+ * a rectifying invoice (series R). The rest are plain tickets, summed by day; so is one that only
+ * sold gift vouchers, which invoices nothing yet.
  */
-export function isInvoice(ticket: Pick<ExportTicketWithParty, 'customer' | 'series'>): boolean {
-  return !!ticket.customer || ticket.series === RECTIFICATION_SERIES;
+export function isInvoice(
+  ticket: Pick<ExportTicketWithParty, 'customer' | 'series' | 'lines' | 'returns'>,
+): boolean {
+  if (ticket.series === RECTIFICATION_SERIES) return true;
+  return !!ticket.customer && ticket.lines.length + (ticket.returns?.length ?? 0) > 0;
 }
 
 /**
  * What a ticket adds to what the till sold, as the closes count it (`salesCents`): what it took in
- * cash or by card plus what an ordinary voucher paid; a compensation voucher is not a sale.
+ * cash or by card plus what an ordinary voucher paid; a compensation voucher is not a sale, nor is
+ * a gift voucher until it is spent.
  */
 export function ticketSalesCents(ticket: ExportTicket): number {
   const voucher = ticket.voucherPaid;
-  return ticketDueCents(ticket) + (voucher && !voucher.compensation ? voucher.amountCents : 0);
+  return (
+    ticketDueCents(ticket) -
+    giftVouchersCents(ticket) +
+    (voucher && !voucher.compensation ? voucher.amountCents : 0)
+  );
 }
 
 /** The tickets of a day in one group (the plain ones, or all of them): how many, their range and their VAT. */
@@ -70,6 +80,7 @@ export interface ExportAccumulator {
   /** For the footer of the tickets table. */
   voucherPaidCents: number;
   compensationCents: number;
+  giftVouchersCents: number;
   baseCents: number;
   vatCents: number;
   totalCents: number;
@@ -87,6 +98,7 @@ export function newAccumulator(): ExportAccumulator {
     invoicedSalesCents: 0,
     voucherPaidCents: 0,
     compensationCents: 0,
+    giftVouchersCents: 0,
     baseCents: 0,
     vatCents: 0,
     totalCents: 0,
@@ -127,6 +139,7 @@ export function addTicket(
   const voucher = ticket.voucherPaid?.amountCents ?? 0;
   if (ticket.voucherPaid?.compensation) acc.compensationCents += voucher;
   else acc.voucherPaidCents += voucher;
+  acc.giftVouchersCents += giftVouchersCents(ticket);
   for (const row of vat) {
     acc.baseCents += row.baseCents;
     acc.vatCents += row.vatCents;
@@ -264,6 +277,7 @@ export function ticketsFooter(acc: ExportAccumulator): ExportCell[][] {
       null,
       acc.voucherPaidCents,
       acc.compensationCents,
+      acc.giftVouchersCents,
       acc.baseCents,
       acc.vatCents,
       acc.totalCents,
@@ -290,6 +304,15 @@ export function managementFigures(
     { label: 'Ventas', kind: 'money', value: acc.salesCents },
     { label: 'De ello, facturado', kind: 'money', value: acc.invoicedSalesCents },
     { label: 'Cuota de IVA', kind: 'money', value: acc.vatCents },
+    ...(acc.giftVouchersCents
+      ? [
+          {
+            label: 'Cheques regalo vendidos',
+            kind: 'money' as const,
+            value: acc.giftVouchersCents,
+          },
+        ]
+      : []),
   ];
 }
 

@@ -12,6 +12,7 @@ import {
   UpdateTicketSchema,
   VoidTicketSchema,
   expiryAfter,
+  giftVouchersCents,
   ticketDueCents,
   ticketPayment,
   normalizeCode,
@@ -31,6 +32,7 @@ import type { Collections } from '../../db/client';
 import type { ProductDoc, TicketDoc, TicketRefDoc, VoucherDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
 import { RETRY_ATTEMPTS, dayRange, insertNumbered, isDuplicateKey } from '../../http/mongo';
+import { hasUnits, movedQuantity } from '../stock/units';
 import { newCode } from './codes';
 import { TICKET_STATE_FILTERS, VOIDABLE, seriesFilter } from './ticket-filters';
 
@@ -80,6 +82,12 @@ export function toTicket(doc: TicketDoc): Ticket {
         expiresAt: doc.voucherIssued.expiresAt?.toISOString() ?? null,
       },
     }),
+    ...(doc.giftVouchers?.length && {
+      giftVouchers: doc.giftVouchers.map((voucher) => ({
+        ...voucher,
+        expiresAt: voucher.expiresAt?.toISOString() ?? null,
+      })),
+    }),
     ...(doc.voucherPaid && { voucherPaid: doc.voucherPaid }),
     ...(doc.payment && { payment: doc.payment }),
     ...(doc.cashGivenCents !== undefined && { cashGivenCents: doc.cashGivenCents }),
@@ -101,7 +109,9 @@ async function addUnits(c: Collections, lines: readonly Units[], now?: Date): Pr
     lines.map((line) => ({
       updateOne: {
         filter: { _id: line.productId },
-        update: { $inc: { quantity: line.quantity }, ...(now && { $set: { updatedAt: now } }) },
+        update: [
+          { $set: { quantity: movedQuantity(line.quantity), ...(now && { updatedAt: now }) } },
+        ],
       },
     })),
   );
@@ -109,7 +119,7 @@ async function addUnits(c: Collections, lines: readonly Units[], now?: Date): Pr
 
 /**
  * Takes the units of each line out of the stock, each only while the product still has enough, so
- * two sales cannot take the same unit. If one line fails, the ones already taken are put back (a
+ * two sales cannot take the same unit; one that does not work with stock always has. If one line fails, the ones already taken are put back (a
  * standalone Mongo has no transactions) and that line is the answer; `null` when all were taken.
  */
 async function takeUnits<T extends Units>(
@@ -120,8 +130,8 @@ async function takeUnits<T extends Units>(
   const taken: T[] = [];
   for (const line of lines) {
     const { matchedCount } = await c.products.updateOne(
-      { _id: line.productId, quantity: { $gte: line.quantity } },
-      { $inc: { quantity: -line.quantity }, $set: { updatedAt: now } },
+      { _id: line.productId, ...hasUnits(line.quantity) },
+      [{ $set: { quantity: movedQuantity(-line.quantity), updatedAt: now } }],
     );
     if (!matchedCount) {
       await addUnits(c, taken);
@@ -197,6 +207,34 @@ async function refundVoucher(c: Collections, doc: TicketDoc): Promise<void> {
   );
 }
 
+/**
+ * Voids the gift vouchers sold with a ticket, all or none, each only while nothing of it was spent.
+ * One already voided on its own is left as it is. The code of the one that could not be, or `null`
+ * when all were.
+ */
+async function voidGiftVouchers(c: Collections, doc: TicketDoc, now: Date): Promise<string | null> {
+  for (const { code, amountCents } of doc.giftVouchers ?? []) {
+    const { matchedCount } = await c.vouchers.updateOne(
+      { code, balanceCents: amountCents, voidedAt: { $exists: false } },
+      { $set: { voidedAt: now } },
+    );
+    if (matchedCount) continue;
+    if (await c.vouchers.countDocuments({ code, voidedAt: { $exists: true } })) continue;
+    await restoreGiftVouchers(c, doc, now);
+    return code;
+  }
+  return null;
+}
+
+/** Undoes `voidGiftVouchers`: those voided with the ticket, at `voidedAt`, can be spent again. */
+async function restoreGiftVouchers(c: Collections, doc: TicketDoc, voidedAt: Date): Promise<void> {
+  if (!doc.giftVouchers?.length) return;
+  await c.vouchers.updateMany(
+    { code: { $in: doc.giftVouchers.map(({ code }) => code) }, voidedAt },
+    { $unset: { voidedAt: '' } },
+  );
+}
+
 /** Takes the units given back off the lines of the ticket they came from (undoing the marks). */
 async function unmarkReturns(
   c: Collections,
@@ -226,7 +264,7 @@ function saleLines(
       name: product.name,
       ...(product.sku !== undefined && { sku: product.sku }),
       quantity,
-      // A rectification may correct the price rung; anything else sells at the current one.
+      // Typed at the till: an open price, or one a rectification corrects (`checkPrices`).
       unitPriceCents: unitPriceCents ?? product.priceCents,
       unitCostCents: product.costCents ?? 0,
       vatRate: product.vatRate ?? DEFAULT_VAT_RATE,
@@ -234,7 +272,31 @@ function saleLines(
   });
 }
 
-/** What the cart asks for of a product: its units and, on a rectification, a price of its own. */
+/**
+ * A product with an open price must come with the one the till asked for; any other sells at its own,
+ * which only a rectification can correct.
+ */
+function checkPrices(
+  wanted: ReadonlyMap<string, Wanted>,
+  products: readonly ProductDoc[],
+  kind: Kind,
+): void {
+  for (const product of products) {
+    const typed = wanted.get(product._id.toHexString())!.unitPriceCents !== undefined;
+    if (product.openPrice && !typed) {
+      throw new ApiError(400, 'validation_error', `Falta el precio de «${product.name}»`);
+    }
+    if (typed && !product.openPrice && kind !== 'rectification') {
+      throw new ApiError(
+        400,
+        'validation_error',
+        `«${product.name}» tiene un precio fijo: solo una rectificación puede cambiarlo`,
+      );
+    }
+  }
+}
+
+/** What the cart asks for of a product: its units and, when it was typed, its price. */
 interface Wanted {
   quantity: number;
   unitPriceCents?: number;
@@ -379,33 +441,40 @@ function tillPayment(
   return { method, given };
 }
 
+/** A voucher that leaves with a ticket: what the ticket keeps of it. */
+type IssuedVoucher = NonNullable<TicketDoc['voucherIssued']>;
+
 /**
- * An exchange whose returns are worth more than what is taken: the rest is a voucher, since an
- * exchange never gives money back. It lasts the days the shop set ("Formato de ticket").
+ * The vouchers that leave with a ticket: what an exchange owes the customer (it never gives money
+ * back) or the gift ones sold. They last the days the shop set ("Formato de ticket").
  */
-async function voucherToIssue(
+async function vouchersToIssue(
   users: Collections['users'],
   userId: string,
-  amountCents: number,
+  amounts: readonly number[],
   now: Date,
-): Promise<NonNullable<TicketDoc['voucherIssued']>> {
+): Promise<IssuedVoucher[]> {
+  if (!amounts.length) return [];
   const user = await users.findOne(
     { _id: new ObjectId(userId) },
     { projection: { 'business.voucherDays': 1 } },
   );
-  return {
-    code: newCode('VL'),
-    amountCents,
-    expiresAt: expiryAfter(now, user?.business?.voucherDays ?? DEFAULT_VOUCHER_DAYS),
-  };
+  const expiresAt = expiryAfter(now, user?.business?.voucherDays ?? DEFAULT_VOUCHER_DAYS);
+  return amounts.map((amountCents) => ({ code: newCode('VL'), amountCents, expiresAt }));
 }
 
 /**
- * Saves the voucher a ticket issued. Another voucher with the same code (most unlikely): a new
- * code, on the ticket as well.
+ * Saves a voucher that left with a ticket: the one of an exchange, or a gift one sold (`field` is
+ * where the ticket keeps it). Another voucher with the same code (most unlikely): a new code, on the
+ * ticket as well.
  */
-async function insertIssuedVoucher(c: Collections, doc: TicketDoc, now: Date): Promise<void> {
-  const issued = doc.voucherIssued!;
+async function insertIssuedVoucher(
+  c: Collections,
+  doc: TicketDoc,
+  issued: IssuedVoucher,
+  field: 'voucherIssued' | `giftVouchers.${number}`,
+  now: Date,
+): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       await c.vouchers.insertOne({
@@ -415,6 +484,7 @@ async function insertIssuedVoucher(c: Collections, doc: TicketDoc, now: Date): P
         balanceCents: issued.amountCents,
         expiresAt: issued.expiresAt,
         issuedBy: { ticketId: doc._id, number: doc.number },
+        ...(field !== 'voucherIssued' && { gift: true as const }),
         redemptions: [],
         createdAt: now,
       });
@@ -422,7 +492,7 @@ async function insertIssuedVoucher(c: Collections, doc: TicketDoc, now: Date): P
     } catch (error) {
       if (!isDuplicateKey(error) || attempt === RETRY_ATTEMPTS) throw error;
       issued.code = newCode('VL');
-      await c.tickets.updateOne({ _id: doc._id }, { $set: { 'voucherIssued.code': issued.code } });
+      await c.tickets.updateOne({ _id: doc._id }, { $set: { [`${field}.code`]: issued.code } });
     }
   }
 }
@@ -443,20 +513,26 @@ interface Sale {
 
 /**
  * Makes the ticket of a sale, an exchange or a rectification: takes its units out of the stock,
- * marks the units given back on the original ticket, spends the voucher it is paid with and saves
- * it with the next number of its series. A rectification is then listed on the original. If a step
+ * marks the units given back on the original ticket, spends the voucher it is paid with, saves it
+ * with the next number of its series and makes the vouchers that leave with it. A rectification is then listed on the original. If a step
  * fails, the ones already done are undone.
  */
 async function sell(c: Collections, users: Collections['users'], sale: Sale): Promise<TicketDoc> {
   const { body, kind, lines, returns, totalCents, original, now } = sale;
   const rectification = kind === 'rectification';
   const payment = await voucherPayment(c, body.voucher, totalCents, now);
-  const dueCents = totalCents - (payment?.amountCents ?? 0);
+  const giftAmounts = (body.giftVouchers ?? []).map(({ amountCents }) => amountCents);
+  // The voucher only pays for goods: the gift vouchers sold are always paid in the till.
+  const dueCents =
+    totalCents -
+    (payment?.amountCents ?? 0) +
+    giftVouchersCents({ giftVouchers: body.giftVouchers });
   const { method, given } = tillPayment(body, rectification ? dueCents : Math.max(0, dueCents));
-  const issued =
+  const [issued] =
     totalCents < 0 && !rectification
-      ? await voucherToIssue(users, sale.userId, -totalCents, now)
-      : null;
+      ? await vouchersToIssue(users, sale.userId, [-totalCents], now)
+      : [];
+  const giftVouchers = await vouchersToIssue(users, sale.userId, giftAmounts, now);
 
   const restocked = returns.filter((ret) => ret.restock);
   const { take, put } = netUnits(lines, restocked);
@@ -521,6 +597,7 @@ async function sell(c: Collections, users: Collections['users'], sale: Sale): Pr
         ...(customer && { customer }),
         ...(gift && { giftCode: newGiftCode() }),
         ...(issued && { voucherIssued: issued }),
+        ...(giftVouchers.length && { giftVouchers }),
         ...(spent && payment && { voucherPaid: voucherPaidOf(payment, spent.balanceCents) }),
         ...(method && { payment: method }),
         ...(given !== undefined && { cashGivenCents: given }),
@@ -528,7 +605,12 @@ async function sell(c: Collections, users: Collections['users'], sale: Sale): Pr
       }),
       { filter: seriesFilter(rectification ? RECTIFICATION_SERIES : undefined) },
     );
-    if (doc.voucherIssued) await insertIssuedVoucher(c, doc, now);
+    if (doc.voucherIssued) {
+      await insertIssuedVoucher(c, doc, doc.voucherIssued, 'voucherIssued', now);
+    }
+    for (const [index, voucher] of (doc.giftVouchers ?? []).entries()) {
+      await insertIssuedVoucher(c, doc, voucher, `giftVouchers.${index}`, now);
+    }
     if (rectification) {
       // Listed on the original only while it is not voided: a void racing this one wins or waits.
       const { matchedCount } = await c.tickets.updateOne(
@@ -540,7 +622,10 @@ async function sell(c: Collections, users: Collections['users'], sale: Sale): Pr
       }
     }
   } catch (error) {
-    if (doc) await c.tickets.deleteOne({ _id: doc._id });
+    if (doc) {
+      await c.vouchers.deleteMany({ 'issuedBy.ticketId': doc._id });
+      await c.tickets.deleteOne({ _id: doc._id });
+    }
     await addUnits(c, take);
     if (marked.length) await unmarkReturns(c, original!._id, marked);
     if (spent) {
@@ -567,7 +652,8 @@ async function sell(c: Collections, users: Collections['users'], sale: Sale): Pr
 /**
  * Pays part of what a ticket owed with a voucher forgotten at the till: the voucher is charged as
  * much as was due (up to its balance) and the rest is given back to the customer by the way they
- * paid, so the ticket's lines and total stay as they were. Only while the ticket is open, has no
+ * paid, so the ticket's lines and total stay as they were. It never pays for the gift vouchers sold
+ * with it. Only while the ticket is open, has no
  * voucher yet and something was paid in the till.
  */
 async function applyVoucher(
@@ -590,8 +676,12 @@ async function applyVoucher(
   if (dueCents <= 0) {
     throw new ApiError(400, 'validation_error', 'En ese ticket no se pagó nada en caja');
   }
+  const goodsCents = dueCents - giftVouchersCents(existing);
+  if (goodsCents <= 0) {
+    throw new ApiError(400, 'validation_error', 'Un cheque regalo no se paga con un vale');
+  }
   const now = new Date();
-  const payment = (await voucherPayment(c, paying, dueCents, now))!;
+  const payment = (await voucherPayment(c, paying, goodsCents, now))!;
   const balanceCents = await spendVoucher(c, payment);
   const paidAll = payment.amountCents === dueCents;
   const doc = await c.tickets.findOneAndUpdate(
@@ -691,7 +781,8 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
   /**
    * Turns a cart into a ticket and takes the units out of the stock (`sell`). With `exchange` it
    * also takes units of an earlier ticket back; with `rectify` it is a rectifying invoice of series
-   * R that corrects an earlier ticket by differences, the earlier one untouched.
+   * R that corrects an earlier ticket by differences, the earlier one untouched. With
+   * `giftVouchers` it sells those too, or only those.
    */
   app.post(
     '/tickets',
@@ -710,6 +801,7 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (products.length !== ids.length) {
         throw new ApiError(400, 'validation_error', 'Un producto del carrito ya no existe');
       }
+      checkPrices(wanted, products, kind);
       let returns: ReturnDoc[] = [];
       if (kind !== 'sale') {
         if (!original) {
@@ -824,7 +916,8 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
    * who did not buy): it keeps its number and stays listed, but no cash close, dashboard or export
    * counts it. A real sale with a mistake is rectified instead; a ticket is never deleted. The
    * number typed again (`number`) must be the ticket's own, and the reason is stored with it.
-   * Its units go back to the stock and a voucher it was paid with gets that amount back. Never an
+   * Its units go back to the stock, a voucher it was paid with gets that amount back and the gift
+   * vouchers sold with it are voided (refused once any of them was spent). Never an
    * exchange ticket, one with units given back or one with rectifying invoices. A rectifying
    * invoice is voided the same way, undone in full: what it put back on the shelf leaves it again
    * (only while it is still there) and the units it took off the original count as sold on it
@@ -866,6 +959,15 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
           `Ya no quedan en el stock las unidades de «${short.name}» que volvieron con esta rectificativa: no se puede anular`,
         );
       }
+      const used = await voidGiftVouchers(c, existing, now);
+      if (used) {
+        await addUnits(c, take);
+        throw new ApiError(
+          409,
+          'conflict',
+          `El cheque regalo ${used} de este ticket ya se usó: no se puede anular`,
+        );
+      }
       // The same checks, at the moment of writing: an exchange or a rectification may get there
       // first, and the ticket must still be where it was read: a close taking it in, or reopening
       // the one it was in, changes what voiding it means for the till.
@@ -880,6 +982,7 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
       );
       if (!doc) {
         await addUnits(c, take);
+        await restoreGiftVouchers(c, existing, now);
         throw new ApiError(
           409,
           'conflict',
@@ -906,7 +1009,8 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   /**
    * Undoes a void: the ticket counts again (in the next cash close), its units leave the stock
-   * again, a voucher it was paid with is charged again and its reason goes. 409 if it is not
+   * again, a voucher it was paid with is charged again, the gift vouchers voided with it can be
+   * spent again and its reason goes. 409 if it is not
    * voided, if it is a rectifying invoice (another one is made instead), if it was voided inside a
    * cash close (that close is a record of a day already counted: the sale, if real, is rung up
    * again), if a product no longer has enough units or if the voucher no longer has the balance;
@@ -979,6 +1083,7 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
           'El ticket cambió mientras se reabría: ábrelo de nuevo',
         );
       }
+      await restoreGiftVouchers(c, existing, existing.voidedAt);
       return toTicket(doc);
     },
   );

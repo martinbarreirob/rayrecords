@@ -70,6 +70,14 @@ describe('cashCloseHtml', () => {
   const html = cashCloseHtml(close, shop, 80, format);
   const body = text(html);
 
+  it('takes the gift vouchers sold off the sales, on a row of their own', () => {
+    const totals = { ...close.totals, giftVouchers: 2, giftVouchersCents: 3000 };
+    const sold = text(cashCloseHtml({ ...close, totals }, shop, 80, format));
+    expect(sold).toContain('Cheques regalo vendidos (2)−30,00 €');
+    expect(sold).toContain('Total ventas90,00 €');
+    expect(body).not.toContain('Cheques regalo');
+  });
+
   it('heads the report with the shop, the number, the period and the tickets', () => {
     expect(body).toContain('Tienda Ray');
     expect(body).toContain('NIF B12345678');

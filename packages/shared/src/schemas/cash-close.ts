@@ -32,6 +32,9 @@ export const CashTotalsSchema = z.object({
   voucherPaidCents: Cents,
   /** Paid with compensation vouchers: given away, so not part of the sales. Missing on old closes. */
   compensationCents: Cents.optional(),
+  /** Gift vouchers sold: money taken that is not a sale yet. Missing on old closes. */
+  giftVouchers: z.number().int().nonnegative().optional(),
+  giftVouchersCents: Cents.optional(),
   exchanges: z.number().int().nonnegative(),
   returnedCents: Cents,
   vouchersIssued: z.number().int().nonnegative(),

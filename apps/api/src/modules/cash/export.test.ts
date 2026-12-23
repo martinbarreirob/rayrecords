@@ -63,6 +63,7 @@ describe('cash exports', () => {
       0,
       0,
       0,
+      0,
       450,
       15000,
       15550,
@@ -73,7 +74,7 @@ describe('cash exports', () => {
       '',
     ]);
     expect(table.footer[0]!.slice(0, 4)).toEqual(['Total', '2 cierres', null, 4]);
-    expect(table.footer[0]![15]).toBe(-50);
+    expect(table.footer[0]![16]).toBe(-50);
     expect(closesTable([], TZ, NONE).footer).toEqual([]);
   });
 
@@ -92,6 +93,20 @@ describe('cash exports', () => {
     expect(table.footer[0]![column]).toBe(800);
   });
 
+  it('takes the gift vouchers sold off the total of each close', () => {
+    const base = close(42);
+    const table = closesTable(
+      [base, close(43, { totals: { ...base.totals, giftVouchersCents: 1000 } })],
+      TZ,
+      NONE,
+    );
+    const column = table.columns.findIndex((c) => c.label === 'Cheques regalo vendidos');
+    const total = table.columns.findIndex((c) => c.label === 'Total');
+    expect(table.rows.map((row) => row[column])).toEqual([0, 1000]);
+    expect(table.rows.map((row) => row[total])).toEqual([3000, 2000]);
+    expect(table.footer[0]![column]).toBe(1000);
+  });
+
   it('says what part of each total was invoiced, right after it', () => {
     const table = closesTable([close(1), close(2)], TZ, new Map([[2, 1200]]));
     const column = table.columns.findIndex((c) => c.label === 'De ello, facturado');
@@ -108,8 +123,8 @@ describe('cash exports', () => {
       ticket(2, '2026-11-03T12:00:00.000Z', { payment: 'card', cashClose: 38 }),
     ];
     expect(tickets.map((t) => ticketRow(t, TZ))).toEqual([
-      ['000001', '03/11/2026', '11:00', null, 'Efectivo', 500, 0, 1000, 210, 1210],
-      ['000002', '03/11/2026', '13:00', 38, 'Tarjeta', 0, 0, 1000, 210, 1210],
+      ['000001', '03/11/2026', '11:00', null, 'Efectivo', 500, 0, 0, 1000, 210, 1210],
+      ['000002', '03/11/2026', '13:00', 38, 'Tarjeta', 0, 0, 0, 1000, 210, 1210],
     ]);
   });
 

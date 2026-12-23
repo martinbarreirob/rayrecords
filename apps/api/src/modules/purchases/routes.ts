@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { ManufacturerDoc, ProductDoc, PurchaseDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
 import { insertNumbered } from '../../http/mongo';
+import { hasUnits, movedQuantity } from '../stock/units';
 
 const IdParams = z.object({ id: ObjectIdString });
 const LineParams = z.object({ id: ObjectIdString, productId: ObjectIdString });
@@ -124,7 +125,7 @@ export const purchasesRoutes: FastifyPluginAsyncZod = async (app) => {
     await c.products.updateOne({ _id: line.productId }, [
       {
         $set: {
-          quantity: { $add: ['$quantity', line.quantity] },
+          quantity: movedQuantity(line.quantity),
           costCents: line.unitCostCents,
           updatedAt: now,
           ...(manufacturerId && {
@@ -147,8 +148,8 @@ export const purchasesRoutes: FastifyPluginAsyncZod = async (app) => {
     { set = {}, refusal }: { set?: Partial<ProductDoc>; refusal?: string } = {},
   ): Promise<boolean> {
     const { matchedCount } = await c.products.updateOne(
-      { _id: line.productId, quantity: { $gte: units } },
-      { $inc: { quantity: -units }, $set: { ...set, updatedAt: now } },
+      { _id: line.productId, ...hasUnits(units) },
+      [{ $set: { ...set, quantity: movedQuantity(-units), updatedAt: now } }],
     );
     if (matchedCount) return true;
     const exists = await c.products.countDocuments({ _id: line.productId }, { limit: 1 });
@@ -189,7 +190,7 @@ export const purchasesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   /** Units moved for a line that was not saved go the other way again. */
   const restock = (productId: ObjectId, units: number) => () =>
-    c.products.updateOne({ _id: productId }, { $inc: { quantity: units } });
+    c.products.updateOne({ _id: productId }, [{ $set: { quantity: movedQuantity(units) } }]);
 
   /**
    * Newest first. `from` and `to` are the days the goods arrived, both included; either can be
@@ -377,10 +378,9 @@ export const purchasesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (delta < 0) {
         if (await giveBack(line, -delta, now, { set })) moved = delta;
       } else {
-        const { matchedCount } = await c.products.updateOne(
-          { _id: line.productId },
-          { ...(delta > 0 && { $inc: { quantity: delta } }), $set: { ...set, updatedAt: now } },
-        );
+        const { matchedCount } = await c.products.updateOne({ _id: line.productId }, [
+          { $set: { ...set, quantity: movedQuantity(delta), updatedAt: now } },
+        ]);
         if (matchedCount) moved = delta;
       }
 
@@ -431,11 +431,7 @@ export const purchasesRoutes: FastifyPluginAsyncZod = async (app) => {
           if (await giveBack(line, line.quantity, now, { refusal })) taken.push(line);
         } catch (error) {
           // What was already taken out goes back in, so a refused annulment changes nothing.
-          await Promise.all(
-            taken.map((done) =>
-              c.products.updateOne({ _id: done.productId }, { $inc: { quantity: done.quantity } }),
-            ),
-          );
+          await Promise.all(taken.map((done) => restock(done.productId, done.quantity)()));
           throw error;
         }
       }

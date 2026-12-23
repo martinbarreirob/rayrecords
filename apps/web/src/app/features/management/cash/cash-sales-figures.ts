@@ -92,6 +92,15 @@ import { Icon } from '../../../core/ui/icon';
         <dd>{{ money(sold()) }}</dd>
       </div>
     </dl>
+    @if (t.giftVouchersCents) {
+      <dl
+        class="aside"
+        title="Ya está cobrado, en el efectivo o la tarjeta, pero no es venta hasta que se gasta"
+      >
+        <dt><app-icon name="gift" />Cheques regalo vendidos (se restan de las ventas)</dt>
+        <dd>−{{ money(t.giftVouchersCents) }}</dd>
+      </dl>
+    }
     @if (t.compensationCents) {
       <dl class="aside" title="Pagado con vales de compensación: no es venta">
         <dt><app-icon name="gift" />Compensaciones (no son ventas)</dt>

@@ -1,5 +1,5 @@
 import { byName } from '../text';
-import type { Product } from '@rayrecords/shared';
+import { unitsOnSale, type Product } from '@rayrecords/shared';
 import { scoreAny, sortByScore } from '../palette/palette-logic';
 
 /** Pure logic of the stock search dialog (no Angular), so it can be tested without the DOM. */
@@ -30,7 +30,7 @@ export function searchStock(
     .map(({ product }) => product);
 }
 
-/** What a product can do in the dialog: it can be sold only while there is stock. */
+/** What a product can do in the dialog: it can be sold only while there is stock (if it has any). */
 export function isSellable(product: Product, inCart: number): boolean {
-  return product.quantity > inCart;
+  return unitsOnSale(product) > inCart;
 }

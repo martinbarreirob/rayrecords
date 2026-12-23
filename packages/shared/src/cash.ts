@@ -84,6 +84,10 @@ export const SMALLEST_NOTE_CENTS = 500;
 /** The most a compensation voucher can be issued for: a typo guard, not a business rule. */
 export const MAX_COMPENSATION_CENTS = 1_000_00;
 
+/** The most a gift voucher can be sold for, and how many one ticket takes: guards against a typo. */
+export const MAX_GIFT_VOUCHER_CENTS = 1_000_00;
+export const MAX_GIFT_VOUCHERS = 20;
+
 /** The most of one note or coin a close accepts: a typo guard, not a business rule. */
 export const MAX_DENOMINATION_COUNT = 100_000;
 
@@ -95,8 +99,23 @@ export function ticketPayment(ticket: Pick<Ticket, 'payment'>): PaymentMethod {
   return ticket.payment ?? 'cash';
 }
 
+/** What the gift vouchers sold with a ticket cost: money taken, but not a sale of goods. */
+export function giftVouchersCents(ticket: {
+  giftVouchers?: readonly { amountCents: number }[] | undefined;
+}): number {
+  return (ticket.giftVouchers ?? []).reduce((sum, voucher) => sum + voucher.amountCents, 0);
+}
+
+/** What a ticket is worth on a list: its goods plus the gift vouchers sold with them. */
+export function ticketAmountCents(
+  ticket: { totalCents: number } & Parameters<typeof giftVouchersCents>[0],
+): number {
+  return ticket.totalCents + giftVouchersCents(ticket);
+}
+
 /**
- * What is paid in the till: the total minus what a voucher paid. Below zero only on a refund: a
+ * What is paid in the till: the total minus what a voucher paid, plus the gift vouchers sold (a
+ * voucher never pays for those). Below zero only on a refund: a
  * rectifying invoice worth less than what it corrects, whose `payment` says how the money went
  * back. A ticket below zero with no payment is an exchange whose rest became a voucher: nothing
  * went through the till, so 0.
@@ -105,8 +124,9 @@ export function ticketDueCents(ticket: {
   totalCents: number;
   voucherPaid?: { amountCents: number } | undefined;
   payment?: PaymentMethod | undefined;
+  giftVouchers?: readonly { amountCents: number }[] | undefined;
 }): number {
-  const due = ticket.totalCents - (ticket.voucherPaid?.amountCents ?? 0);
+  const due = ticketAmountCents(ticket) - (ticket.voucherPaid?.amountCents ?? 0);
   return due < 0 && ticket.payment ? due : Math.max(0, due);
 }
 
@@ -186,6 +206,13 @@ export interface CashTotals {
    * `voucherPaidCents` and the total sold. Missing (read as 0) on closes made before it existed.
    */
   compensationCents?: number;
+  /**
+   * Gift vouchers sold: how many and for how much. That money is inside `cashCents` and `cardCents`
+   * but is not a sale until they are spent (then it is in `voucherPaidCents`), so `salesCents`
+   * takes it off. Missing (read as 0) on closes made before they existed.
+   */
+  giftVouchers?: number;
+  giftVouchersCents?: number;
   /** Exchanges: how many and what was given back. */
   exchanges: number;
   returnedCents: number;
@@ -216,6 +243,7 @@ export interface TicketForTotals {
   payment?: PaymentMethod;
   voucherPaid?: { amountCents: number; compensation?: true };
   voucherIssued?: { amountCents: number };
+  giftVouchers?: readonly { amountCents: number }[] | undefined;
   exchangeOf?: unknown;
   createdAt: string;
 }
@@ -255,6 +283,8 @@ export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
     cardCents: 0,
     voucherPaidCents: 0,
     compensationCents: 0,
+    giftVouchers: 0,
+    giftVouchersCents: 0,
     exchanges: 0,
     returnedCents: 0,
     vouchersIssued: 0,
@@ -268,6 +298,8 @@ export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
     const voucherCents = ticket.voucherPaid?.amountCents ?? 0;
     if (ticket.voucherPaid?.compensation) totals.compensationCents! += voucherCents;
     else totals.voucherPaidCents += voucherCents;
+    totals.giftVouchers! += ticket.giftVouchers?.length ?? 0;
+    totals.giftVouchersCents! += giftVouchersCents(ticket);
     // Below zero on a refund: the money that left the drawer, or went back to the card.
     const due = ticketDueCents(ticket);
     if (ticketPayment(ticket) === 'card') totals.cardCents += due;
@@ -296,14 +328,17 @@ export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
 
 /**
  * What a till sold, as the screen, the closes table, the export and the Z all show it: what was
- * taken in cash and by card plus what vouchers paid. Exchanges are already inside each ticket's
+ * taken in cash and by card plus what vouchers paid, minus the gift vouchers sold (they count when
+ * they are spent). Exchanges are already inside each ticket's
  * total; a voucher left to the customer is not a sale; a refunding rectification is already taken
  * off the cash or the card.
  */
 export function salesCents(
-  totals: Pick<CashTotals, 'cashCents' | 'cardCents' | 'voucherPaidCents'>,
+  totals: Pick<CashTotals, 'cashCents' | 'cardCents' | 'voucherPaidCents' | 'giftVouchersCents'>,
 ): number {
-  return totals.cashCents + totals.cardCents + totals.voucherPaidCents;
+  return (
+    totals.cashCents + totals.cardCents + totals.voucherPaidCents - (totals.giftVouchersCents ?? 0)
+  );
 }
 
 /** Cash put into the drawer (`in`) or taken out of it (`out`) between two closes. */
@@ -404,11 +439,7 @@ export function openingAfter(
  * The cash a ticket put in the drawer: what was due, when it was paid in cash (below zero when a
  * rectification gave cash back). What a ticket left out of a close keeps there for the next one.
  */
-export function ticketCashCents(ticket: {
-  totalCents: number;
-  payment?: PaymentMethod | undefined;
-  voucherPaid?: { amountCents: number } | undefined;
-}): number {
+export function ticketCashCents(ticket: Parameters<typeof ticketDueCents>[0]): number {
   return ticketPayment(ticket) === 'cash' ? ticketDueCents(ticket) : 0;
 }
 

@@ -9,10 +9,10 @@ import {
   draftOf,
   emptyDraft,
   filterProducts,
-  levelOf,
   marginText,
   netMarginText,
   parseQuantity,
+  priceText,
   productCounts,
   readDraft,
   restockedMessage,
@@ -58,18 +58,31 @@ const products = [
 ];
 const rows = toRows(products, categories);
 
-describe('levelOf', () => {
-  it('is out with nothing left, whatever the minimum', () => {
-    expect(levelOf({ quantity: 0, minQuantity: 0 })).toBe('out');
+describe('products without stock or with an open price', () => {
+  const service = product({ name: 'Grabado', quantity: 0, noStock: true, openPrice: true });
+  const [row] = toRows([service], categories);
+
+  it('are not sold out and have a filter of their own', () => {
+    expect(row).toMatchObject({ level: 'none', valueCents: 0 });
+    const level = (level: 'out' | 'none') =>
+      filterProducts([row!], { ...NO_FILTERS, level }).length;
+    expect(level('out')).toBe(0);
+    expect(level('none')).toBe(1);
   });
 
-  it('is low at or under the minimum', () => {
-    expect(levelOf({ quantity: 4, minQuantity: 4 })).toBe('low');
-    expect(levelOf({ quantity: 5, minQuantity: 4 })).toBe('ok');
+  it('say their price is open', () => {
+    expect(priceText(service)).toBe('Libre');
+    expect(priceText(products[0]!)).toBe(formatCents(350));
   });
 
-  it('never warns when the minimum is 0', () => {
-    expect(levelOf({ quantity: 1, minQuantity: 0 })).toBe('ok');
+  it('save no quantity, whatever was typed before ticking the box', () => {
+    const draft = { ...EMPTY_DRAFT, name: 'Grabado', quantity: 'doce', minQuantity: '3' };
+    expect(readDraft(draft)).toMatchObject({ ok: false, field: 'quantity' });
+    expect(readDraft({ ...draft, noStock: true, openPrice: true })).toMatchObject({
+      ok: true,
+      values: { quantity: 0, minQuantity: 0, noStock: true, openPrice: true },
+    });
+    expect(draftOf(service)).toMatchObject({ noStock: true, openPrice: true });
   });
 });
 
@@ -163,6 +176,8 @@ describe('readDraft', () => {
       price: '3,50',
       cost: '1,40',
       vatRate: '10',
+      noStock: false,
+      openPrice: false,
       notes: '',
     });
     expect(result).toEqual({
@@ -177,6 +192,8 @@ describe('readDraft', () => {
         priceCents: 350,
         costCents: 140,
         vatRate: 10,
+        noStock: false,
+        openPrice: false,
         notes: null,
       },
     });
@@ -243,6 +260,8 @@ describe('toCreate', () => {
       priceCents: 0,
       costCents: 0,
       vatRate: 21,
+      noStock: false,
+      openPrice: false,
     });
   });
 });

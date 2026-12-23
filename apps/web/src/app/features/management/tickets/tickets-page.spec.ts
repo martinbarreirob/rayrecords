@@ -564,7 +564,7 @@ describe('TicketsPage', () => {
 
   it('lists the compensation vouchers with the tickets, apart from their total', () => {
     const { fixture, api, printer } = setup(undefined, undefined, [compensation]);
-    expect(api.vouchers).toHaveBeenCalledWith({ kind: 'compensation' });
+    expect(api.vouchers).toHaveBeenCalledWith({ kind: 'listed' });
     // The newest first: the voucher was given after the tickets.
     expect(numbers(fixture)).toEqual(['VL-ABC123', '000003', '000002', '000001']);
     expect(el(fixture).querySelector('.shown')?.textContent).toContain('3 tickets');
@@ -580,6 +580,47 @@ describe('TicketsPage', () => {
       .find((b) => b.textContent?.includes('Imprimir vale'))!
       .click();
     expect(printer.printVoucher).toHaveBeenCalled();
+  });
+
+  it('shows a gift voucher with its balance and the ticket that sold it, out of the total', () => {
+    const seller: Ticket = {
+      ...tickets[0]!,
+      id: '9'.repeat(24),
+      number: 9,
+      lines: [],
+      totalCents: 0,
+      payment: 'cash',
+      giftVouchers: [{ code: 'VL-GFT234', amountCents: 5000, expiresAt: null }],
+      createdAt: '2026-11-19T10:00:00.000Z',
+    };
+    const gift: Voucher = {
+      ...compensation,
+      code: 'VL-GFT234',
+      amountCents: 5000,
+      balanceCents: 5000,
+      issuedBy: { ticketId: seller.id, number: 9 },
+      gift: true,
+      redemptions: [],
+      createdAt: '2026-11-19T10:00:01.000Z',
+    };
+    delete gift.compensation;
+    const { fixture } = setup(() => of([seller]), undefined, [gift]);
+    expect(numbers(fixture)).toEqual(['VL-GFT234', '000009']);
+    const shown = el(fixture).querySelector('.shown')?.textContent ?? '';
+    expect(shown).toContain('0,00');
+    expect(shown).toContain('en cheques regalo');
+    const row = el(fixture).querySelector('.voucher-row')!;
+    expect(row.textContent).toContain('Cheque');
+    const detail = () => el(fixture).querySelector('.receipt')!;
+    expect(detail().textContent).toContain('ticket n.º 000009');
+
+    [...detail().querySelectorAll<HTMLButtonElement>('button.link')][0]!.click();
+    fixture.detectChanges();
+    expect(detail().textContent).toContain('VL-GFT234');
+    expect(detail().querySelector('.total')?.textContent).toContain('50,00');
+    // No voucher can pay for it, and there is nothing to exchange, to rectify or to give.
+    expect(detail().textContent).not.toContain('Aplicar vale');
+    expect(detail().textContent).not.toContain('Cambio');
   });
 
   /** Types the code in the void dialog and gives back its confirm button. */

@@ -56,6 +56,7 @@ import {
   LEVEL_CHOICES,
   NO_CATEGORY,
   stockTotals,
+  priceText,
   activeFilterCount,
   filterProducts,
   netMarginText,
@@ -290,25 +291,35 @@ import { withManufacturer } from '../manufacturers/manufacturers-logic';
                 } @else if (row.level === 'low') {
                   <span class="badge warning">Bajo</span>
                 }
-                <span class="qty">{{ units(row.quantity) }}</span>
+                @if (row.level === 'none') {
+                  <span class="muted" title="No lleva stock: se vende sin límite">Sin stock</span>
+                } @else {
+                  <span class="qty">{{ units(row.quantity) }}</span>
+                }
               </td>
               <td class="c-sold num">{{ units(row.soldUnits) }}</td>
               <td class="c-cost num">{{ money(row.costCents) }}</td>
-              <td class="c-price num">{{ money(row.priceCents) }}</td>
-              <td class="c-margin num">{{ margin(row) }}</td>
-              <td class="c-value num">{{ money(row.valueCents) }}</td>
+              <td class="c-price num">{{ price(row) }}</td>
+              <td class="c-margin num">{{ row.openPrice ? '—' : margin(row) }}</td>
+              <td class="c-value num">
+                {{ row.level === 'none' ? '—' : money(row.valueCents) }}
+              </td>
               <!-- Phone only: the row is an icon and two lines (name and price; stock and total). -->
               <td class="c-phone">
                 <div class="ph-line">
                   <span class="ph-name">{{ row.name }}</span>
-                  <span class="ph-price">{{ money(row.priceCents) }}</span>
+                  <span class="ph-price">{{ price(row) }}</span>
                 </div>
                 <div class="ph-line">
-                  <span class="ph-qty">
-                    {{ units(row.quantity) }}
-                    <span class="ph-unit">{{ row.quantity === 1 ? 'unidad' : 'unidades' }}</span>
-                  </span>
-                  <span class="ph-total">{{ money(row.valueCents) }}</span>
+                  @if (row.level === 'none') {
+                    <span class="ph-qty"><span class="ph-unit">No lleva stock</span></span>
+                  } @else {
+                    <span class="ph-qty">
+                      {{ units(row.quantity) }}
+                      <span class="ph-unit">{{ row.quantity === 1 ? 'unidad' : 'unidades' }}</span>
+                    </span>
+                    <span class="ph-total">{{ money(row.valueCents) }}</span>
+                  }
                 </div>
               </td>
               <td class="c-actions">
@@ -468,6 +479,7 @@ export class StockPage {
   protected margin = (product: Pick<Product, 'priceCents' | 'costCents' | 'vatRate'>): string =>
     netMarginText(product.priceCents, product.costCents, product.vatRate);
   protected readonly levels = LEVEL_CHOICES;
+  protected readonly price = priceText;
   protected readonly totals = computed(() => stockTotals(this.visible()));
   protected readonly shownLabel = computed(() => {
     const total = this.rows().length;

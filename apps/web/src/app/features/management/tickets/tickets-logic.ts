@@ -7,8 +7,10 @@ import {
   csvDate,
   documentNumberLabel,
   exactRectificationNumber,
+  giftVouchersCents,
   expiryAfter,
   rectifyBlock,
+  ticketAmountCents,
   ticketDueCents,
   ticketNumberLabel,
   ticketState,
@@ -38,6 +40,8 @@ export interface TicketRow extends Ticket {
   units: number;
   /** "18 nov 2026, 10:32" */
   when: string;
+  /** What it is worth: its total plus the gift vouchers it sold. */
+  amountCents: number;
 }
 
 /** One formatter per time zone: building one is far slower than using it. */
@@ -65,6 +69,7 @@ export function toTicketRows(tickets: readonly Ticket[], timeZone?: string): Tic
     ...ticket,
     units: ticket.lines.reduce((sum, line) => sum + line.quantity, 0),
     when: formatTicketDate(ticket.createdAt, timeZone),
+    amountCents: ticketAmountCents(ticket),
   }));
 }
 
@@ -95,9 +100,17 @@ export function filterTickets<T extends Ticket>(tickets: readonly T[], query: st
   );
 }
 
-/** What the tickets add up to; a voided one counts for nothing. */
+/**
+ * What the tickets add up to; a voided one counts for nothing. The gift vouchers sold go apart
+ * (`giftVouchersTotal`): they are added when they are spent.
+ */
 export function ticketsTotal(tickets: readonly Ticket[]): number {
   return tickets.reduce((sum, ticket) => sum + (ticket.voidedAt ? 0 : ticket.totalCents), 0);
+}
+
+/** What the gift vouchers sold with the tickets add up to, voided tickets apart. */
+export function giftVouchersTotal(tickets: readonly Ticket[]): number {
+  return countedTickets(tickets).reduce((sum, ticket) => sum + giftVouchersCents(ticket), 0);
 }
 
 /** The tickets that count: the exports leave the voided ones out, as the cash close does. */
@@ -183,13 +196,15 @@ export function invoiceParam(filter: InvoiceFilter): { invoice?: boolean } {
 
 /**
  * One row per ticket, for the accountant: number, issue date, units, base, VAT and total, the
- * base and the VAT of each rate there is in the export, and the customer when it has one.
+ * base and the VAT of each rate there is in the export, and the customer when it has one. With any
+ * gift voucher sold, a column says for how much: it is money taken outside the total.
  */
 export function ticketsToCsv(tickets: readonly Ticket[], timeZone?: string): string {
   const receipts = tickets.map((ticket) => buildReceipt(ticket, EMPTY_SHOP));
   const rates = [
     ...new Set(receipts.flatMap((receipt) => receipt.vat.map((row) => row.rate))),
   ].sort((a, b) => b - a);
+  const withVouchers = receipts.some((receipt) => receipt.giftVouchers.length > 0);
   const header = [
     'N.º',
     'Fecha de expedición',
@@ -198,6 +213,7 @@ export function ticketsToCsv(tickets: readonly Ticket[], timeZone?: string): str
     'Base imponible',
     'IVA',
     'Total',
+    ...(withVouchers ? ['Cheques regalo'] : []),
     ...rates.flatMap((rate) => [`Base ${rate} %`, `IVA ${rate} %`]),
     'Cliente',
     'NIF cliente',
@@ -213,6 +229,7 @@ export function ticketsToCsv(tickets: readonly Ticket[], timeZone?: string): str
       csvAmount(receipt.baseCents),
       csvAmount(receipt.vatCents),
       csvAmount(receipt.totalCents),
+      ...(withVouchers ? [csvAmount(giftVouchersCents(receipt))] : []),
       ...rates.flatMap((rate) => {
         const row = receipt.vat.find((entry) => entry.rate === rate);
         return row ? [csvAmount(row.baseCents), csvAmount(row.vatCents)] : ['', ''];
@@ -335,7 +352,7 @@ export function exchangeDeadline(
  * Whether «Rectificar» can open Ventas with the ticket: any ticket but a voided one or a
  * rectifying invoice, even one a cash close took in (the rectification goes to the next one).
  */
-export function canRectify(ticket: Pick<Ticket, 'voidedAt' | 'series'>): boolean {
+export function canRectify(ticket: Parameters<typeof rectifyBlock>[0]): boolean {
   return rectifyBlock(ticket) === null;
 }
 
@@ -395,7 +412,7 @@ export const STATE_CHOICES: readonly { id: StateFilter; label: string }[] = [
   { id: 'voided', label: 'Anulados' },
 ];
 
-/** What the list shows: tickets and compensation vouchers together, or only one of them. */
+/** What the list shows: tickets and vouchers (compensation and gift ones), or only one of them. */
 export type KindFilter = 'all' | 'tickets' | 'vouchers';
 
 export const KIND_CHOICES: readonly { id: KindFilter; label: string }[] = [
@@ -404,7 +421,7 @@ export const KIND_CHOICES: readonly { id: KindFilter; label: string }[] = [
   { id: 'vouchers', label: 'Vales' },
 ];
 
-/** Which compensation vouchers to show by what is left of them. */
+/** Which vouchers to show by what is left of them. */
 export type VoucherFilter = 'all' | VoucherState;
 
 export const VOUCHER_CHOICES: readonly { id: VoucherFilter; label: string }[] = [
@@ -422,7 +439,7 @@ export const VOUCHER_STATE_LABELS: Record<VoucherState, string> = {
   voided: 'Anulado',
 };
 
-/** A compensation voucher with what the list shows already worked out. */
+/** A voucher with what the list shows already worked out. */
 export interface VoucherRow extends Voucher {
   /** "18 nov 2026, 10:32" */
   when: string;
@@ -453,7 +470,7 @@ export function filterVouchers<T extends Voucher>(vouchers: readonly T[], query:
   );
 }
 
-/** A row of the list: a ticket or a compensation voucher. */
+/** A row of the list: a ticket or a voucher. */
 export type ListEntry =
   | { kind: 'ticket'; id: string; createdAt: string; ticket: TicketRow }
   | { kind: 'voucher'; id: string; createdAt: string; voucher: VoucherRow };
@@ -575,15 +592,18 @@ export function voucherCorrection(
 
 /**
  * Whether «Aplicar vale» can correct how a ticket was paid: open (no close, not voided), with
- * something paid in the till and no voucher yet.
+ * something paid in the till for goods (a voucher never pays for a gift voucher) and no voucher yet.
  */
 export function canApplyVoucher(
-  ticket: Pick<Ticket, 'voidedAt' | 'cashClose' | 'voucherPaid' | 'totalCents' | 'payment'>,
+  ticket: Pick<
+    Ticket,
+    'voidedAt' | 'cashClose' | 'voucherPaid' | 'totalCents' | 'payment' | 'giftVouchers'
+  >,
 ): boolean {
   return (
     !ticket.voidedAt &&
     ticket.cashClose === undefined &&
     !ticket.voucherPaid &&
-    ticketDueCents(ticket) > 0
+    ticketDueCents(ticket) > giftVouchersCents(ticket)
   );
 }

@@ -80,20 +80,23 @@ export interface ReceiptOptions {
   printLogo?: PrintableLogo;
   /**
    * What goes on paper, in order: the copy the customer keeps (`customer`, the default), the gift
-   * copy without prices (`gift`) and the voucher an exchange left (`voucher`). Each one is its own
-   * page, so the driver cuts between them.
+   * copy without prices (`gift`), the voucher an exchange left (`voucher`) and the gift vouchers sold
+   * (`giftVouchers`, a paper each). Each one is its own page, so the driver cuts between them.
    */
   copies?: ReceiptCopy[];
 }
 
-export type ReceiptCopy = 'customer' | 'gift' | 'voucher';
+export type ReceiptCopy = 'customer' | 'gift' | 'voucher' | 'giftVouchers';
 
-/** The copies a ticket prints: always the customer's, then the gift one and the voucher if it has them. */
-export function copiesOf(receipt: Pick<Receipt, 'gift' | 'voucherIssued'>): ReceiptCopy[] {
+/** The copies a ticket prints: always the customer's, then the gift one and the vouchers it has. */
+export function copiesOf(
+  receipt: Pick<Receipt, 'gift' | 'voucherIssued' | 'giftVouchers'>,
+): ReceiptCopy[] {
   return [
     'customer',
     ...(receipt.gift ? (['gift'] as const) : []),
     ...(receipt.voucherIssued ? (['voucher'] as const) : []),
+    ...(receipt.giftVouchers.length ? (['giftVouchers'] as const) : []),
   ];
 }
 
@@ -108,6 +111,15 @@ export const RECTIFICATION_TITLE = 'Factura rectificativa';
 
 /** The title of the gift copy: it is not a tax document, only a proof of what was bought. */
 export const GIFT_TITLE = 'Ticket regalo';
+
+/** The title of a gift voucher: paid in advance, for someone to spend in the shop. */
+export const GIFT_VOUCHER_TITLE = 'Cheque regalo';
+
+/**
+ * What a ticket that only sold gift vouchers is called: no goods were sold yet, so it is no invoice,
+ * only the proof of what was paid.
+ */
+export const PAYMENT_PROOF_TITLE = 'Justificante de pago';
 
 /** The title of the voucher copy: a balance to spend in the shop, not money. */
 export const VOUCHER_TITLE = 'Vale';
@@ -230,16 +242,24 @@ ${sumsRow('Se quita', `−${money(receipt.returnedCents)}`)}`,
 </div>`
     : '';
 
-  const customerTitle = receipt.rectifies ? RECTIFICATION_TITLE : RECEIPT_TITLE;
+  /** Only gift vouchers: nothing sold, so neither lines, nor VAT, nor units to print. */
+  const onlyVouchers =
+    receipt.giftVouchers.length > 0 && !receipt.lines.length && !receipt.returns.length;
+  const customerTitle = receipt.rectifies
+    ? RECTIFICATION_TITLE
+    : onlyVouchers
+      ? PAYMENT_PROOF_TITLE
+      : RECEIPT_TITLE;
   const rectifiesHtml = receipt.rectifies
     ? `\n  <p>Rectifica al ticket n.º ${ticketNumberLabel(receipt.rectifies.number)} del ${escapeHtml(day(receipt.rectifies.createdAt))}</p>`
     : '';
 
   /** Each copy: its title and how it is drawn. */
-  const COPIES: Record<ReceiptCopy, { title: string; draw: () => string }> = {
+  const COPIES: Record<ReceiptCopy, { title: string; draw: () => string | string[] }> = {
     customer: { title: customerTitle, draw: customerCopy },
     gift: { title: GIFT_TITLE, draw: giftCopy },
     voucher: { title: VOUCHER_TITLE, draw: voucherCopy },
+    giftVouchers: { title: GIFT_VOUCHER_TITLE, draw: giftVoucherCopies },
   };
 
   return `<!doctype html>
@@ -279,15 +299,33 @@ ${sumsRow('Se quita', `−${money(receipt.returnedCents)}`)}`,
 </style>
 </head>
 <body>
-${copies.map((copy) => `<section class="copy">${COPIES[copy].draw()}</section>`).join('\n')}
+${copies
+  .flatMap((copy) => COPIES[copy].draw())
+  .map((html) => `<section class="copy">${html}</section>`)
+  .join('\n')}
 </body>
 </html>`;
 
   /**
    * The copy the customer keeps: every price, the VAT and, with an invoice, who it is made out to.
    * A rectifying invoice names the ticket it corrects and lists what comes off it and what is added.
+   * The gift vouchers sold go after the goods, outside their total and their VAT.
    */
   function customerCopy(): string {
+    const goods = onlyVouchers
+      ? ''
+      : `${items}
+<div class="total"><span>TOTAL</span><span>${money(receipt.totalCents)}</span></div>
+<p class="included">IVA incluido</p>`;
+    const vatTable = onlyVouchers
+      ? ''
+      : `
+<table>
+  <thead><tr><th scope="col">IVA</th><th scope="col">Base</th><th scope="col">Cuota</th></tr></thead>
+  <tbody>${vat}
+  </tbody>
+</table>
+${unitsHtml}`;
     return `
 ${headerHtml}
 <div class="meta">
@@ -296,15 +334,11 @@ ${headerHtml}
   <p>Fecha de expedición: ${escapeHtml(format.date(receipt.createdAt))}</p>${rectifiesHtml}${
     receipt.exchangeOf ? '\n  <p class="kind">Cambio</p>' : ''
   }${receipt.gift ? `\n  <p>Ticket regalo: ${escapeHtml(receipt.gift.code)}</p>` : ''}
-</div>${customerBlock}${items}
-<div class="total"><span>TOTAL</span><span>${money(receipt.totalCents)}</span></div>
-<p class="included">IVA incluido</p>${payment()}
-<table>
-  <thead><tr><th scope="col">IVA</th><th scope="col">Base</th><th scope="col">Cuota</th></tr></thead>
-  <tbody>${vat}
-  </tbody>
-</table>
-${unitsHtml}
+</div>${customerBlock}${goods}${payment()}${vatTable}${
+      receipt.giftVouchers.length
+        ? '\n<p class="note">El IVA de los cheques regalo se aplica al gastarlos.</p>'
+        : ''
+    }
 ${footerHtml}`;
   }
 
@@ -334,6 +368,9 @@ ${footerHtml}`;
         ),
       );
     }
+    for (const voucher of receipt.giftVouchers) {
+      rows.push(sumsRow(`Cheque regalo ${escapeHtml(voucher.code)}`, money(voucher.amountCents)));
+    }
     const refund = receipt.dueCents < 0;
     if (rows.length || (receipt.rectifies && receipt.dueCents !== 0)) {
       rows.push(
@@ -359,17 +396,28 @@ ${footerHtml}`;
 <div class="payment">${rows.join('')}</div>`;
   }
 
-  /**
-   * The voucher: what is left in the customer's favour after an exchange, under a code to give at
-   * the till. Its amount, until when it is accepted and the ticket that issued it.
-   */
+  /** The voucher: what is left in the customer's favour after an exchange. */
   function voucherCopy(): string {
-    const voucher = receipt.voucherIssued;
-    if (!voucher) return '';
+    return receipt.voucherIssued ? voucherPaper(VOUCHER_TITLE, receipt.voucherIssued) : '';
+  }
+
+  /** The gift vouchers sold, a paper each, to hand to whoever gets them. */
+  function giftVoucherCopies(): string[] {
+    return receipt.giftVouchers.map((voucher) => voucherPaper(GIFT_VOUCHER_TITLE, voucher));
+  }
+
+  /**
+   * The paper of a voucher: its code to give at the till, its amount, until when it is accepted and
+   * the ticket it came with.
+   */
+  function voucherPaper(
+    title: string,
+    voucher: { code: string; amountCents: number; expiresAt: string | null },
+  ): string {
     return `
 ${headerHtml}
 <div class="meta">
-  <p class="kind">${VOUCHER_TITLE}</p>
+  <p class="kind">${title}</p>
   <p>Emitido con el ticket n.º ${receipt.numberLabel}</p>
   <p>Fecha: ${escapeHtml(day(receipt.createdAt))}</p>
   <p>${voucher.expiresAt ? `Válido hasta el ${escapeHtml(day(voucher.expiresAt))}` : 'Sin caducidad'}</p>

@@ -1,11 +1,21 @@
-import type { Product, ProductSales, StockCategory } from '@rayrecords/shared';
+import {
+  unitsOnSale,
+  type Product,
+  type ProductSales,
+  type StockCategory,
+} from '@rayrecords/shared';
 import type { CategoryLook } from '../../categories/category-badge';
 import { NO_CATEGORY, type CategoryFilter } from '../stock/stock-logic';
 
-/** What the cart remembers: which product and how many. Name, price and stock come from the stock. */
+/**
+ * What the cart remembers: which product and how many. Name, price and stock come from the stock,
+ * except the price of a product whose price the till asks for.
+ */
 export interface CartLine {
   productId: string;
   quantity: number;
+  /** Only on a product with an open price: the one typed for this sale. */
+  unitPriceCents?: number;
 }
 
 /** A cart line ready to show. */
@@ -13,8 +23,10 @@ export interface CartRow extends CartLine {
   name: string;
   unitPriceCents: number;
   totalCents: number;
-  /** Units in stock: the quantity cannot go above it. */
+  /** Units in stock (or the most a line takes, without stock): the quantity cannot go above it. */
   max: number;
+  /** The till asked for its price, and it can be typed again. */
+  openPrice: boolean;
 }
 
 /** Size of a product card in the bento grid: the best sellers get the wide one. */
@@ -107,14 +119,39 @@ export function quantityInCart(lines: readonly CartLine[], productId: string): n
   return lines.find((line) => line.productId === productId)?.quantity ?? 0;
 }
 
-/** Adds units of a product, never going over its stock. A sold-out product is not added. */
-export function addToCart(lines: readonly CartLine[], product: Product, amount = 1): CartLine[] {
+/**
+ * Adds units of a product, never going over its stock. A sold-out product is not added. One with an
+ * open price comes with it the first time; later units go at the same one, since a ticket holds a
+ * product at a single price.
+ */
+export function addToCart(
+  lines: readonly CartLine[],
+  product: Product,
+  amount = 1,
+  unitPriceCents?: number,
+): CartLine[] {
   const current = quantityInCart(lines, product.id);
-  const quantity = Math.min(current + amount, product.quantity);
+  const quantity = Math.min(current + amount, unitsOnSale(product));
   if (quantity <= 0 || quantity === current) return [...lines];
   return current
     ? lines.map((line) => (line.productId === product.id ? { ...line, quantity } : line))
-    : [...lines, { productId: product.id, quantity }];
+    : [
+        ...lines,
+        {
+          productId: product.id,
+          quantity,
+          ...(unitPriceCents !== undefined && { unitPriceCents }),
+        },
+      ];
+}
+
+/** Sets the price typed for a line of a product with an open price. */
+export function setLinePrice(
+  lines: readonly CartLine[],
+  productId: string,
+  unitPriceCents: number,
+): CartLine[] {
+  return lines.map((line) => (line.productId === productId ? { ...line, unitPriceCents } : line));
 }
 
 /** Sets the units of a line, between 1 and the stock. Use `removeLine` to take it out. */
@@ -142,16 +179,20 @@ export function cartRows(lines: readonly CartLine[], products: readonly Product[
   const byId = new Map(products.map((product) => [product.id, product]));
   return lines.flatMap((line) => {
     const product = byId.get(line.productId);
-    if (!product || product.quantity === 0) return [];
-    const quantity = Math.min(line.quantity, product.quantity);
+    const max = product ? unitsOnSale(product) : 0;
+    if (!product || max === 0) return [];
+    const quantity = Math.min(line.quantity, max);
+    const openPrice = !!product.openPrice;
+    const unitPriceCents = (openPrice && line.unitPriceCents) || product.priceCents;
     return [
       {
         productId: product.id,
         quantity,
         name: product.name,
-        unitPriceCents: product.priceCents,
-        totalCents: quantity * product.priceCents,
-        max: product.quantity,
+        unitPriceCents,
+        totalCents: quantity * unitPriceCents,
+        max,
+        openPrice,
       },
     ];
   });

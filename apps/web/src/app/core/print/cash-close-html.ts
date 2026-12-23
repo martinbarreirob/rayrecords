@@ -77,6 +77,13 @@ export function cashCloseHtml(
 ${row('Compensaciones (no son ventas)', money(compensationCents))}`
     : '';
 
+  // Gift vouchers sold: their money is in the cash and the card, so it is taken off the sales.
+  const giftVouchersCents = totals.giftVouchersCents ?? 0;
+  const giftVouchersRow = giftVouchersCents
+    ? `
+${row(`Cheques regalo vendidos (${totals.giftVouchers ?? 0})`, `−${money(giftVouchersCents)}`)}`
+    : '';
+
   // Cash put in or taken out by hand: a row each, only when there was some.
   const moved = close.movements;
   const movementRows =
@@ -124,7 +131,7 @@ ${row('Salidas de caja', `−${money(moved.outCents)}`)}`
 <p class="sub">Ventas</p>
 ${row('Efectivo', money(totals.cashCents))}
 ${row('Tarjeta', money(totals.cardCents))}
-${row('Pagado con vales', money(totals.voucherPaidCents))}
+${row('Pagado con vales', money(totals.voucherPaidCents))}${giftVouchersRow}
 ${row('Total ventas', money(salesCents(totals)), 'strong rule')}${compensationRow}
 <p class="sub">Cambios y vales</p>
 ${row(`Cambios (${totals.exchanges})`, `−${money(totals.returnedCents)}`)}

@@ -63,10 +63,10 @@ export class TicketPrinter {
 
   /**
    * Prints every copy of a ticket in one job: the one the customer keeps, with prices (and the
-   * invoice data, if they asked for one), the gift copy without them on a gift sale, and the voucher
-   * when an exchange left something in the customer's favour. A `reprint` (from Tickets) leaves the
-   * voucher out: it may be partly spent by now, and a second paper with its first amount would
-   * mislead. `only` prints that one copy and nothing else: what a customer asks for at the counter
+   * invoice data, if they asked for one), the gift copy without them on a gift sale, the voucher when
+   * an exchange left something in the customer's favour and the gift vouchers sold. A `reprint` (from
+   * Tickets) leaves the vouchers out: they may be partly spent by now, and a second paper with the
+   * first amount would mislead. `only` prints that one copy and nothing else: what a customer asks for at the counter
    * ("another ticket", "a gift receipt").
    */
   print(
@@ -89,7 +89,9 @@ export class TicketPrinter {
           printLogo,
           copies: only
             ? [only]
-            : copiesOf(receipt).filter((copy) => !reprint || copy !== 'voucher'),
+            : copiesOf(receipt).filter(
+                (copy) => !reprint || (copy !== 'voucher' && copy !== 'giftVouchers'),
+              ),
         }),
       ),
     );
@@ -101,7 +103,7 @@ export class TicketPrinter {
     this.printHtml(cashCloseHtml(close, this.business.business(), width, RECEIPT_FORMAT, text));
   }
 
-  /** A compensation voucher, made by hand with no ticket behind it: printed on its own. */
+  /** A voucher printed on its own: a compensation one, or a gift one whose paper is asked again. */
   printVoucher(voucher: Voucher): void {
     const { width, text } = this.settings.settings();
     this.printHtml(voucherHtml(voucher, this.business.business(), width, RECEIPT_FORMAT, text));

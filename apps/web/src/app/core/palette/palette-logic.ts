@@ -1,6 +1,7 @@
 import {
   DEFAULT_TIME_ZONE,
   SERVICE_IDS,
+  ticketAmountCents,
   type ServiceId,
   type Item,
   type List,
@@ -488,13 +489,15 @@ export function expenseResults(
 
 // --- Management ----------------------------------------------------------------------------------
 
-/** "12,90 € · 20 uds." or "12,90 € · Agotado". */
+/** "12,90 € · 20 uds." or "12,90 € · Agotado"; "Precio libre" when the till asks for it. */
 function productHint(product: Product): string {
+  const price = product.openPrice ? 'Precio libre' : formatCents(product.priceCents);
+  if (product.noStock) return price;
   const stock =
     product.quantity === 0
       ? 'Agotado'
       : `${product.quantity} ${product.quantity === 1 ? 'ud.' : 'uds.'}`;
-  return `${formatCents(product.priceCents)} · ${stock}`;
+  return `${price} · ${stock}`;
 }
 
 /** Stock products matching by name, reference (sku) or notes; the stock screen shows the chosen one. */
@@ -541,7 +544,7 @@ export function searchTickets(query: string, tickets: readonly Ticket[]): Palett
       id: `ticket:${ticket.id}`,
       kind: 'ticket',
       label: `Ticket n.º ${ticket.number}`,
-      hint: `${formatShortDate(dayInZone(ticket.createdAt))} · ${formatCents(ticket.totalCents)}`,
+      hint: `${formatShortDate(dayInZone(ticket.createdAt))} · ${formatCents(ticketAmountCents(ticket))}`,
       // An explicit "ticket 12" outranks a bare number, which might be anything.
       score: typed.explicit ? 100 : 40,
       action: { type: 'go', url: `/gestion/tickets?ticket=${ticket.id}` },

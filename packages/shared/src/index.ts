@@ -41,6 +41,7 @@ export * from './schemas/manufacturer';
 export * from './manufacturer-look';
 export * from './schemas/purchase';
 export * from './vat';
+export * from './stock-rules';
 export * from './receipt';
 export { merchantKey, normalizeDescription } from './merchant';
 export * from './dashboard-constants';
