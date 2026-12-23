@@ -60,6 +60,7 @@ import { Icon } from '../../core/ui/icon';
 import { FitViewport } from '../../core/ui/fit-viewport';
 import { injectIsPhone } from '../../core/ui/viewport';
 import { DEFAULT_PAGE_SIZE, MIN_PAGE_SIZE, fitPageSize } from '../../core/ui/page-size';
+import { NoticeService } from '../../core/ui/notice.service';
 import { AllCategoryStore } from '../categories/all-category';
 import { CategoryBadge } from '../categories/category-badge';
 import { CategoryLabel } from '../categories/category-label';
@@ -571,6 +572,7 @@ const CARD_BORDER = 2;
 })
 export class MovementsPanel {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly bus = inject(RefreshBus);
   protected readonly store = inject(FinanceStore);
 
@@ -1012,6 +1014,7 @@ export class MovementsPanel {
     this.patchLoaded([updated]);
     this.editing.set(null);
     this.bus.changed();
+    this.notices.done('Movimiento guardado.');
   }
 
   protected bulkAssign(value: string): void {

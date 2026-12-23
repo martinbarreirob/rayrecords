@@ -3,7 +3,7 @@ import { Icon } from './icon';
 import type { IconName } from './tabler-icons.generated';
 
 /** How long a notice stays on screen. */
-export const TOAST_MS = 10_000;
+export const TOAST_MS = 8_000;
 
 /**
  * A notice that floats at the bottom of the screen, centred, and goes away by itself: a dark pill
@@ -27,7 +27,7 @@ export const TOAST_MS = 10_000;
       position: fixed;
       bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
       left: 50%;
-      z-index: calc(var(--z-nav) + 1);
+      z-index: var(--z-toast);
       width: max-content;
       max-width: calc(100% - 2 * var(--page-gutter));
       translate: -50% 0;

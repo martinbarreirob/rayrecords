@@ -18,6 +18,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
 import { DateField } from '../../core/ui/date-field';
 import { prefersNativePickers } from '../../core/ui/native-pickers';
+import { NoticeService } from '../../core/ui/notice.service';
 import { fromInputValue, normalizeUrl, toInputValue } from './field-format';
 
 /** Editing draft: everything as text, as the user types it. */
@@ -284,6 +285,7 @@ interface Draft {
 })
 export class ItemDialog {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
 
   /** Item to edit; `null` keeps the dialog closed. */
   readonly item = input<Item | null>(null);
@@ -405,6 +407,7 @@ export class ItemDialog {
     request.subscribe({
       next: (saved) => {
         this.saving.set(false);
+        this.notices.done(`«${saved.title}» ${item ? 'guardado' : 'añadido'}.`);
         this.saved.emit(saved);
       },
       error: (error: unknown) => {

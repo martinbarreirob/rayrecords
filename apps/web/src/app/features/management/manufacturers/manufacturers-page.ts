@@ -11,6 +11,7 @@ import { AddButton } from '../../../core/ui/add-button';
 import { Dropdown } from '../../../core/ui/dropdown';
 import { Icon } from '../../../core/ui/icon';
 import { PageHeader } from '../../../core/ui/page-header';
+import { NoticeService } from '../../../core/ui/notice.service';
 import { ManufacturerDialog } from './manufacturer-dialog';
 import { SupplierAvatar } from './supplier-avatar';
 import {
@@ -202,6 +203,7 @@ import {
 })
 export class ManufacturersPage {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly confirmation = inject(ConfirmationService);
 
   protected readonly products = productsLabel;
@@ -295,6 +297,7 @@ export class ManufacturersPage {
               ),
             );
             this.error.set('');
+            this.notices.done(`Proveedor «${row.name}» eliminado.`);
           },
           error: (error: unknown) => this.error.set(apiErrorMessage(error)),
         }),

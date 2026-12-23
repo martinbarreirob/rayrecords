@@ -13,6 +13,7 @@ import { EMPTY, Subject, catchError, concatMap, forkJoin, map, of, tap } from 'r
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
 import { RefreshBus } from '../../core/refresh';
+import { NoticeService } from '../../core/ui/notice.service';
 import { sortByRecent } from './lists-logic';
 
 /**
@@ -22,6 +23,7 @@ import { sortByRecent } from './lists-logic';
 @Injectable({ providedIn: 'root' })
 export class ListsStore {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly bus = inject(RefreshBus);
   private readonly auth = inject(AuthStore);
 
@@ -168,22 +170,24 @@ export class ListsStore {
   }
 
   create(input: CreateList): Observable<List> {
-    return this.api
-      .createList(input)
-      .pipe(tap((list) => this.lists.update((lists) => sortByRecent([...(lists ?? []), list]))));
+    return this.api.createList(input).pipe(
+      tap((list) => {
+        this.lists.update((lists) => sortByRecent([...(lists ?? []), list]));
+        this.notices.done(`Lista «${list.name}» creada.`);
+      }),
+    );
   }
 
   /** Saves changes to the list; it becomes the most recently edited. */
   update(list: List, input: UpdateList): Observable<List> {
-    return this.api
-      .updateList(list.id, input)
-      .pipe(
-        tap((saved) =>
-          this.lists.update(
-            (lists) => lists && sortByRecent(lists.map((l) => (l.id === saved.id ? saved : l))),
-          ),
-        ),
-      );
+    return this.api.updateList(list.id, input).pipe(
+      tap((saved) => {
+        this.lists.update(
+          (lists) => lists && sortByRecent(lists.map((l) => (l.id === saved.id ? saved : l))),
+        );
+        this.notices.done(`Lista «${saved.name}» guardada.`);
+      }),
+    );
   }
 
   archive(list: List): Observable<List> {
@@ -191,6 +195,7 @@ export class ListsStore {
       tap((saved) => {
         this.lists.update((lists) => lists?.filter((l) => l.id !== list.id) ?? null);
         this.archived.update((all) => all && sortByRecent([...all, saved]));
+        this.notices.done(`Lista «${saved.name}» archivada.`);
       }),
     );
   }
@@ -201,6 +206,7 @@ export class ListsStore {
       tap((saved) => {
         this.archived.update((all) => all?.filter((l) => l.id !== list.id) ?? null);
         this.lists.update((lists) => sortByRecent([...(lists ?? []), saved]));
+        this.notices.done(`Lista «${saved.name}» recuperada.`);
       }),
     );
   }
@@ -213,6 +219,7 @@ export class ListsStore {
         this.archived.update((all) => all?.filter((l) => l.id !== list.id) ?? null);
         this.fetched.delete(list.id);
         this.items.update(({ [list.id]: _gone, ...rest }) => rest);
+        this.notices.done(`Lista «${list.name}» eliminada.`);
       }),
     );
   }

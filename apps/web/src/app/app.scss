@@ -657,6 +657,14 @@ main {
   }
 }
 
+/* On a phone the sheets and their buttons are at the bottom: the notice comes in at the top. */
+@media (width <= 767px) {
+  app-toast {
+    top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+}
+
 /* The link of a notice raised outside the screens (a pending password request opens the user). */
 .notice-action {
   flex: none;

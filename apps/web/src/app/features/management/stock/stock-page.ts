@@ -69,6 +69,7 @@ import {
 import { Icon } from '../../../core/ui/icon';
 import { injectIsPhone } from '../../../core/ui/viewport';
 import { byName } from '../../../core/text';
+import { NoticeService } from '../../../core/ui/notice.service';
 import { withManufacturer } from '../manufacturers/manufacturers-logic';
 
 /**
@@ -438,6 +439,7 @@ import { withManufacturer } from '../manufacturers/manufacturers-logic';
 })
 export class StockPage {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly confirmation = inject(ConfirmationService);
@@ -806,6 +808,7 @@ export class StockPage {
             this.products.update((products) => products.filter(({ id }) => id !== row.id));
             if (this.sheetId() === row.id) this.sheetState.set('closed');
             this.error.set('');
+            this.notices.done(`Producto «${row.name}» borrado del stock.`);
           },
           error: (error: unknown) => this.error.set(apiErrorMessage(error)),
         }),

@@ -23,6 +23,7 @@ import { apiErrorMessage } from '../../core/api/errors';
 import { Icon } from '../../core/ui/icon';
 import { prefersNativePickers } from '../../core/ui/native-pickers';
 import { ScrollFade } from '../../core/ui/scroll-fade';
+import { NoticeService } from '../../core/ui/notice.service';
 import { CategoryBadge } from './category-badge';
 import { ICON_LABELS, searchIcons } from './category-icons';
 
@@ -294,6 +295,7 @@ const NAME_ID = 'category-name';
 })
 export class CategoriesDialog {
   private readonly confirmation = inject(ConfirmationService);
+  private readonly notices = inject(NoticeService);
 
   readonly open = input(false);
   /** The category the editor starts on when it opens; the first one if there is none. */
@@ -482,6 +484,8 @@ export class CategoriesDialog {
       .subscribe({
         next: () => {
           this.busy.set(false);
+          // A look is seen at once; the name is confirmed.
+          if (change.name) this.notices.done(`Categoría «${change.name}» guardada.`);
           this.changed.emit();
         },
         error: (error: unknown) => {
@@ -509,6 +513,7 @@ export class CategoriesDialog {
         next: (created) => {
           this.busy.set(false);
           this.edit(created);
+          this.notices.done(`Categoría «${created.name}» creada.`);
           this.changed.emit();
         },
         error: (error: unknown) => {
@@ -542,6 +547,7 @@ export class CategoriesDialog {
                 if (next) this.edit(next);
                 else this.startCreate();
               }
+              this.notices.done(`Categoría «${category.name}» eliminada.`);
               this.changed.emit();
             },
             error: (error: unknown) => {

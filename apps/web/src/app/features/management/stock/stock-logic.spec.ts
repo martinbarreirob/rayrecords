@@ -15,6 +15,7 @@ import {
   parseQuantity,
   productCounts,
   readDraft,
+  restockedMessage,
   stockTotals,
   toCreate,
   toRows,
@@ -270,5 +271,14 @@ describe('unit cost and margin', () => {
     const [row] = toRows([{ ...products[0]!, priceCents: 1210, costCents: 400 }], categories);
     expect(row!.marginCents).toBe(600);
     expect(netMarginText(1210, 400, 21)).toBe('6,00 € (60 %)');
+  });
+});
+
+describe('restockedMessage', () => {
+  it('says how many units went in or out and what is left', () => {
+    const agua = { name: 'Agua', quantity: 12 };
+    expect(restockedMessage(agua, 5)).toBe('Añadidas 5 uds. de «Agua». En stock: 12.');
+    expect(restockedMessage(agua, 1)).toBe('Añadida 1 ud. de «Agua». En stock: 12.');
+    expect(restockedMessage(agua, -2)).toBe('Retiradas 2 uds. de «Agua». En stock: 12.');
   });
 });

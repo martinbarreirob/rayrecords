@@ -21,6 +21,7 @@ import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { Icon } from '../../../core/ui/icon';
 import { prefersNativePickers } from '../../../core/ui/native-pickers';
+import { NoticeService } from '../../../core/ui/notice.service';
 import { SupplierAvatar } from './supplier-avatar';
 import {
   EMPTY_MANUFACTURER_DRAFT,
@@ -385,6 +386,7 @@ type ColorPair = (typeof CATEGORY_COLOR_PAIRS)[number];
 })
 export class ManufacturerDialog {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
 
   readonly open = input(false);
   /** Manufacturer to edit; `null` creates a new one. */
@@ -489,6 +491,7 @@ export class ManufacturerDialog {
     request.subscribe({
       next: (saved) => {
         this.saving.set(false);
+        this.notices.done(`Proveedor «${saved.name}» ${manufacturer ? 'guardado' : 'creado'}.`);
         this.saved.emit(saved);
       },
       error: (error: unknown) => {

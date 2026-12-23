@@ -16,6 +16,7 @@ import { apiErrorMessage } from '../../../core/api/errors';
 import { eurosToCents, formatCents, formatSignedCents } from '../../../core/format';
 import { Icon } from '../../../core/ui/icon';
 import { NumericInput } from '../../../core/ui/numeric-input';
+import { NoticeService } from '../../../core/ui/notice.service';
 import { closeTime } from './cash-logic';
 
 /**
@@ -126,6 +127,7 @@ import { closeTime } from './cash-logic';
 })
 export class CashMovementsDialog {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
 
   readonly open = input(false);
   /** A movement was added or removed: what the drawer should hold has changed. */
@@ -182,6 +184,9 @@ export class CashMovementsDialog {
           this.busy.set(false);
           this.amountText.set('');
           this.movements.update((list) => [...list, movement]);
+          this.notices.done(
+            `${this.typeLabels[movement.type]} de ${this.money(movement.amountCents)} registrada.`,
+          );
           this.changed.emit(this.movements());
         },
         error: (error: unknown) => {
@@ -199,6 +204,9 @@ export class CashMovementsDialog {
       next: () => {
         this.busy.set(false);
         this.movements.update((list) => list.filter((m) => m.id !== movement.id));
+        this.notices.done(
+          `${this.typeLabels[movement.type]} de ${this.money(movement.amountCents)} quitada.`,
+        );
         this.changed.emit(this.movements());
       },
       error: (error: unknown) => {

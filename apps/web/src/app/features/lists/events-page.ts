@@ -15,6 +15,7 @@ import { RefreshBus } from '../../core/refresh';
 import { AddButton } from '../../core/ui/add-button';
 import { FitViewport } from '../../core/ui/fit-viewport';
 import { Icon } from '../../core/ui/icon';
+import { NoticeService } from '../../core/ui/notice.service';
 import { EventDialog } from '../calendar/event-dialog';
 import { formatDay } from '../expenses/movements-logic';
 import { eventsCountText, filterEvents, sortEvents } from './events-logic';
@@ -234,6 +235,7 @@ interface EditedEvent {
 })
 export class EventsPage {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly bus = inject(RefreshBus);
   private readonly confirmation = inject(ConfirmationService);
 
@@ -317,7 +319,10 @@ export class EventsPage {
       rejectButtonProps: { severity: 'secondary', outlined: true },
       accept: () =>
         this.api.deleteEvent(event.id).subscribe({
-          next: () => this.bus.changed(),
+          next: () => {
+            this.bus.changed();
+            this.notices.done(`Evento «${event.title}» borrado.`);
+          },
           error: (error: unknown) => this.error.set(apiErrorMessage(error)),
         }),
     });

@@ -32,6 +32,7 @@ import { Dropdown } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
 import { MarkdownEditor } from '../../core/ui/markdown-editor';
 import { injectIsPhone } from '../../core/ui/viewport';
+import { NoticeService } from '../../core/ui/notice.service';
 import { DRAFT_ID, columnHue, createRequest, hueStyle } from './board-logic';
 import { itemToText } from './export-logic';
 import { PriorityIcon } from './priority-icon';
@@ -613,6 +614,7 @@ const FOCUSABLE =
 })
 export class ItemSidebar {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly bus = inject(RefreshBus);
 
   readonly item = input.required<Item>();
@@ -880,6 +882,7 @@ export class ItemSidebar {
         this.creating = false;
         this.error.set('');
         this.bus.changed();
+        this.notices.done(`«${card.title}» añadido.`);
         if (this.destroyed) return;
         // Still on screen: the new card takes the place of the draft, so when the owner hands it
         // over it is the same card and what is typed stays.

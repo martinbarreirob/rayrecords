@@ -5,6 +5,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../../core/api/api-client';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
+import { NoticeService } from '../../../core/ui/notice.service';
 import { StockPage } from './stock-page';
 
 const LOOK = { icon: 'tag', color: '#ededed', iconColor: '#2b2b2b' } as const;
@@ -183,6 +184,10 @@ describe('StockPage', () => {
         expect.objectContaining({ categoryId: DRINKS, manufacturerId: supplier.id, vatRate: 23 }),
       );
       expect(localStorage.getItem('rayrecords.stock.manufacturerId')).toBe(supplier.id);
+      expect(TestBed.inject(NoticeService).current()).toEqual({
+        text: 'Producto «Camisa» añadido al stock.',
+        icon: 'check',
+      });
     } finally {
       for (const key of ['categoryId', 'manufacturerId', 'vatRate'])
         localStorage.removeItem(`rayrecords.stock.${key}`);
@@ -456,6 +461,7 @@ describe('StockPage', () => {
     // Back on the summary, with the new stock.
     expect(sheet.querySelector('.restock')).toBeNull();
     expect(sheet.querySelector('.stat-strip')?.textContent).toContain('32');
+    expect(TestBed.inject(NoticeService).current()?.text).toContain('Añadidas 20 uds.');
   });
 
   it('opens a new product directly expanded and empty on a phone', () => {

@@ -15,8 +15,9 @@ export interface Notice {
 }
 
 /**
- * Notices raised outside any screen (the HTTP interceptor, a guard): the shell shows the current one
- * in its toast. A new notice replaces the one on screen and starts its count again.
+ * Notices shown by the shell in its toast, so they outlive the screen or dialog that raised them: an
+ * action that went through (`done`), or something from outside any screen (the HTTP interceptor, a
+ * guard). A new notice replaces the one on screen and starts its count again.
  */
 @Injectable({ providedIn: 'root' })
 export class NoticeService {
@@ -24,6 +25,11 @@ export class NoticeService {
 
   show(text: string, icon: IconName = 'info-circle', action?: NoticeAction): void {
     this.current.set({ text, icon, ...(action && { action }) });
+  }
+
+  /** Confirms an action that went through: «Vale VL-ABC123 anulado.» */
+  done(text: string): void {
+    this.show(text, 'check');
   }
 
   clear(): void {

@@ -6,6 +6,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
 import { DateField } from '../../core/ui/date-field';
 import { TimeField } from '../../core/ui/time-field';
+import { NoticeService } from '../../core/ui/notice.service';
 
 /**
  * Creates an event of the calendar or edits one: its title, date and time. With no `event` it
@@ -92,6 +93,7 @@ import { TimeField } from '../../core/ui/time-field';
 })
 export class EventDialog {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
 
   readonly open = input(false);
   /** The event being edited; `null` creates a new one. */
@@ -145,6 +147,7 @@ export class EventDialog {
     request.subscribe({
       next: () => {
         this.saving.set(false);
+        this.notices.done(`Evento «${title}» ${target ? 'guardado' : 'creado'}.`);
         this.saved.emit(date);
       },
       error: (error: unknown) => {

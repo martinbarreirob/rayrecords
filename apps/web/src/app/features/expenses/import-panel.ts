@@ -26,6 +26,7 @@ import { FinanceStore } from './finance.store';
 import { fileProblem, formatFileSize } from './import-logic';
 import { formatDay } from './movements-logic';
 import { Icon } from '../../core/ui/icon';
+import { NoticeService } from '../../core/ui/notice.service';
 import { CategoryLabel } from '../categories/category-label';
 
 @Component({
@@ -250,6 +251,7 @@ import { CategoryLabel } from '../categories/category-label';
 })
 export class ImportPanel {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly bus = inject(RefreshBus);
   private readonly confirmation = inject(ConfirmationService);
   protected readonly store = inject(FinanceStore);
@@ -404,7 +406,10 @@ export class ImportPanel {
       defaultFocus: 'reject',
       accept: () =>
         this.api.undoImport(batch.id).subscribe({
-          next: () => this.bus.changed(),
+          next: () => {
+            this.bus.changed();
+            this.notices.done(`Importación de «${batch.fileName}» deshecha.`);
+          },
           error: (error: unknown) => this.error.set(apiErrorMessage(error)),
         }),
     });

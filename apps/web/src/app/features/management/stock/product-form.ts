@@ -28,6 +28,7 @@ import { Icon } from '../../../core/ui/icon';
 import { InfoTip } from '../../../core/ui/info-tip';
 import { prefersNativePickers } from '../../../core/ui/native-pickers';
 import { NumericInput } from '../../../core/ui/numeric-input';
+import { NoticeService } from '../../../core/ui/notice.service';
 import {
   CategoriesDialog,
   type CategoryOps,
@@ -556,6 +557,7 @@ function lastPick(key: string, known: readonly string[]): string | null {
 })
 export class ProductForm {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
 
   /** Product to edit; `null` creates a new one. */
   readonly product = input<Product | null>(null);
@@ -791,6 +793,11 @@ export class ProductForm {
           writeStored(CATEGORY_KEY, saved.categoryId ?? '');
           writeStored(MANUFACTURER_KEY, saved.manufacturerId ?? '');
         }
+        this.notices.done(
+          product
+            ? `Producto «${saved.name}» guardado.`
+            : `Producto «${saved.name}» añadido al stock.`,
+        );
         this.saved.emit(saved);
       },
       error: (error: unknown) => {

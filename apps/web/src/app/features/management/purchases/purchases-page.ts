@@ -26,6 +26,7 @@ import { FitViewport } from '../../../core/ui/fit-viewport';
 import { Icon } from '../../../core/ui/icon';
 import { PageHeader } from '../../../core/ui/page-header';
 import { injectIsPhone } from '../../../core/ui/viewport';
+import { NoticeService } from '../../../core/ui/notice.service';
 import {
   ALL_DATES,
   RANGE_PRESETS,
@@ -412,6 +413,7 @@ import { SupplierPicker } from './supplier-picker';
 })
 export class PurchasesPage {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly router = inject(Router);
   private readonly confirmation = inject(ConfirmationService);
 
@@ -632,6 +634,7 @@ export class PurchasesPage {
             if (this.pickedId() === purchase.id) this.pickedId.set(null);
             this.sheetOpen.set(false);
             this.error.set('');
+            this.notices.done('Compra anulada.');
           },
           // Units already sold cannot leave the stock: the server says so.
           error: (error: unknown) => {

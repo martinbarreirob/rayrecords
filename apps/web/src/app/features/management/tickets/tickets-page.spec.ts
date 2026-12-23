@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiClient, type TicketsQuery } from '../../../core/api/api-client';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
 import { TicketPrinter } from '../../../core/print/ticket-printer';
+import { NoticeService } from '../../../core/ui/notice.service';
 import { TicketsPage } from './tickets-page';
 
 function ticket(number: number, lines: [string, number, number][]): Ticket {
@@ -619,6 +620,9 @@ describe('TicketsPage', () => {
     expect(detail.textContent).toContain('Anulado');
     expect(detail.textContent).not.toContain('Imprimir vale');
     expect(voidVoucherButton(fixture)).toBeUndefined();
+    expect(TestBed.inject(NoticeService).current()?.text).toBe(
+      `Vale ${compensation.code} anulado.`,
+    );
   });
 
   it('voids the voucher an exchange left from its ticket, which shows how it is now', async () => {

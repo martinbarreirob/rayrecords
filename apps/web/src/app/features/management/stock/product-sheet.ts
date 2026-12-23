@@ -16,10 +16,11 @@ import { apiErrorMessage } from '../../../core/api/errors';
 import { formatCents, formatUnits } from '../../../core/format';
 import { Icon } from '../../../core/ui/icon';
 import { BottomSheet, type SheetState } from '../../../core/ui/bottom-sheet';
+import { NoticeService } from '../../../core/ui/notice.service';
 import { CategoryBadge } from '../../categories/category-badge';
 import { UNCATEGORIZED_LOOK } from '../../categories/uncategorized';
 import { ProductForm } from './product-form';
-import { marginText, type ProductRow } from './stock-logic';
+import { marginText, restockedMessage, type ProductRow } from './stock-logic';
 
 /** The quick steps to either side of the amount; anything else is typed (a minus takes units out). */
 const ADD_STEPS = [1, 5, 10] as const;
@@ -384,6 +385,7 @@ export class ProductSheet {
   readonly removed = output<ProductRow>();
 
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   protected readonly form = viewChild(ProductForm);
   protected readonly money = formatCents;
   protected margin = (product: Pick<Product, 'priceCents' | 'costCents'>): string =>
@@ -448,6 +450,7 @@ export class ProductSheet {
       next: (saved) => {
         this.adding.set(false);
         this.closeRestock();
+        this.notices.done(restockedMessage(saved, change));
         this.saved.emit(saved);
       },
       error: (error: unknown) => {

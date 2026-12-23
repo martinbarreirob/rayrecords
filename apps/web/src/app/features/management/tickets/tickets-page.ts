@@ -99,6 +99,7 @@ import { AddButton } from '../../../core/ui/add-button';
 import { StockSearchService } from '../../../core/stock-search/stock-search.service';
 import { TicketPrinter } from '../../../core/print/ticket-printer';
 import { BusinessStore } from '../../../core/business/business.store';
+import { NoticeService } from '../../../core/ui/notice.service';
 import { ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { Router, RouterLink } from '@angular/router';
@@ -1007,6 +1008,7 @@ import { Router, RouterLink } from '@angular/router';
 })
 export class TicketsPage {
   protected readonly stockSearch = inject(StockSearchService);
+  private readonly notices = inject(NoticeService);
   protected readonly printer = inject(TicketPrinter);
   private readonly api = inject(ApiClient);
   private readonly business = inject(BusinessStore);
@@ -1461,6 +1463,9 @@ export class TicketsPage {
         this.customerOpen.set(false);
         this.pickedId.set(saved.id);
         this.replace(saved);
+        this.notices.done(
+          `Cliente ${saved.customer ? 'guardado en el' : 'quitado del'} ticket n.º ${documentNumberLabel(saved)}.`,
+        );
         // The customer asked for the invoice: it comes out with their data at once.
         if (saved.customer) this.printer.print(saved, { reprint: true, only: 'customer' });
       },
@@ -1494,6 +1499,7 @@ export class TicketsPage {
       next: (saved) => {
         this.giftSaving.set(false);
         this.replace(saved);
+        this.notices.done(`Ticket regalo del n.º ${documentNumberLabel(saved)} creado.`);
         this.printer.print(saved, { reprint: true, only: 'gift' });
       },
       error: (error: unknown) => {
@@ -1516,6 +1522,9 @@ export class TicketsPage {
       next: (saved) => {
         this.paymentSaving.set(false);
         this.replace(saved);
+        this.notices.done(
+          `Cobro del ticket n.º ${documentNumberLabel(saved)} cambiado a ${payment === 'card' ? 'tarjeta' : 'efectivo'}.`,
+        );
       },
       error: (error: unknown) => {
         this.paymentSaving.set(false);
@@ -1549,6 +1558,9 @@ export class TicketsPage {
           this.voucherOpen.set(false);
           this.pickedId.set(saved.id);
           this.replace(saved);
+          this.notices.done(
+            `Vale ${voucher.code} aplicado al ticket n.º ${documentNumberLabel(saved)}.`,
+          );
         },
         error: (error: unknown) => {
           this.voucherSaving.set(false);
@@ -1583,6 +1595,7 @@ export class TicketsPage {
         this.voucherVoidSaving.set(false);
         this.voucherVoidOpen.set(false);
         this.putVoucher(saved);
+        this.notices.done(`Vale ${saved.code} anulado.`);
       },
       error: (error: unknown) => {
         this.voucherVoidSaving.set(false);
@@ -1616,6 +1629,7 @@ export class TicketsPage {
         this.voidOpen.set(false);
         this.pickedId.set(saved.id);
         this.replace(saved);
+        this.notices.done(`Ticket n.º ${documentNumberLabel(saved)} anulado.`);
       },
       error: (error: unknown) => {
         this.voidSaving.set(false);
@@ -1645,6 +1659,7 @@ export class TicketsPage {
         this.reopenSaving.set(false);
         this.pickedId.set(saved.id);
         this.replace(saved);
+        this.notices.done(`Ticket n.º ${documentNumberLabel(saved)} reabierto.`);
       },
       error: (error: unknown) => {
         this.reopenSaving.set(false);

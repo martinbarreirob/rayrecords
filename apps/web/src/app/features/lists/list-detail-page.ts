@@ -24,6 +24,7 @@ import { Dropdown } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
 import type { IconName } from '../../core/ui/tabler-icons.generated';
 import { injectIsPhone } from '../../core/ui/viewport';
+import { NoticeService } from '../../core/ui/notice.service';
 import {
   DRAFT_ID,
   applyMove,
@@ -463,6 +464,7 @@ const EXPORTS: readonly ExportOption[] = [
 })
 export class ListDetailPage {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly bus = inject(RefreshBus);
   private readonly confirmation = inject(ConfirmationService);
   private readonly router = inject(Router);
@@ -602,6 +604,7 @@ export class ListDetailPage {
       next: () => {
         this.newTitle.set('');
         this.reload();
+        this.notices.done(`«${title}» añadido.`);
       },
       error: this.fail,
     });
@@ -714,6 +717,7 @@ export class ListDetailPage {
         if (this.editing()?.id === item.id) this.editing.set(null);
         if (this.panel() === item.id) this.panel.set(null);
         this.reload();
+        this.notices.done(`«${item.title}» borrado.`);
       },
       error: this.fail,
     });

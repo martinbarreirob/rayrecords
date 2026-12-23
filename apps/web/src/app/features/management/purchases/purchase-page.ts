@@ -35,6 +35,7 @@ import { NumericInput } from '../../../core/ui/numeric-input';
 import { PageHeader } from '../../../core/ui/page-header';
 import { prefersNativePickers } from '../../../core/ui/native-pickers';
 import { moveSelection } from '../../../core/palette/palette-logic';
+import { NoticeService } from '../../../core/ui/notice.service';
 import {
   movePurchase,
   purchasesLabel,
@@ -487,6 +488,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
 })
 export class PurchasePage {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly router = inject(Router);
   private readonly confirmation = inject(ConfirmationService);
   private readonly injector = inject(Injector);
@@ -829,7 +831,11 @@ export class PurchasePage {
   protected remove(line: PurchaseLine): void {
     const purchase = this.purchase();
     if (!purchase) return;
-    void this.sendLines(() => this.api.removePurchaseLine(purchase.id, line.productId));
+    void this.sendLines(() => this.api.removePurchaseLine(purchase.id, line.productId)).then(
+      (removed) => {
+        if (removed) this.notices.done(`«${line.name}» quitado de la compra.`);
+      },
+    );
   }
 
   protected onQuery(event: Event): void {
@@ -925,14 +931,17 @@ export class PurchasePage {
     this.draft.set(null);
     this.created.update((ids) => new Set([...ids, product.id]));
     this.products.update((list) => (list ? [...list, product] : list));
-    await this.addProduct(product);
+    await this.addProduct(product, `Producto «${product.name}» creado y añadido a la compra.`);
   }
 
   /**
    * Puts a product on the purchase, one unit at the cost the stock has for it and the VAT rate of
    * the last line, and leaves the cursor on its quantity.
    */
-  private async addProduct(product: Product): Promise<void> {
+  private async addProduct(
+    product: Product,
+    done = `«${product.name}» añadido a la compra.`,
+  ): Promise<void> {
     const purchase = this.purchase();
     if (!purchase) return;
     const vatRate = this.lastVat;
@@ -945,6 +954,7 @@ export class PurchasePage {
       }),
     );
     if (!added) return;
+    this.notices.done(done);
     const line = this.purchase()?.lines.find((current) => current.productId === product.id);
     if (line) this.lastVat = line.vatRate;
     if (prefersNativePickers()) return;
@@ -967,6 +977,7 @@ export class PurchasePage {
         this.api.deletePurchase(purchase.id).subscribe({
           next: () => {
             this.annulled = true;
+            this.notices.done('Compra anulada.');
             void this.router.navigate(['/gestion/compras']);
           },
           error: (error: unknown) => this.error.set(apiErrorMessage(error)),

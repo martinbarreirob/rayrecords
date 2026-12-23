@@ -38,6 +38,7 @@ import { downloadBlob } from '../../core/text-export';
 import { DateField } from '../../core/ui/date-field';
 import { Icon } from '../../core/ui/icon';
 import { PageHeader } from '../../core/ui/page-header';
+import { NoticeService } from '../../core/ui/notice.service';
 import {
   EXPORT_PERIODS,
   cellText,
@@ -308,6 +309,7 @@ import {
 })
 export class ExportPage {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
 
   /** The service whose blocks this screen exports, from the route's data. */
   readonly service = input.required<ServiceId>();
@@ -462,6 +464,7 @@ export class ExportPage {
       next: (blob) => {
         this.downloading.set(false);
         downloadBlob(name, blob);
+        this.notices.done(`Exportación lista: ${name}.`);
       },
       error: (error: unknown) => {
         this.downloading.set(false);

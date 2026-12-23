@@ -9,7 +9,7 @@ import {
   type StockCategory,
   type VatRate,
 } from '@rayrecords/shared';
-import { centsToField, eurosToCents, formatCents } from '../../../core/format';
+import { centsToField, eurosToCents, formatCents, formatUnits } from '../../../core/format';
 import { normalizeText } from '../../../core/text';
 
 /** How a product stands: sold out, at or under its minimum, or fine. */
@@ -328,4 +328,17 @@ export function marginText(priceCents: number, costCents: number): string {
 export function netMarginText(priceCents: number, costCents: number, vatRate: number): string {
   const netPrice = Math.round((priceCents * 100) / (100 + vatRate));
   return marginText(netPrice, costCents);
+}
+
+/** What is told after adding units to a product (or taking them out, with a negative `change`). */
+export function restockedMessage(
+  { name, quantity }: Pick<Product, 'name' | 'quantity'>,
+  change: number,
+): string {
+  const units = Math.abs(change);
+  const [verb, noun] =
+    units === 1
+      ? [change > 0 ? 'Añadida' : 'Retirada', 'ud.']
+      : [change > 0 ? 'Añadidas' : 'Retiradas', 'uds.'];
+  return `${verb} ${formatUnits(units)} ${noun} de «${name}». En stock: ${formatUnits(quantity)}.`;
 }

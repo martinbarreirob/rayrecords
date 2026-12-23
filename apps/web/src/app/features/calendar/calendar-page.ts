@@ -57,6 +57,7 @@ import {
   type SlideDirection,
 } from './calendar-grid';
 import { Icon } from '../../core/ui/icon';
+import { NoticeService } from '../../core/ui/notice.service';
 import type { Period } from '../expenses/movements-logic';
 import { PeriodPicker } from '../expenses/period-picker';
 
@@ -466,6 +467,7 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
 })
 export class CalendarPage {
   private readonly api = inject(ApiClient);
+  private readonly notices = inject(NoticeService);
   private readonly bus = inject(RefreshBus);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -808,6 +810,7 @@ export class CalendarPage {
           next: () => {
             this.editingItem.set(null);
             this.bus.changed();
+            this.notices.done(`«${item.title}» borrado.`);
           },
           error: (error: unknown) => this.error.set(apiErrorMessage(error)),
         }),
@@ -849,6 +852,7 @@ export class CalendarPage {
           this.selected.set(date);
           this.titleInput()?.nativeElement.focus();
           this.bus.changed();
+          this.notices.done(`Evento «${title}» creado.`);
         },
         error: (error: unknown) => this.error.set(apiErrorMessage(error)),
       });
@@ -867,7 +871,10 @@ export class CalendarPage {
 
   protected removeEvent(entry: CalendarEntry): void {
     this.api.deleteEvent(entry.id).subscribe({
-      next: () => this.bus.changed(),
+      next: () => {
+        this.bus.changed();
+        this.notices.done(`Evento «${entry.title}» borrado.`);
+      },
       error: (error: unknown) => this.error.set(apiErrorMessage(error)),
     });
   }
