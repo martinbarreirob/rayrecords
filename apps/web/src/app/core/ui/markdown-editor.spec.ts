@@ -35,6 +35,15 @@ describe('MarkdownEditor', () => {
 
   afterEach(() => document.body.replaceChildren());
 
+  it('scrolls its own text unless told to grow and leave the scroll to what is around it', () => {
+    const fixture = setup('');
+    expect(root(fixture).classList.contains('grows')).toBe(false);
+
+    fixture.componentRef.setInput('scrolls', false);
+    fixture.detectChanges();
+    expect(root(fixture).classList.contains('grows')).toBe(true);
+  });
+
   it('opens a text formatted and read only, after showing it as it is stored', async () => {
     const fixture = setup('# Plan\n\n- uno\n- **dos**');
     expect(root(fixture).querySelector('.plain')!.textContent).toContain('# Plan');
@@ -58,7 +67,8 @@ describe('MarkdownEditor', () => {
     switchTo(fixture, 'Editar');
     const field = source(fixture)!;
     expect(field.value).toBe('Texto con **negrita**');
-    expect(document.activeElement).not.toBe(field);
+    // Ready to type, with no second click.
+    expect(document.activeElement).toBe(field);
 
     field.value = 'Texto con **negrita** y *más';
     field.dispatchEvent(new Event('input'));
@@ -112,6 +122,26 @@ describe('MarkdownEditor', () => {
     expect(body.contains(root(fixture).querySelector('.box'))).toBe(true);
     switchTo(fixture, 'Editar');
     expect(body.contains(source(fixture))).toBe(true);
+  });
+
+  it('typing at the end brings the air under the last line into sight, and elsewhere does not', () => {
+    const fixture = setup('');
+    const field = source(fixture)!;
+    const body = root(fixture).querySelector<HTMLElement>('.body')!;
+    body.style.overflowY = 'auto';
+    Object.defineProperty(body, 'scrollHeight', { value: 500 });
+    Object.defineProperty(body, 'clientHeight', { value: 200 });
+    body.getBoundingClientRect = () => ({ bottom: 200 }) as DOMRect;
+    field.getBoundingClientRect = () => ({ bottom: 260 }) as DOMRect;
+
+    field.value = 'uno\ndos\n';
+    field.setSelectionRange(3, 3);
+    field.dispatchEvent(new Event('input'));
+    expect(body.scrollTop).toBe(0);
+
+    field.setSelectionRange(8, 8);
+    field.dispatchEvent(new Event('input'));
+    expect(body.scrollTop).toBe(60);
   });
 
   it('a text from outside replaces the view and opens in the mode that suits it', async () => {

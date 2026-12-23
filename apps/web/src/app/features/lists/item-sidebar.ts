@@ -115,12 +115,20 @@ const FOCUSABLE =
        * description scrolls (inside the editor), and the properties in their own column.
        */
       .main {
+        padding-bottom: 0;
         overflow: hidden;
       }
 
+      /* Its text scrolls down to the edge of the panel, the scrollbar beside the properties. */
       .description {
+        --editor-bleed: var(--space-5);
+
         flex: 1 1 auto;
         min-height: 0;
+      }
+
+      .error {
+        margin-bottom: var(--space-5);
       }
 
       /* The close button heads the properties column. */
@@ -175,9 +183,16 @@ const FOCUSABLE =
       min-height: 100%;
     }
 
-    /* No header over it: the title of the card is the first thing of the sheet. */
+    /*
+     * No header over it: the title of the card is the first thing of the sheet. The sheet has a
+     * maximum height, so the whole card (title, description, properties) scrolls here.
+     */
     .sheet-body {
-      padding: 0 var(--space-4) var(--space-5);
+      min-height: 0;
+      scroll-padding-block: var(--space-6);
+      padding: 0 var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .main {
@@ -422,6 +437,7 @@ const FOCUSABLE =
             class="description"
             label="Descripción"
             placeholder="Añade una descripción: detalles, enlaces, lo que haga falta…"
+            [scrolls]="!phone()"
             [value]="text()"
             (valueChange)="text.set($event)"
             (blurred)="commit()"
@@ -575,8 +591,8 @@ const FOCUSABLE =
       <div
         class="backdrop"
         [class.leaving]="leaving()"
-        (mousedown)="pressedOutside = $event.target === $event.currentTarget"
-        (click)="pressedOutside && $event.target === $event.currentTarget && close($event)"
+        (mousedown)="pressBackdrop($event)"
+        (click)="clickBackdrop($event)"
       >
         <div
           #panel
@@ -636,7 +652,7 @@ export class ItemSidebar {
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** The press that ends in a click on the backdrop started on it too (not a selection dragged out). */
-  protected pressedOutside = false;
+  private pressedOutside = false;
   protected readonly priority = computed(() => priorityOf(this.item()));
   protected readonly labels = PRIORITY_LABELS;
   protected readonly priorityOptions: { value: Priority | null; label: string }[] = [
@@ -875,6 +891,18 @@ export class ItemSidebar {
         this.error.set(apiErrorMessage(error));
       },
     });
+  }
+
+  /*
+   * Methods, not expressions in the template: Angular cancels an event whose listener returns
+   * false, and a cancelled press never puts the cursor in a field nor opens a link of the modal.
+   */
+  protected pressBackdrop(event: Event): void {
+    this.pressedOutside = event.target === event.currentTarget;
+  }
+
+  protected clickBackdrop(event: Event): void {
+    if (this.pressedOutside && event.target === event.currentTarget) this.close(event);
   }
 
   protected close(event: Event): void {

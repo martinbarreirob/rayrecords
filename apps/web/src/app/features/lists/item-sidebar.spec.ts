@@ -289,6 +289,20 @@ describe('ItemSidebar', () => {
     document.body.replaceChildren();
   });
 
+  it('never cancels a press inside it, which would keep the cursor out of its fields', () => {
+    const fixture = setup(item, true);
+    const inside = ['.title', 'app-markdown-editor .body', '.panel'];
+    for (const selector of inside) {
+      for (const type of ['mousedown', 'click']) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+        el(fixture).querySelector(selector)!.dispatchEvent(event);
+        expect(event.defaultPrevented, `${type} on ${selector}`).toBe(false);
+      }
+    }
+    expect(el(fixture).querySelector('.panel')!.classList).not.toContain('leaving');
+    fixture.nativeElement.remove();
+  });
+
   it('stays open when a selection dragged out of it ends on the backdrop, or Escape is elsewhere', () => {
     const fixture = setup(item, true);
     const outside = document.createElement('input');

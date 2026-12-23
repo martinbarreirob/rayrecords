@@ -545,7 +545,8 @@
  * Soft edges for a scrolling box (set by the appScrollFade directive, which turns each edge on
  * only while there is more content that way). It is a mask, so it fades to whatever is behind
  * in either theme: black and transparent here mean "show" and "hide", they are not colors.
- * Registering the lengths lets them animate.
+ * Registering the lengths lets them animate. A box that shows its scrollbar sets --fade-gutter to
+ * --scrollbar-size, and the strip of the bar stays whole.
  */
 @property --fade-top {
   syntax: '<length>';
@@ -560,13 +561,20 @@
 }
 
 .scroll-fade {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    black var(--fade-top),
-    black calc(100% - var(--fade-bottom)),
-    transparent
-  );
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent,
+      black var(--fade-top),
+      black calc(100% - var(--fade-bottom)),
+      transparent
+    ),
+    linear-gradient(black, black);
+  mask-position: left, right;
+  mask-repeat: no-repeat;
+  mask-size:
+    calc(100% - var(--fade-gutter, 0px)) 100%,
+    var(--fade-gutter, 0px) 100%;
   transition:
     --fade-top 0.15s,
     --fade-bottom 0.15s;

@@ -29,9 +29,13 @@ body {
  * (setting those in Chromium too would switch the pseudo-element styling off). Colors come from
  * the tokens, so both themes are covered. Boxes with scrollbar-width: none stay without one.
  */
+:root {
+  --scrollbar-size: 10px;
+}
+
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
 }
 
 ::-webkit-scrollbar-track,
