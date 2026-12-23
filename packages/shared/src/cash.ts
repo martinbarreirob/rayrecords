@@ -1,4 +1,3 @@
-import { csvAmount, toCsv } from './csv';
 import type { Ticket, TicketLine } from './schemas/sales';
 import { DEFAULT_VAT_RATE, vatBreakdown, type VatRow } from './vat';
 
@@ -221,6 +220,22 @@ export interface TicketForTotals {
   createdAt: string;
 }
 
+/** Adds VAT rows to the sums kept by rate. */
+export function addVatRows(into: Map<number, CashVatRow>, rows: Iterable<CashVatRow>): void {
+  for (const row of rows) {
+    const sum = into.get(row.rate) ?? { rate: row.rate, baseCents: 0, vatCents: 0, totalCents: 0 };
+    sum.baseCents += row.baseCents;
+    sum.vatCents += row.vatCents;
+    sum.totalCents += row.totalCents;
+    into.set(row.rate, sum);
+  }
+}
+
+/** VAT rows as every document lists them: highest rate first. */
+export function byRateDesc(rows: Iterable<CashVatRow>): CashVatRow[] {
+  return [...rows].sort((a, b) => b.rate - a.rate);
+}
+
 /** Adds up the tickets of a close: what was sold, how it was paid, exchanges, vouchers and VAT. */
 export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
   const sorted = [...tickets].sort((a, b) => a.number - b.number);
@@ -273,15 +288,9 @@ export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
       totals.vouchersIssuedCents += ticket.voucherIssued.amountCents;
     }
     // The same rows the ticket's receipt printed, so the close matches the paper to the cent.
-    for (const row of ticketVatRows(ticket)) {
-      const sum = vat.get(row.rate) ?? { rate: row.rate, baseCents: 0, vatCents: 0, totalCents: 0 };
-      sum.baseCents += row.baseCents;
-      sum.vatCents += row.vatCents;
-      sum.totalCents += row.totalCents;
-      vat.set(row.rate, sum);
-    }
+    addVatRows(vat, ticketVatRows(ticket));
   }
-  totals.vat = [...vat.values()].sort((a, b) => b.rate - a.rate);
+  totals.vat = byRateDesc(vat.values());
   return totals;
 }
 
@@ -439,73 +448,4 @@ export function expectedCashCents(
   movements: Pick<CashMovementTotals, 'inCents' | 'outCents'>,
 ): number {
   return openingCents + cashCents + movements.inCents - movements.outCents;
-}
-
-/** The kinds of export of the till: one row per close, the VAT by day and rate, or every ticket. */
-export const CASH_EXPORT_KINDS = ['closes', 'vat', 'tickets'] as const;
-export type CashExportKind = (typeof CASH_EXPORT_KINDS)[number];
-
-/** How a cell of an export reads: text as it is, a count, an amount, or an amount with its sign. */
-export type CashExportCellKind = 'text' | 'int' | 'money' | 'signed';
-
-export interface CashExportColumn {
-  label: string;
-  kind: CashExportCellKind;
-}
-
-/** A cell: text for `text` columns, a number (cents for amounts) for the rest; `null` is blank. */
-export type CashExportCell = string | number | null;
-
-/** An export as a table: the CSV is written from it, and the preview shows its first rows. */
-export interface CashExportTable {
-  columns: CashExportColumn[];
-  rows: CashExportCell[][];
-  /** Total rows under the table. */
-  footer: CashExportCell[][];
-}
-
-/** The figures of an export period, whatever is exported. */
-export interface CashExportStats {
-  closes: number;
-  tickets: number;
-  totalCents: number;
-  vatCents: number;
-}
-
-/**
- * The table as CSV for a Spanish spreadsheet (see `csv.ts`), with the byte order mark Excel needs
- * for a downloaded file.
- */
-export function cashExportCsv(table: CashExportTable): string {
-  const cell = (value: CashExportCell, column: CashExportColumn | undefined): string => {
-    if (value === null) return '';
-    if (typeof value === 'string') return value;
-    return column?.kind === 'int' ? String(value) : csvAmount(value);
-  };
-  const line = (cells: CashExportCell[]) =>
-    cells.map((value, index) => cell(value, table.columns[index]));
-  return toCsv(
-    [
-      table.columns.map((column) => column.label),
-      ...table.rows.map(line),
-      ...table.footer.map(line),
-    ],
-    { bom: true },
-  );
-}
-
-/** The word of each export in its file name. */
-const EXPORT_FILE_WORDS: Record<CashExportKind, string> = {
-  closes: 'cierres',
-  vat: 'iva',
-  tickets: 'tickets',
-};
-
-/**
- * The name of a downloaded export, the same from the API and the web: «caja-cierres-2026-11.csv»,
- * «caja-iva-2026-T4.csv», «caja-tickets-2026-11-01_2026-11-30.csv». `period` names the days: a
- * month, a quarter, a year, or `from_to`.
- */
-export function cashExportFileName(kind: CashExportKind, period: string): string {
-  return `caja-${EXPORT_FILE_WORDS[kind]}-${period}.csv`;
 }

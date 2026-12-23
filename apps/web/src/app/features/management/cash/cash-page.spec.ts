@@ -295,12 +295,12 @@ describe('CashPage', () => {
       ),
     });
     const header = el(fixture).querySelector('app-page-header')!;
-    const link = header.querySelector<HTMLAnchorElement>('a[href="/gestion/caja/exportar"]')!;
+    const link = header.querySelector<HTMLAnchorElement>('a[href="/gestion/exportacion"]')!;
     expect(link.classList).toContain('btn');
     expect(link.classList).toContain('icon-phone');
     expect(link.classList).not.toContain('ghost');
     expect(text(link.querySelector('.label'))).toBe('Exportar');
-    expect(link.getAttribute('title')).toBe('Exportar a CSV');
+    expect(link.getAttribute('title')).toBe('Exportar para la gestoría');
     const movements = button(header, 'Movimientos')!;
     expect(movements.classList).toContain('icon-phone');
     expect(text(movements.querySelector('.badge'))).toBe('2');

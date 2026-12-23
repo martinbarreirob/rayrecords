@@ -105,7 +105,7 @@ describe('services and routes (tester)', () => {
     expect(adjacentSection('/restauracion/ajustes', 1, restaurant)).toBeNull();
     // The walk never leaves the area, even for a user with every service.
     expect(
-      adjacentSection('/gestion/proveedores', 1, user(['personal', 'management', 'restaurant'])),
+      adjacentSection('/gestion/exportacion', 1, user(['personal', 'management', 'restaurant'])),
     ).toBeNull();
   });
 });

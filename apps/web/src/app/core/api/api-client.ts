@@ -28,8 +28,6 @@ import type {
   CreateTicket,
   CashClose,
   CashClosesQuery,
-  CashExportPreview,
-  CashExportQuery,
   CashMovement,
   CreateCashClose,
   CreateCashMovement,
@@ -114,6 +112,8 @@ import type {
   RestaurantSettings,
   RestaurantSettingsInput,
   UpdateReservationInput,
+  ExportPreview,
+  ExportRequest,
 } from '@rayrecords/shared';
 import type { Observable } from 'rxjs';
 
@@ -323,10 +323,6 @@ export abstract class ApiClient {
   abstract createCashMovement(input: CreateCashMovement): Observable<CashMovement>;
   /** Only while the till is open (409 once a close took it in). */
   abstract deleteCashMovement(id: string): Observable<void>;
-  /** What an export of the till holds: its first rows, totals and the period's figures. */
-  abstract cashExportPreview(query: CashExportQuery): Observable<CashExportPreview>;
-  /** The export itself, as the CSV file the server writes. */
-  abstract cashExport(query: CashExportQuery): Observable<Blob>;
   /**
    * Closes the till: the tickets still open (but those in `exclude`) are taken in and can no
    * longer change their payment. With the last close reopened, that close is saved again.
@@ -457,4 +453,11 @@ export abstract class ApiClient {
   abstract availability(query: AvailabilityQuery): Observable<Availability>;
   abstract assignTables(input: AssignInput): Observable<AssignResponse>;
   abstract layoutSuggestion(input: LayoutSuggestionInput): Observable<LayoutSuggestionDto>;
+
+  /* Exports, common to every service (docs/EXPORTS.md). */
+
+  /** What a selection holds: the figures and checks of the period and the first rows of each block. */
+  abstract exportPreview(request: ExportRequest): Observable<ExportPreview>;
+  /** The file, or the ZIP, as the server writes it. */
+  abstract exportFile(request: ExportRequest): Observable<Blob>;
 }

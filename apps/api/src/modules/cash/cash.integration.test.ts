@@ -1,8 +1,5 @@
 import {
-  DEFAULT_TIME_ZONE,
-  todayIn,
   type CashClose,
-  type CashExportPreview,
   type CashMovement,
   type CurrentCash,
   type Product,
@@ -267,51 +264,6 @@ describe.skipIf(!h)('payments and cash closes (integration)', () => {
     expect(one.body.number).toBe(1);
   });
 
-  const today = todayIn(DEFAULT_TIME_ZONE);
-
-  it('previews an export: its first rows, its totals and the figures of the period', async () => {
-    const res = await call(
-      'GET',
-      `/cash-closes/export/preview?kind=closes&from=${today}&to=${today}`,
-    );
-    expect(res.status).toBe(200);
-    const preview = res.body as CashExportPreview;
-    expect(preview.rowCount).toBe(3);
-    expect(preview.rows.map((row) => row[0])).toEqual([1, 2, 3]);
-    expect(preview.stats).toMatchObject({ closes: 3, tickets: 5 });
-    expect(preview.footer[0]![0]).toBe('Total');
-
-    const vat = (
-      await call('GET', `/cash-closes/export/preview?kind=vat&from=${today}&to=${today}`)
-    ).body as CashExportPreview;
-    expect(vat.columns.map((column) => column.label)).toEqual([
-      'Día',
-      'Tipo',
-      'Base',
-      'Cuota',
-      'Total',
-    ]);
-    expect(vat.rows).toHaveLength(1);
-  });
-
-  it('exports a CSV for a Spanish spreadsheet', async () => {
-    const response = await h!.app.inject({
-      method: 'GET',
-      url: `/api/cash-closes/export?kind=tickets&from=${today}&to=${today}`,
-      headers: { cookie: h!.cookie },
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.headers['content-type']).toContain('text/csv');
-    expect(response.headers['content-disposition']).toContain('caja-tickets-');
-    expect(response.body.startsWith('﻿')).toBe(true);
-    const lines = response.body.slice(1).trim().split('\r\n');
-    expect(lines[0]).toBe('Ticket;Fecha;Hora;Cierre;Pago;Vale;Compensación;Base;IVA;Total');
-    expect(lines).toHaveLength(1 + 5 + 1);
-    expect(lines[1]).toMatch(/^000001;.*;1;(Efectivo|Tarjeta);0,00;0,00;10,66;2,24;12,90$/);
-
-    const missing = await call('GET', '/cash-closes/export?kind=closes');
-    expect(missing.status).toBe(400);
-  });
   it('never counts a ticket in two closes made at the same time', async () => {
     await sell({ payment: 'cash' });
     await sell({ payment: 'card' });

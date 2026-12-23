@@ -69,7 +69,7 @@ const CLOSES_PAGE = 20;
   styleUrl: './cash-page.scss',
   template: `
     <app-page-header title="Caja" eyebrow="Gestión" [hideEyebrowOnMobile]="true">
-      <a class="btn icon-phone" routerLink="/gestion/caja/exportar" title="Exportar a CSV">
+      <a class="btn icon-phone" routerLink="/gestion/exportacion" title="Exportar para la gestoría">
         <app-icon name="download" />
         <span class="label">Exportar</span>
       </a>

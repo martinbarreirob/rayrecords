@@ -20,7 +20,7 @@ const fill = (url: string) =>
 describe('classifyRoute', () => {
   it('reads the first segment under /api', () => {
     expect(classifyRoute('/api/lists/:id/items', 'GET')).toEqual(['personal']);
-    expect(classifyRoute('/api/cash-closes/export', 'GET')).toEqual(['management']);
+    expect(classifyRoute('/api/exports/preview', 'GET')).toEqual(['management']);
     expect(classifyRoute('/api/restaurant/plans', 'GET')).toEqual(['restaurant']);
     expect(classifyRoute('/api/admin/users', 'POST')).toBe('admin');
     expect(classifyRoute('/api/health', 'GET')).toBe('open');

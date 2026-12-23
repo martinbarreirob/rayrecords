@@ -35,6 +35,8 @@ export * from './schemas/voucher';
 export * from './schemas/cash-close';
 export * from './cash';
 export * from './csv';
+export * from './data-export';
+export * from './schemas/data-export';
 export * from './schemas/manufacturer';
 export * from './manufacturer-look';
 export * from './schemas/purchase';

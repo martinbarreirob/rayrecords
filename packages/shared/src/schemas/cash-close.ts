@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  CASH_EXPORT_KINDS,
   CASH_MOVEMENT_REASONS,
   CASH_MOVEMENT_TYPES,
   DENOMINATIONS_CENTS,
@@ -316,31 +315,3 @@ export const CashClosesQuerySchema = z.object({
   to: DateOnlySchema.optional(),
 });
 export type CashClosesQuery = z.input<typeof CashClosesQuerySchema>;
-
-/** What to export and of which days (both included, in the app's time zone). */
-export const CashExportQuerySchema = z.object({
-  kind: z.enum(CASH_EXPORT_KINDS).default('closes'),
-  from: DateOnlySchema,
-  to: DateOnlySchema,
-});
-export type CashExportQuery = z.infer<typeof CashExportQuerySchema>;
-
-const CashExportCellSchema = z.union([z.string(), z.number(), z.null()]);
-
-/** The preview of an export: its columns, its first rows, its totals and the period's figures. */
-export const CashExportPreviewSchema = z.object({
-  columns: z.array(
-    z.object({ label: z.string(), kind: z.enum(['text', 'int', 'money', 'signed']) }),
-  ),
-  rows: z.array(z.array(CashExportCellSchema)),
-  /** How many rows the whole export has. */
-  rowCount: z.number().int().nonnegative(),
-  footer: z.array(z.array(CashExportCellSchema)),
-  stats: z.object({
-    closes: z.number().int().nonnegative(),
-    tickets: z.number().int().nonnegative(),
-    totalCents: Cents,
-    vatCents: Cents,
-  }),
-});
-export type CashExportPreview = z.infer<typeof CashExportPreviewSchema>;

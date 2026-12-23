@@ -30,8 +30,6 @@ import type {
   CreateTicket,
   CashClose,
   CashClosesQuery,
-  CashExportPreview,
-  CashExportQuery,
   CashMovement,
   CreateCashClose,
   CreateCashMovement,
@@ -114,6 +112,8 @@ import type {
   RestaurantSettings,
   RestaurantSettingsInput,
   UpdateReservationInput,
+  ExportPreview,
+  ExportRequest,
 } from '@rayrecords/shared';
 import { map, type Observable } from 'rxjs';
 import {
@@ -131,6 +131,19 @@ function toParams(query: object): HttpParams {
     if (value !== undefined && value !== '') params = params.set(key, String(value));
   }
   return params;
+}
+
+/**
+ * An export request as its query string (the lists joined by commas). Written here rather than
+ * imported, so the catalogue of exports stays out of the initial bundle and loads with its page.
+ */
+function exportParams(request: ExportRequest): HttpParams {
+  const { blocks, formats, ...rest } = request;
+  return toParams({
+    ...rest,
+    blocks: blocks.join(','),
+    ...(formats && { formats: formats.join(',') }),
+  });
 }
 
 /**
@@ -470,19 +483,6 @@ export class HttpApiClient extends ApiClient {
     return this.http.delete<null>(`/api/cash-movements/${id}`).pipe(map(() => undefined));
   }
 
-  override cashExportPreview(query: CashExportQuery): Observable<CashExportPreview> {
-    return this.http.get<CashExportPreview>('/api/cash-closes/export/preview', {
-      params: toParams(query),
-    });
-  }
-
-  override cashExport(query: CashExportQuery): Observable<Blob> {
-    return this.http.get('/api/cash-closes/export', {
-      params: toParams(query),
-      responseType: 'blob',
-    });
-  }
-
   override createCashClose(input: CreateCashClose): Observable<CashClose> {
     return this.http.post<CashClose>('/api/cash-closes', input);
   }
@@ -740,5 +740,18 @@ export class HttpApiClient extends ApiClient {
 
   override layoutSuggestion(input: LayoutSuggestionInput): Observable<LayoutSuggestionDto> {
     return this.http.post<LayoutSuggestionDto>('/api/restaurant/layout-suggestion', input);
+  }
+
+  override exportPreview(request: ExportRequest): Observable<ExportPreview> {
+    return this.http.get<ExportPreview>('/api/exports/preview', {
+      params: exportParams(request),
+    });
+  }
+
+  override exportFile(request: ExportRequest): Observable<Blob> {
+    return this.http.get('/api/exports/file', {
+      params: exportParams(request),
+      responseType: 'blob',
+    });
   }
 }

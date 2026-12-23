@@ -1,4 +1,4 @@
-import type { ServiceId } from '@rayrecords/shared';
+import { EXPORT_SERVICES, type ServiceId } from '@rayrecords/shared';
 import type { FastifyInstance } from 'fastify';
 import { ApiError } from '../../http/errors';
 
@@ -58,6 +58,10 @@ export const ROUTE_ACCESS: Readonly<Record<string, AccessRule>> = {
 
   // Restaurant: floor plans, reservations, the table planner and the restaurant settings.
   restaurant: ['restaurant'],
+
+  // Exports, common to every service: any service that exports reaches them, and each request
+  // is checked against the service it asks for (see `modules/exports/routes.ts`).
+  exports: EXPORT_SERVICES,
 };
 
 /** Methods that only read: what a read-only access (or view) lets through. */

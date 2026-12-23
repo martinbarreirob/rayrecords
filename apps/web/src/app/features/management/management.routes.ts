@@ -43,10 +43,13 @@ export const MANAGEMENT_ROUTES: Routes = [
     loadComponent: () => import('./cash/cash-page').then((m) => m.CashPage),
     providers: [providePrimeNgTheme()],
   },
+  // The till's own export became the export module, common to every service.
+  { path: 'caja/exportar', redirectTo: 'exportacion' },
   {
-    path: 'caja/exportar',
-    title: 'Exportar · Caja · Gestión · RayRecords',
-    loadComponent: () => import('./cash/cash-export-page').then((m) => m.CashExportPage),
+    path: 'exportacion',
+    title: 'Exportación · Gestión · RayRecords',
+    loadComponent: () => import('../exports/export-page').then((m) => m.ExportPage),
+    data: { service: 'management' },
     providers: [providePrimeNgTheme()],
   },
   {

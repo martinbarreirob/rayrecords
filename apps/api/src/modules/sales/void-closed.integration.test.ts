@@ -1,6 +1,6 @@
 import type {
   CashClose,
-  CashExportPreview,
+  ExportPreview,
   Dashboard,
   Product,
   ProductSales,
@@ -82,9 +82,13 @@ describe.skipIf(!h)('void reasons and voided closed tickets (integration)', () =
       ((await call('GET', '/dashboard?days=7')).body as Dashboard).totals.tickets;
     const exportedTickets = async () =>
       (
-        (await call('GET', `/cash-closes/export/preview?kind=tickets&from=${today}&to=${today}`))
-          .body as CashExportPreview
-      ).stats.tickets;
+        (
+          await call(
+            'GET',
+            `/exports/preview?service=management&from=${today}&to=${today}&blocks=management.tickets`,
+          )
+        ).body as ExportPreview
+      ).blocks[0]!.rowCount;
     const unitsSold = async (productId: string) =>
       ((await call('GET', '/sales/top-products')).body as ProductSales[]).find(
         (row) => row.productId === productId,

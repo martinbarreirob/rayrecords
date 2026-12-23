@@ -164,7 +164,7 @@ describe('canVisit', () => {
 
   it('management screens outside the bar need management too', () => {
     expect(canVisit(user('personal', 'restaurant'), '/gestion/tickets/formato')).toBe(false);
-    expect(canVisit(user('management'), '/gestion/caja/exportar')).toBe(true);
+    expect(canVisit(user('management'), '/gestion/exportacion')).toBe(true);
   });
 
   it('the administration is for admins only', () => {

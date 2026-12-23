@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cashExportCsv,
   cashMovementTotals,
   cashSuggestions,
   cashTotals,
@@ -190,29 +189,6 @@ describe('cash export CSV', () => {
     expect(csvAmount(5)).toBe('0,05');
     expect(csvAmount(-520)).toBe('-5,20');
     expect(csvAmount(0)).toBe('0,00');
-  });
-
-  it('starts with a byte order mark and separates fields with semicolons', () => {
-    const csv = cashExportCsv({
-      columns: [
-        { label: 'N.º', kind: 'int' },
-        { label: 'Nota', kind: 'text' },
-        { label: 'Total', kind: 'money' },
-      ],
-      rows: [
-        [41, 'Cambio; mal "dado"', 102260],
-        [40, null, 5],
-      ],
-      footer: [['Total', '', 102265]],
-    });
-    expect(csv.startsWith('\uFEFF')).toBe(true);
-    expect(csv.slice(1).split('\r\n')).toEqual([
-      'N.º;Nota;Total',
-      '41;"Cambio; mal ""dado""";1022,60',
-      '40;;0,05',
-      'Total;;1022,65',
-      '',
-    ]);
   });
 });
 

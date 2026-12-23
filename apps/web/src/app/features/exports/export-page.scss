@@ -1,0 +1,263 @@
+@use '../../core/ui/breakpoints' as bp;
+
+:host {
+  display: block;
+  /* The least the options need to keep the period switch on one row. */
+  --options-min: 300px;
+}
+
+.alert {
+  margin-bottom: var(--space-3);
+}
+
+/* What to export on the left, what the file holds on the right. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(var(--options-min), 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.options .segmented {
+  align-self: start;
+  max-width: 100%;
+}
+
+.field > label,
+.kinds legend {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* What to export: one bordered list, a row each, like an action list. */
+.kinds {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: var(--space-1);
+    padding: 0;
+  }
+}
+
+.kind {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: inherit;
+  cursor: pointer;
+
+  strong {
+    display: block;
+    font-weight: 500;
+  }
+
+  small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--row-hover);
+    }
+  }
+}
+
+.preview-head,
+.preview-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  .muted {
+    font-size: var(--text-sm);
+  }
+}
+
+.rows {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+
+  th,
+  td {
+    white-space: nowrap;
+  }
+
+  .more {
+    color: var(--muted);
+  }
+
+  tfoot td {
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+    font-weight: 600;
+  }
+}
+
+.skel {
+  display: grid;
+  gap: var(--space-2);
+}
+
+@include bp.below(laptop) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@include bp.below(tablet) {
+  .range {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A block with its option under it, inside the bordered list. */
+.kind-row {
+  border: 1px solid var(--line);
+  border-top-width: 0;
+
+  &:first-of-type {
+    border-top-width: 1px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  &:last-of-type {
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+}
+
+.kinds input,
+.option input {
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+/* An option of a block (or of the format): indented under it, smaller. */
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 16px + var(--space-3));
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+}
+
+.field > .option {
+  padding: var(--space-2) 0 0;
+}
+
+.field > span[id] {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* The checks of the period: a small dot, green when they match. */
+.checks {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+
+  &.ok {
+    background: var(--success);
+  }
+}
+
+.block {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+
+  h3 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  .muted {
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  .empty {
+    margin: 0;
+  }
+}
+
+/* Six figures: three by three rather than one cramped row (a phone takes them two by two). */
+@media (width > 767px) {
+  .stat-strip.figures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    > div + div {
+      border-left: 0;
+    }
+
+    > div:not(:nth-child(3n + 1)) {
+      border-left: 1px solid var(--line-soft);
+    }
+
+    > div:nth-child(n + 4) {
+      border-top: 1px solid var(--line-soft);
+    }
+  }
+}

@@ -21,18 +21,14 @@ import {
   drawerCentsFrom,
   followField,
   keepPresets,
-  monthOptions,
   nextDenomination,
   quantityFrom,
-  quarterOptions,
-  rangeLabel,
   readCountDraft,
   revisionLine,
   withOpening,
   sinceLine,
   ticketPayLabel,
   ticketsRangeLine,
-  yearOptions,
 } from './cash-logic';
 
 describe('cash logic', () => {
@@ -196,26 +192,6 @@ describe('cash logic', () => {
 
   it('offers the same float, 200 € or nothing to stay in the drawer', () => {
     expect(keepPresets(15000).map((preset) => preset.cents)).toEqual([15000, 20000, 0]);
-  });
-
-  it('lists the months, quarters and years up to today, newest first', () => {
-    expect(monthOptions('2026-01-15', 2)).toEqual([
-      { key: '2026-01', label: 'Enero 2026', from: '2026-01-01', to: '2026-01-31' },
-      { key: '2025-12', label: 'Diciembre 2025', from: '2025-12-01', to: '2025-12-31' },
-    ]);
-    expect(monthOptions('2028-02-10', 1)[0]!.to).toBe('2028-02-29');
-    expect(quarterOptions('2026-02-03', 2)).toEqual([
-      { key: '2026-T1', label: '1.er trimestre 2026', from: '2026-01-01', to: '2026-03-31' },
-      { key: '2025-T4', label: '4.º trimestre 2025', from: '2025-10-01', to: '2025-12-31' },
-    ]);
-    expect(yearOptions('2026-12-04', 1)).toEqual([
-      { key: '2026', label: 'Año 2026', from: '2026-01-01', to: '2026-12-31' },
-    ]);
-  });
-
-  it('labels a range of days', () => {
-    expect(rangeLabel('2026-11-03', '2026-11-30')).toBe('3 nov 2026 – 30 nov 2026');
-    expect(rangeLabel('2026-11-03', '2026-11-03')).toBe('3 nov 2026');
   });
 
   it('says where a period starts', () => {

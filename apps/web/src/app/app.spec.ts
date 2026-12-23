@@ -127,6 +127,7 @@ describe('App', () => {
       'Caja',
       'Compras',
       'Proveedores',
+      'Exportación',
     ]);
     const tabs = [...el.querySelectorAll('header .areas a')];
     expect(tabs[1]?.getAttribute('aria-current')).toBe('true');

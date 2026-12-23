@@ -1,8 +1,6 @@
 import {
   CashCloseSchema,
   CashClosesQuerySchema,
-  CashExportPreviewSchema,
-  CashExportQuerySchema,
   CashMovementSchema,
   CreateCashCloseSchema,
   CreateCashMovementSchema,
@@ -11,8 +9,6 @@ import {
   ObjectIdString,
   RecountCashCloseSchema,
   ReopenCashCloseSchema,
-  cashExportCsv,
-  cashExportFileName,
   cashMovementTotals,
   cashTotals,
   closeFigures,
@@ -41,10 +37,10 @@ import type {
 import { ApiError } from '../../http/errors';
 import { dayRange, insertNumbered } from '../../http/mongo';
 import { TICKET_STATE_FILTERS, countedInClose } from '../sales/ticket-filters';
-import { PREVIEW_ROWS, exportStats, exportTable, type ExportTicket } from './export';
+import type { ExportTicket } from './export';
 
 /** The fields of a stored ticket the till adds up (`cashTotals`) and the close that took it in. */
-const TOTALS_PROJECTION = {
+export const TOTALS_PROJECTION = {
   number: 1,
   series: 1,
   'lines.quantity': 1,
@@ -104,7 +100,10 @@ function closedMeanwhile(): ApiError {
   return new ApiError(409, 'conflict', 'Otra persona acaba de cerrar la caja; vuelve a cargarla');
 }
 
-function forTotals(doc: TotalsTicketDoc): ExportTicket {
+/** A stored ticket with its date as ISO text, as the totals and the exports read it. */
+export function forTotals<T extends TotalsTicketDoc>(
+  doc: T,
+): Omit<T, 'createdAt'> & { createdAt: string } {
   return { ...doc, createdAt: doc.createdAt.toISOString() };
 }
 
@@ -193,7 +192,10 @@ function totalsOut(totals: CashCloseDoc['totals']): CashTotals {
   };
 }
 
-function toCashClose(doc: CashCloseDoc, voidedLater: readonly VoidedLater[] = []): CashClose {
+export function toCashClose(
+  doc: CashCloseDoc,
+  voidedLater: readonly VoidedLater[] = [],
+): CashClose {
   return {
     id: doc._id.toHexString(),
     number: doc.number,
@@ -509,68 +511,6 @@ export const cashRoutes: FastifyPluginAsyncZod = async (app) => {
         .limit(limit)
         .toArray();
       return withVoidedLater(docs);
-    },
-  );
-
-  /**
-   * The closes of the days asked for, oldest first, and their tickets with what they add up to
-   * (only the fields the till adds up; none when `withTickets` is false).
-   */
-  const exportData = async (from: string, to: string, withTickets: boolean) => {
-    const createdAt = dayRange(from, to)!;
-    const [closes, tickets] = await Promise.all([
-      c.cashCloses.find({ createdAt }).sort({ createdAt: 1 }).toArray(),
-      withTickets
-        ? c.tickets
-            .find<TotalsTicketDoc>(
-              { createdAt, voidedAt: { $exists: false } },
-              { projection: TOTALS_PROJECTION },
-            )
-            .sort({ createdAt: 1 })
-            .toArray()
-        : [],
-    ]);
-    const exported = tickets.map(forTotals);
-    return {
-      closes: closes.map((close) => toCashClose(close)),
-      tickets: exported,
-      totals: cashTotals(exported),
-    };
-  };
-
-  /**
-   * An export as CSV for a Spanish spreadsheet (`;`, comma decimals, UTF-8 with a byte order mark):
-   * the closes, the VAT by day and rate, or the tickets of the days `from` to `to`.
-   */
-  app.get(
-    '/cash-closes/export',
-    { schema: { querystring: CashExportQuerySchema } },
-    async (request, reply) => {
-      const { kind, from, to } = request.query;
-      const data = await exportData(from, to, kind !== 'closes');
-      const table = exportTable(kind, data, DEFAULT_TIME_ZONE);
-      const name = cashExportFileName(kind, `${from}_${to}`);
-      return reply
-        .header('Content-Type', 'text/csv; charset=utf-8')
-        .header('Content-Disposition', `attachment; filename="${name}"`)
-        .send(cashExportCsv(table));
-    },
-  );
-
-  /** What an export holds: its first rows, its totals and the figures of the period. */
-  app.get(
-    '/cash-closes/export/preview',
-    { schema: { querystring: CashExportQuerySchema, response: { 200: CashExportPreviewSchema } } },
-    async (request) => {
-      const { kind, from, to } = request.query;
-      const data = await exportData(from, to, true);
-      const { columns, rows, rowCount, footer } = exportTable(
-        kind,
-        data,
-        DEFAULT_TIME_ZONE,
-        PREVIEW_ROWS,
-      );
-      return { columns, rows, rowCount, footer, stats: exportStats(data) };
     },
   );
 

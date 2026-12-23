@@ -4,7 +4,6 @@ import {
   MAX_DRAWER_CENTS,
   PAYMENT_LABELS,
   SMALLEST_NOTE_CENTS,
-  addDays,
   countedCents,
   expectedCashCents,
   salesCents,
@@ -14,7 +13,6 @@ import {
   type CashClose,
   type CashCloseRevision,
   type CashTotals,
-  type CashExportKind,
   type CurrentCash,
   type DenominationCount,
   type Ticket,
@@ -250,126 +248,6 @@ const TIME_FORMAT = new Intl.DateTimeFormat('es-ES', {
 /** «20:47»: the time of a close. */
 export function closeTime(iso: string): string {
   return TIME_FORMAT.format(new Date(iso));
-}
-
-/* The export screen: which days. */
-
-export type ExportPeriodKind = 'month' | 'quarter' | 'year' | 'range';
-
-export const EXPORT_PERIODS: { id: ExportPeriodKind; label: string }[] = [
-  { id: 'month', label: 'Mes' },
-  { id: 'quarter', label: 'Trimestre' },
-  { id: 'year', label: 'Año' },
-  { id: 'range', label: 'Fechas' },
-];
-
-export const EXPORT_KINDS: { id: CashExportKind; label: string; hint: string }[] = [
-  {
-    id: 'closes',
-    label: 'Cierres',
-    hint: 'Una fila por cierre: forma de pago, arqueo y lo que fue al banco.',
-  },
-  {
-    id: 'vat',
-    label: 'IVA para la gestoría',
-    hint: 'Base y cuota por tipo y día, con el total del periodo.',
-  },
-  { id: 'tickets', label: 'Tickets', hint: 'Cada ticket con su cierre y forma de pago.' },
-];
-
-/** A period to pick: its key (`2026-11`, `2026-T4`, `2026`), its label and its days. */
-export interface PeriodOption {
-  key: string;
-  label: string;
-  from: string;
-  to: string;
-}
-
-const MONTHS = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-];
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** The last day of a month (`month` from 1). */
-function monthEnd(year: number, month: number): string {
-  return addDays(`${month === 12 ? year + 1 : year}-${pad(month === 12 ? 1 : month + 1)}-01`, -1);
-}
-
-/** The months up to the one of `today`, newest first. */
-export function monthOptions(today: string, count = 24): PeriodOption[] {
-  let year = Number(today.slice(0, 4));
-  let month = Number(today.slice(5, 7));
-  const options: PeriodOption[] = [];
-  for (let i = 0; i < count; i++) {
-    options.push({
-      key: `${year}-${pad(month)}`,
-      label: `${MONTHS[month - 1]} ${year}`,
-      from: `${year}-${pad(month)}-01`,
-      to: monthEnd(year, month),
-    });
-    month -= 1;
-    if (month === 0) {
-      month = 12;
-      year -= 1;
-    }
-  }
-  return options;
-}
-
-const QUARTER_ORDINALS = ['1.er', '2.º', '3.er', '4.º'];
-
-/** The quarters up to the one of `today`, newest first. */
-export function quarterOptions(today: string, count = 8): PeriodOption[] {
-  let year = Number(today.slice(0, 4));
-  let quarter = Math.ceil(Number(today.slice(5, 7)) / 3);
-  const options: PeriodOption[] = [];
-  for (let i = 0; i < count; i++) {
-    const first = (quarter - 1) * 3 + 1;
-    options.push({
-      key: `${year}-T${quarter}`,
-      label: `${QUARTER_ORDINALS[quarter - 1]} trimestre ${year}`,
-      from: `${year}-${pad(first)}-01`,
-      to: monthEnd(year, first + 2),
-    });
-    quarter -= 1;
-    if (quarter === 0) {
-      quarter = 4;
-      year -= 1;
-    }
-  }
-  return options;
-}
-
-/** The years up to the one of `today`, newest first. */
-export function yearOptions(today: string, count = 5): PeriodOption[] {
-  const year = Number(today.slice(0, 4));
-  return Array.from({ length: count }, (_, i) => ({
-    key: String(year - i),
-    label: `Año ${year - i}`,
-    from: `${year - i}-01-01`,
-    to: `${year - i}-12-31`,
-  }));
-}
-
-/** «3 nov 2026 – 30 nov 2026»: a range of days for the preview's title. */
-export function rangeLabel(from: string, to: string): string {
-  const day = (date: string) => {
-    const [y, m, d] = date.split('-');
-    return `${Number(d)} ${MONTHS[Number(m) - 1]!.slice(0, 3).toLowerCase()} ${y}`;
-  };
-  return from === to ? day(from) : `${day(from)} – ${day(to)}`;
 }
 
 /**
