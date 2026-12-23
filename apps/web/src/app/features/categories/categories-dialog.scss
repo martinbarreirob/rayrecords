@@ -2,6 +2,44 @@
   margin-bottom: var(--space-3);
 }
 
+/*
+ * With the list, the dialog keeps one height (as much of it as the window has) and its content does
+ * not scroll: each side does. Not under :host: appended to the body the dialog is no longer inside
+ * this component.
+ */
+@media (width > 767px) {
+  ::ng-deep .categories-dialog.two-columns .p-dialog-content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .split:not(.single) {
+    flex: 0 1 600px;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+
+    .side,
+    .editor {
+      height: 100%;
+      min-height: 0;
+    }
+
+    /* At the foot of the column, also under a short list. */
+    .new {
+      margin-top: auto;
+    }
+
+    .editor {
+      /* Room for the focus rings, which the scroll box would clip. */
+      padding-block: 3px;
+      padding-right: var(--space-2);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+}
+
 /* The list on the left, the editor of the selected category on the right. */
 .split {
   display: grid;
@@ -32,13 +70,24 @@
   }
 }
 
+/* The only part of its side that scrolls: the button for a new category stays under it. */
 .list {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   gap: var(--space-1);
-  margin: 0;
-  padding: 0;
+  min-height: 0;
+  /* Room for the focus rings, which the scroll box would clip. */
+  margin: -4px;
+  padding: 4px;
+  scroll-padding-block: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
+}
+
+.list li {
+  flex: none;
 }
 
 .list li {
@@ -99,6 +148,7 @@
 
 .new {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2);
@@ -311,6 +361,11 @@ legend {
 
   .split {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A long list leaves the new category button and the editor within reach. */
+  .list {
+    max-height: 40dvh;
   }
 
   .editor {

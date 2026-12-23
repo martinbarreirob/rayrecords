@@ -79,7 +79,8 @@ const NAME_ID = 'category-name';
  * The user's own categories (stock or expenses), list and editor side by side. The list is on the left, each
  * row with its rename and delete buttons; the editor of the selected one is on the right: a
  * preview of the badge next to the name, the color pairs on a single row and the icons with a
- * search box.
+ * search box. Each side scrolls on its own, and the button for a new category stays at the foot
+ * of the list whatever its length.
  *
  * An existing category saves itself: an icon or a color at once, the name when the field is
  * left or Enter is pressed. A new one is only created with its button, once it has a name.
@@ -100,7 +101,7 @@ const NAME_ID = 'category-name';
       [style]="{ width: createOnly() ? 'min(460px, 94vw)' : 'min(760px, 94vw)' }"
       [breakpoints]="{ '767px': '100vw' }"
       [appendTo]="appendTo()"
-      styleClass="categories-dialog"
+      [styleClass]="createOnly() ? 'categories-dialog' : 'categories-dialog two-columns'"
     >
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
@@ -111,7 +112,7 @@ const NAME_ID = 'category-name';
           @if (categories().length) {
             <ul class="list">
               @for (category of categories(); track category.id) {
-                <li [class.selected]="isSelected(category.id)">
+                <li [attr.data-id]="category.id" [class.selected]="isSelected(category.id)">
                   <button
                     type="button"
                     class="pick"
@@ -329,6 +330,8 @@ export class CategoriesDialog {
   private readonly selected = computed(() =>
     this.categories().find((category) => category.id === this.selectedId()),
   );
+  /** The selected one once it is in the list; a reload with it still selected changes nothing. */
+  private readonly listedId = computed(() => this.selected()?.id);
   /**
    * There is something in the editor: a new category or an existing one. A category just
    * created counts before the reloaded list brings it, so the editor does not blink.
@@ -341,6 +344,16 @@ export class CategoriesDialog {
   protected readonly isCustom = computed(() => !this.pairs.some((pair) => this.isPair(pair)));
 
   constructor() {
+    // The selected row is brought into the list's sight: one just created arrives at its place in
+    // a list that may be longer than the dialog.
+    effect(() => {
+      const id = this.listedId();
+      if (!id || !this.open()) return;
+      setTimeout(() => {
+        const row = document.querySelector(`.categories-dialog .list li[data-id="${id}"]`);
+        row?.scrollIntoView?.({ block: 'nearest' });
+      });
+    });
     // Each time it opens: the first category in the editor, or a new one when there are none.
     effect(() => {
       if (!this.open()) return;
