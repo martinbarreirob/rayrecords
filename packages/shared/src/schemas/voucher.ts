@@ -36,8 +36,14 @@ export const VoucherSchema = z.object({
     }),
   ),
   createdAt: IsoDateTime,
+  /** When it was voided: it no longer pays for anything, and keeps the balance it had. */
+  voidedAt: IsoDateTime.optional(),
 });
 export type Voucher = z.infer<typeof VoucherSchema>;
+
+/** Voids a voucher: its code typed again (in any form `normalizeCode` reads) as the confirmation. */
+export const VoidVoucherSchema = z.object({ code: z.string().trim().min(1).max(20) });
+export type VoidVoucher = z.infer<typeof VoidVoucherSchema>;
 
 /** A compensation voucher: its amount and, optionally, why it was given. */
 export const CreateCompensationVoucherSchema = z.object({

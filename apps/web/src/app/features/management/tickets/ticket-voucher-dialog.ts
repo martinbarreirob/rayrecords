@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import {
   DEFAULT_TIME_ZONE,
   normalizeCode,
+  voucherHasCredit,
   voucherState,
   type PaymentMethod,
   type Voucher,
@@ -185,6 +186,9 @@ export interface VoucherToApply {
           </dl>
         </section>
         @switch (status()) {
+          @case ('voided') {
+            <p class="alert" role="status">Este vale está anulado: no se puede usar.</p>
+          }
           @case ('spent') {
             <p class="alert" role="status">Este vale ya está gastado: no se puede usar.</p>
           }
@@ -194,7 +198,7 @@ export interface VoucherToApply {
             </p>
           }
         }
-        @if (status() !== 'spent' && correction(); as fix) {
+        @if (payable() && correction(); as fix) {
           <p class="give-back" role="status">{{ fix.message }}</p>
         }
       }
@@ -254,8 +258,9 @@ export class TicketVoucherDialog {
     const voucher = this.found();
     return voucher ? voucherCorrection(this.dueCents(), voucher.balanceCents, this.method()) : null;
   });
+  protected readonly payable = computed(() => voucherHasCredit(this.status()));
   protected readonly usable = computed(
-    () => !!this.found() && this.status() !== 'spent' && (this.correction()?.paysCents ?? 0) > 0,
+    () => this.payable() && (this.correction()?.paysCents ?? 0) > 0,
   );
 
   constructor() {

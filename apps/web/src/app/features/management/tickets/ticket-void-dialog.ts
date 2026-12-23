@@ -23,41 +23,9 @@ import { DialogModule } from 'primeng/dialog';
   selector: 'app-ticket-void-dialog',
   imports: [DialogModule, FormsModule],
   styles: `
-    form {
-      display: grid;
-      gap: var(--space-3);
-    }
+    @use './void-dialog' as vd;
 
-    p {
-      margin: 0;
-    }
-
-    .hint {
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
-
-    .code {
-      display: grid;
-      justify-items: center;
-      gap: var(--space-1);
-      padding: var(--space-3);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface-2);
-    }
-
-    .code strong {
-      font-size: var(--text-xl);
-      letter-spacing: 0.08em;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .field {
-      display: grid;
-      gap: var(--space-1);
-      color: var(--muted);
-    }
+    @include vd.void-dialog;
 
     .input {
       font-variant-numeric: tabular-nums;
@@ -102,31 +70,6 @@ import { DialogModule } from 'primeng/dialog';
         flex: none;
         margin: 0;
         accent-color: var(--accent);
-      }
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    @media (width <= 767px) {
-      .input {
-        min-height: var(--touch-target);
-        font-size: max(16px, var(--text-base));
-      }
-
-      .foot .btn {
-        min-height: var(--touch-target);
       }
     }
 

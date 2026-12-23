@@ -1,6 +1,8 @@
 import {
   CreateCompensationVoucherSchema,
   DEFAULT_VOUCHER_DAYS,
+  ObjectIdString,
+  VoidVoucherSchema,
   VoucherSchema,
   VouchersQuerySchema,
   expiryAfter,
@@ -34,13 +36,14 @@ export function toVoucher(doc: VoucherDoc): Voucher {
       createdAt: r.createdAt.toISOString(),
     })),
     createdAt: doc.createdAt.toISOString(),
+    ...(doc.voidedAt && { voidedAt: doc.voidedAt.toISOString() }),
   };
 }
 
 /**
  * Vouchers are issued by exchanges and spent by the sales (`POST /tickets`); here they are looked
  * up, so the till can show the balance and the expiry before applying one, and compensation
- * vouchers are made by hand.
+ * vouchers are made by hand. Either kind can be voided.
  */
 export const vouchersRoutes: FastifyPluginAsyncZod = async (app) => {
   const c = app.data;
@@ -118,6 +121,41 @@ export const vouchersRoutes: FastifyPluginAsyncZod = async (app) => {
           if (!isDuplicateKey(error) || attempt === RETRY_ATTEMPTS) throw error;
         }
       }
+    },
+  );
+
+  /**
+   * Voids a voucher, for good: from then on it pays for nothing. Its code typed again must be its
+   * own. It stays listed with the balance it had; the sales it already paid and the cash closes do
+   * not change. One with nothing left has nothing to void.
+   */
+  app.post(
+    '/vouchers/:id/void',
+    {
+      schema: {
+        params: z.object({ id: ObjectIdString }),
+        body: VoidVoucherSchema,
+        response: { 200: VoucherSchema },
+      },
+    },
+    async (request) => {
+      const _id = new ObjectId(request.params.id);
+      const existing = await c.vouchers.findOne({ _id });
+      if (!existing) throw new ApiError(404, 'not_found', 'El vale no existe');
+      if (normalizeCode(request.body.code, 'VL') !== existing.code) {
+        throw new ApiError(400, 'validation_error', 'El código no es el de este vale');
+      }
+      if (existing.voidedAt) throw new ApiError(409, 'conflict', 'El vale ya está anulado');
+      // Checked again as it is written: a sale may spend it, or another void get there first.
+      const doc = await c.vouchers.findOneAndUpdate(
+        { _id, voidedAt: { $exists: false }, balanceCents: { $gt: 0 } },
+        { $set: { voidedAt: new Date() } },
+        { returnDocument: 'after' },
+      );
+      if (!doc) {
+        throw new ApiError(409, 'conflict', 'El vale ya está gastado: no queda nada que anular');
+      }
+      return toVoucher(doc);
     },
   );
 };

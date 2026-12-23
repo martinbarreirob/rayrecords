@@ -65,6 +65,10 @@
 
   .field {
     min-width: 0;
+
+    &[hidden] {
+      display: none;
+    }
   }
 
   .field > label {
@@ -436,6 +440,25 @@
 .ref-note {
   margin: 0;
   font-size: var(--text-sm);
+}
+
+/* A voucher's code stays in one piece. */
+.voucher-row .row-key {
+  white-space: nowrap;
+}
+
+/* How the voucher an exchange left is now, and voiding it. */
+.issued-voucher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+
+  .link {
+    margin-left: auto;
+    color: var(--danger);
+  }
 }
 
 .voucher-note {

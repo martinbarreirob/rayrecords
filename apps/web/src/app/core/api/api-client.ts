@@ -311,6 +311,8 @@ export abstract class ApiClient {
    * the cash close. It lasts the shop's voucher days, like any other.
    */
   abstract createCompensationVoucher(input: CreateCompensationVoucher): Observable<Voucher>;
+  /** Voids a voucher for good; `code` is its code typed again (400 if it is another's). */
+  abstract voidVoucher(id: string, code: string): Observable<Voucher>;
   /** Units sold per product over every ticket, best seller first. */
   abstract topProducts(): Observable<ProductSales[]>;
 

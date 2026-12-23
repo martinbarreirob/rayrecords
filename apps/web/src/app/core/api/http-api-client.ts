@@ -463,6 +463,10 @@ export class HttpApiClient extends ApiClient {
     return this.http.post<Voucher>('/api/vouchers', input);
   }
 
+  override voidVoucher(id: string, code: string): Observable<Voucher> {
+    return this.http.post<Voucher>(`/api/vouchers/${id}/void`, { code });
+  }
+
   override currentCash(): Observable<CurrentCash> {
     return this.http.get<CurrentCash>('/api/cash/current');
   }

@@ -43,8 +43,10 @@ describe('TicketsPage', () => {
     load: () => unknown = () => of(tickets),
     opened?: string,
     vouchers: Voucher[] = [],
+    more: Record<string, unknown> = {},
   ) {
     const api = {
+      voucher: vi.fn((_code: string) => NEVER),
       tickets: vi.fn((_query?: TicketsQuery) => load()),
       vouchers: vi.fn((_query?: VouchersQuery) => of(vouchers)),
       business: () =>
@@ -59,6 +61,7 @@ describe('TicketsPage', () => {
           voucherDays: 180,
           voucherNote: '',
         }),
+      ...more,
     };
     const printer = { print: vi.fn(), printVoucher: vi.fn() };
     TestBed.configureTestingModule({
@@ -576,6 +579,74 @@ describe('TicketsPage', () => {
       .find((b) => b.textContent?.includes('Imprimir vale'))!
       .click();
     expect(printer.printVoucher).toHaveBeenCalled();
+  });
+
+  /** Types the code in the void dialog and gives back its confirm button. */
+  async function typeVoidCode(
+    fixture: ComponentFixture<TicketsPage>,
+    code: string,
+  ): Promise<HTMLButtonElement> {
+    // The ngModel of the box registers before it is typed in.
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const field = document.querySelector<HTMLInputElement>('#voucher-void-code')!;
+    field.value = code;
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    return document.querySelector<HTMLButtonElement>('button[form="voucher-void-form"]')!;
+  }
+  const voidVoucherButton = (fixture: ComponentFixture<TicketsPage>) =>
+    [...el(fixture).querySelectorAll<HTMLButtonElement>('.receipt button')].find(
+      (b) => b.textContent?.trim() === 'Anular vale',
+    );
+
+  it('voids a voucher once its code is typed again, however it is written', async () => {
+    const { fixture, api } = setup(undefined, undefined, [compensation]);
+    const voidVoucher = vi.fn(() => of({ ...compensation, voidedAt: '2026-12-08T12:00:00.000Z' }));
+    Object.assign(api, { voidVoucher });
+    voidVoucherButton(fixture)!.click();
+    fixture.detectChanges();
+
+    expect((await typeVoidCode(fixture, 'VL-ABC124')).disabled).toBe(true);
+    const confirm = await typeVoidCode(fixture, 'vlabc123');
+    expect(confirm.disabled).toBe(false);
+    confirm.click();
+    fixture.detectChanges();
+
+    expect(voidVoucher).toHaveBeenCalledWith(compensation.id, 'vlabc123');
+    const detail = el(fixture).querySelector('.receipt')!;
+    expect(detail.textContent).toContain('Anulado');
+    expect(detail.textContent).not.toContain('Imprimir vale');
+    expect(voidVoucherButton(fixture)).toBeUndefined();
+  });
+
+  it('voids the voucher an exchange left from its ticket, which shows how it is now', async () => {
+    const issued: Voucher = {
+      ...compensation,
+      id: 'e'.repeat(24),
+      code: 'VL-XYZ789',
+      issuedBy: { ticketId: tickets[0]!.id, number: 3 },
+    };
+    delete issued.compensation;
+    const exchange: Ticket = {
+      ...tickets[0]!,
+      voucherIssued: { code: issued.code, amountCents: issued.amountCents, expiresAt: null },
+    };
+    const voided = { ...issued, voidedAt: '2026-12-08T12:00:00.000Z' };
+    const voidVoucher = vi.fn(() => of(voided));
+    const { fixture } = setup(() => of([exchange]), undefined, [], {
+      voucher: vi.fn(() => of(issued)),
+      voidVoucher,
+    });
+    const card = () => el(fixture).querySelector('[aria-label="Vale emitido"]')!;
+    expect(card().textContent).toContain('Con saldo');
+    voidVoucherButton(fixture)!.click();
+    fixture.detectChanges();
+    (await typeVoidCode(fixture, issued.code)).click();
+    fixture.detectChanges();
+    expect(voidVoucher).toHaveBeenCalledWith(issued.id, issued.code);
+    expect(card().textContent).toContain('Anulado');
   });
 
   it('filters by what is shown, by state for the till and by close', () => {

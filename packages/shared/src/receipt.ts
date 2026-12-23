@@ -307,14 +307,29 @@ export function rectifyBlock(ticket: Pick<Ticket, 'voidedAt' | 'series'>): strin
   return null;
 }
 
-/** Whether a voucher can pay: it has balance left and, unless the cashier accepts it, is in date. */
+export type VoucherState = 'ok' | 'expired' | 'spent' | 'voided';
+
+/**
+ * Whether a voucher can pay: it was not voided, it has balance left and, unless the cashier accepts
+ * it, is in date.
+ */
 export function voucherState(
-  voucher: { balanceCents: number; expiresAt: string | Date | null },
+  voucher: {
+    balanceCents: number;
+    expiresAt: string | Date | null;
+    voidedAt?: string | Date | undefined;
+  },
   now: number,
-): 'ok' | 'expired' | 'spent' {
+): VoucherState {
+  if (voucher.voidedAt) return 'voided';
   if (voucher.balanceCents <= 0) return 'spent';
   if (voucher.expiresAt && new Date(voucher.expiresAt).getTime() < now) return 'expired';
   return 'ok';
+}
+
+/** Whether there is something left on it: it can pay (out of date, if the cashier accepts it). */
+export function voucherHasCredit(state: VoucherState | null): boolean {
+  return state === 'ok' || state === 'expired';
 }
 
 function toReceiptLine(line: {

@@ -13,6 +13,7 @@ import {
   DEFAULT_TIME_ZONE,
   ticketNumberLabel,
   unitsLeft,
+  voucherHasCredit,
   voucherState,
   type Ticket,
   type Voucher,
@@ -42,7 +43,7 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
 /**
  * «Canjear ticket o vale»: one box for whatever the customer brings. The whole code is typed (a
  * ticket number, `RG-XXXXXX` or `VL-XXXXXX`) and Buscar shows it read-only, so the cashier checks
- * it is the right one before loading it into the cart. A spent voucher cannot be used; a late
+ * it is the right one before loading it into the cart. A spent or voided voucher cannot be used; a late
  * ticket or an expired voucher only warns, the cashier decides.
  */
 @Component({
@@ -247,6 +248,9 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
             </dl>
           </section>
           @switch (voucherStatus()) {
+            @case ('voided') {
+              <p class="alert" role="status">Este vale está anulado: no se puede usar.</p>
+            }
             @case ('spent') {
               <p class="alert" role="status">Este vale ya está gastado: no se puede usar.</p>
             }
@@ -314,7 +318,7 @@ export class RedeemDialog {
     if (!found) return false;
     return found.kind === 'ticket'
       ? !found.ticket.voidedAt && !this.nothingLeft()
-      : this.voucherStatus() !== 'spent';
+      : voucherHasCredit(this.voucherStatus());
   });
   protected readonly loadLabel = computed(() => {
     const found = this.found();

@@ -165,14 +165,14 @@ function netUnits(
 
 /**
  * Charges again the voucher a ticket was paid with, its redemption back in place, only while the
- * voucher still has the amount. False when it was not charged (true when no voucher paid for the
+ * voucher still has the amount and was not voided. False when it was not charged (true when no voucher paid for the
  * ticket).
  */
 async function chargeVoucher(c: Collections, doc: TicketDoc): Promise<boolean> {
   const paid = doc.voucherPaid;
   if (!paid) return true;
   const { matchedCount } = await c.vouchers.updateOne(
-    { code: paid.code, balanceCents: { $gte: paid.amountCents } },
+    { code: paid.code, balanceCents: { $gte: paid.amountCents }, voidedAt: { $exists: false } },
     {
       $inc: { balanceCents: -paid.amountCents },
       $push: {
@@ -315,6 +315,7 @@ async function voucherPayment(
   const voucher = await c.vouchers.findOne({ code: normalizeCode(paying.code, 'VL') });
   if (!voucher) throw new ApiError(404, 'not_found', 'No hay ningún vale con ese código');
   const state = voucherState(voucher, now.getTime());
+  if (state === 'voided') throw new ApiError(409, 'conflict', 'Ese vale está anulado');
   if (state === 'spent') throw new ApiError(409, 'conflict', 'Ese vale ya está gastado');
   if (state === 'expired' && !paying.acceptExpired) {
     throw new ApiError(409, 'voucher_expired', 'Ese vale está caducado');
@@ -331,7 +332,11 @@ async function spendVoucher(
   payment: { voucher: VoucherDoc; amountCents: number },
 ): Promise<number> {
   const after = await c.vouchers.findOneAndUpdate(
-    { _id: payment.voucher._id, balanceCents: { $gte: payment.amountCents } },
+    {
+      _id: payment.voucher._id,
+      balanceCents: { $gte: payment.amountCents },
+      voidedAt: { $exists: false },
+    },
     { $inc: { balanceCents: -payment.amountCents } },
     { returnDocument: 'after' },
   );
@@ -956,7 +961,7 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new ApiError(
           409,
           'conflict',
-          `El vale ${existing.voucherPaid!.code} ya no tiene saldo para pagar este ticket`,
+          `El vale ${existing.voucherPaid!.code} está anulado o ya no tiene saldo para pagar este ticket`,
         );
       }
 

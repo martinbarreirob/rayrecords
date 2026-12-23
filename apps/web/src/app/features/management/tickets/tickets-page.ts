@@ -29,6 +29,7 @@ import {
   type TicketCustomer,
   type VoidTicket,
   type Voucher,
+  voucherHasCredit,
 } from '@rayrecords/shared';
 import type { Subscription } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
@@ -40,6 +41,7 @@ import { downloadText } from '../../../core/text-export';
 import { Dropdown } from '../../../core/ui/dropdown';
 import { TicketCustomerDialog } from './ticket-customer-dialog';
 import { TicketVoidDialog } from './ticket-void-dialog';
+import { VoucherVoidDialog } from './voucher-void-dialog';
 import { TicketVoucherDialog, type VoucherToApply } from './ticket-voucher-dialog';
 import {
   ALL_DATES,
@@ -124,6 +126,7 @@ import { Router, RouterLink } from '@angular/router';
     TicketCustomerDialog,
     TicketVoidDialog,
     TicketVoucherDialog,
+    VoucherVoidDialog,
     ScrollFade,
   ],
   providers: [ConfirmationService],
@@ -746,6 +749,21 @@ import { Router, RouterLink } from '@angular/router';
                 A favor del cliente por <span class="num">{{ money(issued.amountCents) }}</span>
               </span>
             </header>
+            @if (issuedVoucher(); as voucher) {
+              <div class="issued-voucher">
+                <span class="badge" [class.success]="voucher.state === 'ok'">
+                  {{ stateLabel(voucher) }}
+                </span>
+                <span class="muted">
+                  Le quedan <span class="num">{{ money(voucher.balanceCents) }}</span>
+                </span>
+                @if (voidableVoucher(voucher)) {
+                  <button type="button" class="link" (click)="openVoucherVoid(voucher)">
+                    Anular vale
+                  </button>
+                }
+              </div>
+            }
           </section>
         }
         @if (ticket.voucherPaid; as paid) {
@@ -888,6 +906,12 @@ import { Router, RouterLink } from '@angular/router';
             <dt class="muted">Caduca</dt>
             <dd>{{ voucher.expiresAt ? dateLabel(voucher.expiresAt) : 'Sin caducidad' }}</dd>
           </div>
+          @if (voucher.voidedAt; as voidedAt) {
+            <div class="wide">
+              <dt class="muted">Anulado el</dt>
+              <dd>{{ dateLabel(voidedAt) }}</dd>
+            </div>
+          }
           @if (voucher.compensation?.reason) {
             <div class="wide">
               <dt class="muted">Motivo</dt>
@@ -920,10 +944,17 @@ import { Router, RouterLink } from '@angular/router';
       </div>
       <footer class="receipt-foot">
         <div class="ticket-actions">
-          <button type="button" class="btn primary" (click)="printVoucher(voucher)">
-            <app-icon name="printer" />
-            Imprimir vale
-          </button>
+          @if (voucher.state !== 'voided') {
+            <button type="button" class="btn primary" (click)="printVoucher(voucher)">
+              <app-icon name="printer" />
+              Imprimir vale
+            </button>
+          }
+          @if (voidableVoucher(voucher)) {
+            <button type="button" class="btn danger" (click)="openVoucherVoid(voucher)">
+              Anular vale
+            </button>
+          }
         </div>
       </footer>
     </ng-template>
@@ -958,6 +989,17 @@ import { Router, RouterLink } from '@angular/router';
         [error]="voucherError()"
         (applied)="applyVoucher($event)"
         (closed)="voucherOpen.set(false)"
+      />
+    }
+    @if (voucherToVoid(); as voucher) {
+      <app-voucher-void-dialog
+        [open]="voucherVoidOpen()"
+        [code]="voucher.code"
+        [balanceCents]="voucher.balanceCents"
+        [saving]="voucherVoidSaving()"
+        [error]="voucherVoidError()"
+        (confirmed)="voidVoucher($event)"
+        (closed)="voucherVoidOpen.set(false)"
       />
     }
     <p-confirmdialog />
@@ -1024,6 +1066,13 @@ export class TicketsPage {
   protected readonly voucherOpen = signal(false);
   protected readonly voucherSaving = signal(false);
   protected readonly voucherError = signal('');
+  /** The voucher the void dialog is about, the dialog itself and how voiding it goes. */
+  protected readonly voucherToVoid = signal<Voucher | null>(null);
+  protected readonly voucherVoidOpen = signal(false);
+  protected readonly voucherVoidSaving = signal(false);
+  protected readonly voucherVoidError = signal('');
+  /** The voucher the chosen exchange left, as it is now: the ticket only knows how it was issued. */
+  private readonly issued = signal<Voucher | null>(null);
   private readonly confirmation = inject(ConfirmationService);
   protected readonly ghostRows = [92, 84, 96, 78, 88, 82];
 
@@ -1125,6 +1174,14 @@ export class TicketsPage {
     return entry?.kind === 'voucher' ? entry.voucher : undefined;
   });
 
+  private readonly issuedCode = computed(() => this.selected()?.voucherIssued?.code);
+  protected readonly issuedVoucher = computed(() => {
+    const voucher = this.issued();
+    return voucher && voucher.code === this.issuedCode()
+      ? toVoucherRows([voucher], Date.now())[0]
+      : undefined;
+  });
+
   /** The chosen ticket as a receipt: each line with its VAT, and the base and VAT of each rate. */
   protected readonly detail = computed(() => {
     const ticket = this.selected();
@@ -1189,6 +1246,16 @@ export class TicketsPage {
           request?.unsubscribe();
         });
       });
+    });
+    // Without it (offline) the ticket still says what it issued.
+    effect((onCleanup) => {
+      const code = this.issuedCode();
+      if (!code) return;
+      const request = this.api.voucher(code).subscribe({
+        next: (voucher) => this.issued.set(voucher),
+        error: () => this.issued.set(null),
+      });
+      onCleanup(() => request.unsubscribe());
     });
     effect(() => {
       const search = this.buscar();
@@ -1274,6 +1341,9 @@ export class TicketsPage {
 
   /** On a phone the panel folds with Escape or a tap outside it (the date panel is outside the host). */
   protected onEscape(): void {
+    // The key was for the dialog over the sheet.
+    if (this.customerOpen() || this.voidOpen() || this.voucherOpen() || this.voucherVoidOpen())
+      return;
     if (this.sheetOpen()) this.closeSheet();
     else if (this.phone()) this.filtersOpen.set(false);
   }
@@ -1485,6 +1555,45 @@ export class TicketsPage {
           this.voucherError.set(apiErrorMessage(error));
         },
       });
+  }
+
+  /** There is something left on it to void, in date or not. */
+  protected voidableVoucher(voucher: VoucherRow): boolean {
+    return voucherHasCredit(voucher.state);
+  }
+
+  protected openVoucherVoid(voucher: Voucher): void {
+    this.voucherToVoid.set(voucher);
+    this.voucherVoidError.set('');
+    this.voucherVoidOpen.set(true);
+  }
+
+  private putVoucher(voucher: Voucher): void {
+    this.vouchers.update((list) => list.map((v) => (v.id === voucher.id ? voucher : v)));
+    if (this.issued()?.id === voucher.id) this.issued.set(voucher);
+  }
+
+  protected voidVoucher(code: string): void {
+    const voucher = this.voucherToVoid();
+    if (!voucher || this.voucherVoidSaving()) return;
+    this.voucherVoidSaving.set(true);
+    this.voucherVoidError.set('');
+    this.api.voidVoucher(voucher.id, code).subscribe({
+      next: (saved) => {
+        this.voucherVoidSaving.set(false);
+        this.voucherVoidOpen.set(false);
+        this.putVoucher(saved);
+      },
+      error: (error: unknown) => {
+        this.voucherVoidSaving.set(false);
+        this.voucherVoidError.set(apiErrorMessage(error));
+        // It may have been spent or voided somewhere else: it shows as it is now.
+        this.api.voucher(voucher.code).subscribe({
+          next: (now) => this.putVoucher(now),
+          error: () => undefined,
+        });
+      },
+    });
   }
 
   protected openVoid(): void {

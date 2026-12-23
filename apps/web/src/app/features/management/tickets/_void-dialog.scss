@@ -1,0 +1,63 @@
+/* The dialogs that void something once its number or code is typed again. */
+@mixin void-dialog {
+  form {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .hint {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .code {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+  }
+
+  .code strong {
+    font-size: var(--text-xl);
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--muted);
+  }
+
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    width: 100%;
+  }
+
+  .foot .alert {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  @media (width <= 767px) {
+    .input {
+      min-height: var(--touch-target);
+      font-size: max(16px, var(--text-base));
+    }
+
+    .foot .btn {
+      min-height: var(--touch-target);
+    }
+  }
+}

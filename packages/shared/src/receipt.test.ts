@@ -277,6 +277,12 @@ describe('unitsLeft', () => {
 describe('voucherState', () => {
   const now = Date.parse('2026-12-02T12:00:00.000Z');
 
+  it('is voided whatever its balance and its date', () => {
+    const voidedAt = '2026-12-01T00:00:00.000Z';
+    expect(voucherState({ balanceCents: 100, expiresAt: null, voidedAt }, now)).toBe('voided');
+    expect(voucherState({ balanceCents: 0, expiresAt: voidedAt, voidedAt }, now)).toBe('voided');
+  });
+
   it('is spent without balance, expired past its date and ok otherwise', () => {
     expect(voucherState({ balanceCents: 0, expiresAt: null }, now)).toBe('spent');
     expect(voucherState({ balanceCents: 100, expiresAt: '2026-12-01T00:00:00.000Z' }, now)).toBe(

@@ -21,6 +21,7 @@ import {
   type Ticket,
   type TicketState,
   type Voucher,
+  type VoucherState,
 } from '@rayrecords/shared';
 import { formatCents } from '../../../core/format';
 import { normalizeText } from '../../../core/text';
@@ -404,26 +405,28 @@ export const KIND_CHOICES: readonly { id: KindFilter; label: string }[] = [
 ];
 
 /** Which compensation vouchers to show by what is left of them. */
-export type VoucherFilter = 'all' | 'ok' | 'spent' | 'expired';
+export type VoucherFilter = 'all' | VoucherState;
 
 export const VOUCHER_CHOICES: readonly { id: VoucherFilter; label: string }[] = [
   { id: 'all', label: 'Todos' },
   { id: 'ok', label: 'Con saldo' },
   { id: 'spent', label: 'Gastados' },
   { id: 'expired', label: 'Caducados' },
+  { id: 'voided', label: 'Anulados' },
 ];
 
-export const VOUCHER_STATE_LABELS: Record<Exclude<VoucherFilter, 'all'>, string> = {
+export const VOUCHER_STATE_LABELS: Record<VoucherState, string> = {
   ok: 'Con saldo',
   spent: 'Gastado',
   expired: 'Caducado',
+  voided: 'Anulado',
 };
 
 /** A compensation voucher with what the list shows already worked out. */
 export interface VoucherRow extends Voucher {
   /** "18 nov 2026, 10:32" */
   when: string;
-  state: Exclude<VoucherFilter, 'all'>;
+  state: VoucherState;
 }
 
 export function toVoucherRows(

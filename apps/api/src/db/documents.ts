@@ -199,6 +199,8 @@ export interface VoucherDoc {
   compensation?: { reason: string };
   redemptions: (TicketRefDoc & { amountCents: number; createdAt: Date })[];
   createdAt: Date;
+  /** Voided: it no longer pays for anything. The balance stays as it was. */
+  voidedAt?: Date;
 }
 
 /**
