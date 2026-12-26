@@ -12,11 +12,11 @@ import { TOTALS_PROJECTION, forTotals, toCashClose, type TotalsTicketDoc } from 
 import { seriesFilter } from '../sales/ticket-filters';
 import {
   addTicket,
+  invoicedSalesCents,
   invoicesTable,
   managementChecks,
   managementFigures,
   newAccumulator,
-  ticketSalesCents,
   ticketsFooter,
   vatSummaryTable,
   type ExportTicketWithParty,
@@ -75,7 +75,7 @@ export const managementExports: ExportProvider = {
       for await (const doc of tickets) {
         const ticket = forTotals(doc);
         const number = ticket.cashClose!;
-        invoiced.set(number, (invoiced.get(number) ?? 0) + ticketSalesCents(ticket));
+        invoiced.set(number, (invoiced.get(number) ?? 0) + invoicedSalesCents(ticket));
       }
       return invoiced;
     };

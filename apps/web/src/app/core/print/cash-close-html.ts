@@ -77,12 +77,28 @@ export function cashCloseHtml(
 ${row('Compensaciones (no son ventas)', money(compensationCents))}`
     : '';
 
-  // Gift vouchers sold: their money is in the cash and the card, so it is taken off the sales.
+  // Gift vouchers sold: inside the total. What they paid was counted the day they were sold.
   const giftVouchersCents = totals.giftVouchersCents ?? 0;
   const giftVouchersRow = giftVouchersCents
     ? `
-${row(`Cheques regalo vendidos (${totals.giftVouchers ?? 0})`, `−${money(giftVouchersCents)}`)}`
+${row(`De ello, cheques regalo (${totals.giftVouchers ?? 0})`, money(giftVouchersCents))}`
     : '';
+  const giftPaidCents = totals.giftPaidCents ?? 0;
+  const giftPaidRow = giftPaidCents
+    ? `
+${row('Pagado con cheques regalo (ya contado)', money(giftPaidCents))}`
+    : '';
+  const vatNotes = [
+    ...(giftVouchersCents
+      ? [
+          `Los cheques regalo vendidos (${money(giftVouchersCents)}) no llevan IVA hasta que se gastan.`,
+        ]
+      : []),
+    ...(giftPaidCents ? ['El IVA incluye lo pagado con cheques regalo.'] : []),
+    ...(compensationCents ? ['El IVA incluye lo pagado con vales de compensación.'] : []),
+  ]
+    .map((note) => `\n<p class="note">${note}</p>`)
+    .join('');
 
   // Cash put in or taken out by hand: a row each, only when there was some.
   const moved = close.movements;
@@ -131,8 +147,8 @@ ${row('Salidas de caja', `−${money(moved.outCents)}`)}`
 <p class="sub">Ventas</p>
 ${row('Efectivo', money(totals.cashCents))}
 ${row('Tarjeta', money(totals.cardCents))}
-${row('Pagado con vales', money(totals.voucherPaidCents))}${giftVouchersRow}
-${row('Total ventas', money(salesCents(totals)), 'strong rule')}${compensationRow}
+${row('Pagado con vales', money(totals.voucherPaidCents))}
+${row('Total ventas', money(salesCents(totals)), 'strong rule')}${giftVouchersRow}${giftPaidRow}${compensationRow}
 <p class="sub">Cambios y vales</p>
 ${row(`Cambios (${totals.exchanges})`, `−${money(totals.returnedCents)}`)}
 ${row(`Vales emitidos (${totals.vouchersIssued})`, money(totals.vouchersIssuedCents))}${
@@ -149,11 +165,7 @@ ${row(
   <thead><tr><th scope="col">IVA</th><th scope="col">Base</th><th scope="col">Cuota</th></tr></thead>
   <tbody>${vat}
   </tbody>
-</table>${
-    totals.compensationCents
-      ? '\n<p class="note">El IVA incluye lo pagado con vales de compensación.</p>'
-      : ''
-  }
+</table>${vatNotes}
 <p class="sub">Arqueo</p>
 ${row('Fondo inicial', money(close.openingCents))}${
     close.carriedCents !== undefined && close.carriedCents !== close.openingCents

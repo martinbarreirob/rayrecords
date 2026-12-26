@@ -174,10 +174,8 @@ describe('summarize', () => {
 
   it('shows the last tickets, newest first', () => {
     expect(summary.recentTickets).toHaveLength(6);
-    expect(summary.recentTickets[0]).toMatchObject({
-      number: tickets[6]!.number,
-      units: 100,
-    });
+    const times = summary.recentTickets.map((t) => t.createdAt);
+    expect(times).toEqual([...times].sort().reverse());
   });
 
   it('is all zeros with no sales and no products', () => {

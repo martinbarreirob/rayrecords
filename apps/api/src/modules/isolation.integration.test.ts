@@ -1,4 +1,4 @@
-import { BANK_RULES, DEFAULT_CATEGORIES } from '@rayrecords/shared';
+import { BANK_RULES, DEFAULT_CATEGORIES, nextNumber, numberingYear } from '@rayrecords/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getCollections } from '../db/client';
 import { runWithData, scopedCollections } from '../db/scope';
@@ -273,7 +273,7 @@ describe.skipIf(!h)('data isolation between users (integration)', () => {
         lines: [{ productId: product.id, quantity: 2 }],
       });
       expect(sold.status).toBe(201);
-      expect(sold.body.number).toBe(1);
+      expect(sold.body.number).toBe(nextNumber(null, numberingYear()));
 
       expect((await b.call('GET', '/stock/categories')).body).toEqual([]);
       expect((await b.call('GET', '/stock/products')).body).toEqual([]);
@@ -308,7 +308,7 @@ describe.skipIf(!h)('data isolation between users (integration)', () => {
         lines: [{ productId: own.id, quantity: 1 }],
       });
       expect(ownTicket.status).toBe(201);
-      expect(ownTicket.body.number).toBe(1);
+      expect(ownTicket.body.number).toBe(nextNumber(null, numberingYear()));
       expect((await a.call('GET', '/tickets')).body).toHaveLength(1);
       expect((await b.call('GET', '/tickets')).body).toHaveLength(1);
       expect(JSON.stringify((await a.call('GET', '/dashboard?days=30')).body)).not.toContain('Tea');

@@ -1,3 +1,4 @@
+import { ticketNumbersNamed } from '@rayrecords/shared';
 import { describe, expect, it } from 'vitest';
 import {
   exchangeBalance,
@@ -11,8 +12,9 @@ import {
 
 describe('parseRedeemCode', () => {
   it('reads a ticket number, with or without the hash', () => {
-    expect(parseRedeemCode('12')).toEqual({ kind: 'ticket', number: 12 });
-    expect(parseRedeemCode(' #12 ')).toEqual({ kind: 'ticket', number: 12 });
+    expect(parseRedeemCode('12')).toEqual({ kind: 'ticket', numbers: ticketNumbersNamed('12') });
+    expect(parseRedeemCode(' #12 ')).toEqual({ kind: 'ticket', numbers: ticketNumbersNamed('12') });
+    expect(parseRedeemCode('2027-12')).toEqual({ kind: 'ticket', numbers: [2027000012] });
   });
 
   it('reads whole gift and voucher codes however they were typed', () => {

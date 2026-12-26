@@ -21,6 +21,7 @@ import {
   rectifyBlock,
   ticketDueCents,
   ticketNumberLabel,
+  ticketNumbersNamed,
   unitsLeft,
   unitsOnSale,
   type Product,
@@ -1099,7 +1100,7 @@ export class SalesPage {
       const number = this.rectificar();
       if (!number) return;
       untracked(() => {
-        this.lookUpToRectify(Number(number));
+        this.lookUpToRectify(number);
         void this.router.navigate([], {
           queryParams: { rectificar: null },
           queryParamsHandling: 'merge',
@@ -1370,12 +1371,13 @@ export class SalesPage {
 
   // Ticket
 
-  private lookUpToRectify(number: number): void {
-    if (!Number.isInteger(number) || number <= 0) return;
+  private lookUpToRectify(text: string): void {
+    const number = ticketNumbersNamed(text);
+    if (!number.length) return;
     this.api.tickets({ number, limit: 1 }).subscribe({
       next: ([ticket]) => {
         if (!ticket) {
-          this.error.set(`No hay ningún ticket con el número ${number}`);
+          this.error.set(`No hay ningún ticket con el número ${text}`);
           return;
         }
         const blocked = rectifyBlock(ticket);

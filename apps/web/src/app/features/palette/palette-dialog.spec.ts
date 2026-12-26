@@ -212,7 +212,7 @@ describe('PaletteDialog', () => {
 
     const titles = [...el().querySelectorAll('.group-title')].map((t) => t.textContent?.trim());
     expect(titles).toEqual(['Tickets']);
-    expect(labels()[0]).toContain('Ticket n.º 12');
+    expect(labels()[0]).toContain('Ticket n.º 000012');
 
     press('Enter');
     await fixture.whenStable();

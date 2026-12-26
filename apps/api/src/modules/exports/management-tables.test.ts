@@ -2,6 +2,7 @@ import type { CashClose } from '@rayrecords/shared';
 import { describe, expect, it } from 'vitest';
 import {
   addTicket,
+  invoicedSalesCents,
   invoicesTable,
   isInvoice,
   managementChecks,
@@ -74,6 +75,19 @@ describe('management export tables', () => {
         ticket(9, tickets[0]!.createdAt, { voucherPaid: { amountCents: 210, compensation: true } }),
       ),
     ).toBe(1000);
+  });
+
+  it('counts a gift voucher when it is sold, never on the invoice, and not when it is spent', () => {
+    const sold = ticket(8, tickets[0]!.createdAt, {
+      customer,
+      giftVouchers: [{ amountCents: 5000 }],
+    });
+    expect(ticketSalesCents(sold)).toBe(6210);
+    expect(invoicedSalesCents(sold)).toBe(1210);
+    const spent = ticket(9, tickets[0]!.createdAt, {
+      voucherPaid: { amountCents: 1000, gift: true },
+    });
+    expect(ticketSalesCents(spent)).toBe(210);
   });
 
   it('sums the plain tickets by day and rate, with the range of numbers', () => {
@@ -159,7 +173,7 @@ describe('management export tables', () => {
 
   it('adds up the footer of the tickets table without keeping the tickets', () => {
     expect(ticketsFooter(accumulate())).toEqual([
-      ['Total', '6 tickets', null, null, null, 210, 0, 0, 5000, 880, 5880],
+      ['Total', '6 tickets', null, null, null, 210, 0, 0, 0, 5000, 880, 5880],
     ]);
     expect(ticketsFooter(newAccumulator())).toEqual([]);
   });

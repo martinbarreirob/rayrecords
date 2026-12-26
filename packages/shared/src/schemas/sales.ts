@@ -129,6 +129,8 @@ export const TicketSchema = z.object({
       balanceCents: Cents.nonnegative(),
       /** The voucher was a compensation: what it paid is not a sale (`compensationCents`). */
       compensation: z.literal(true).optional(),
+      /** A gift voucher: what it paid was already a sale the day it was sold (`giftPaidCents`). */
+      gift: z.literal(true).optional(),
     })
     .optional(),
   /**

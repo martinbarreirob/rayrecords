@@ -2,6 +2,8 @@ import {
   DEFAULT_TIME_ZONE,
   SERVICE_IDS,
   ticketAmountCents,
+  ticketNumberLabel,
+  ticketNumbersNamed,
   type ServiceId,
   type Item,
   type List,
@@ -526,11 +528,15 @@ function dayInZone(iso: string): string {
   return DAY_IN_ZONE.format(new Date(iso));
 }
 
-/** "ticket 12", "tkt #12", "#12" or just "12": the ticket number typed, or `null`. */
-function ticketNumber(query: string): { number: number; explicit: boolean } | null {
-  const match = /^(ticket|tkt)?\s*(#)?\s*(\d{1,9})$/i.exec(query.trim());
-  if (!match) return null;
-  return { number: Number(match[3]), explicit: Boolean(match[1] || match[2]) };
+/**
+ * "ticket 12", "tkt #12", "#12", "2027-12" or just "12" (of any year): the ticket numbers typed, or
+ * `null`.
+ */
+function ticketNumber(query: string): { numbers: number[]; explicit: boolean } | null {
+  const text = query.trim().replace(/^(ticket|tkt)\s*/i, '');
+  const numbers = ticketNumbersNamed(text);
+  if (!numbers.length) return null;
+  return { numbers, explicit: text !== query.trim() || /\D/.test(text) };
 }
 
 /** Sales tickets whose number was typed (a bare number or "ticket 12" / "#12"). */
@@ -539,11 +545,11 @@ export function searchTickets(query: string, tickets: readonly Ticket[]): Palett
   if (!typed) return [];
   const results: PaletteResult[] = [];
   for (const ticket of tickets) {
-    if (ticket.number !== typed.number) continue;
+    if (ticket.series || !typed.numbers.includes(ticket.number)) continue;
     results.push({
       id: `ticket:${ticket.id}`,
       kind: 'ticket',
-      label: `Ticket n.º ${ticket.number}`,
+      label: `Ticket n.º ${ticketNumberLabel(ticket.number)}`,
       hint: `${formatShortDate(dayInZone(ticket.createdAt))} · ${formatCents(ticketAmountCents(ticket))}`,
       // An explicit "ticket 12" outranks a bare number, which might be anything.
       score: typed.explicit ? 100 : 40,

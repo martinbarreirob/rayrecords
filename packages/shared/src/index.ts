@@ -43,6 +43,7 @@ export * from './schemas/purchase';
 export * from './vat';
 export * from './stock-rules';
 export * from './receipt';
+export * from './ticket-number';
 export { merchantKey, normalizeDescription } from './merchant';
 export * from './dashboard-constants';
 export * from './schemas/dashboard';

@@ -1,4 +1,10 @@
-import type { Product, ProductSales, Ticket } from '@rayrecords/shared';
+import {
+  nextNumber,
+  numberingYear,
+  type Product,
+  type ProductSales,
+  type Ticket,
+} from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../test/harness';
@@ -31,7 +37,8 @@ describe.skipIf(!h)('sales (integration)', () => {
     });
     expect(first.status).toBe(201);
     const ticket = first.body as Ticket;
-    expect(ticket.number).toBe(1);
+    const one = nextNumber(null, numberingYear());
+    expect(ticket.number).toBe(one);
     expect(ticket.totalCents).toBe(3 * 60 + 350);
     expect(ticket.lines).toEqual([
       {
@@ -57,12 +64,12 @@ describe.skipIf(!h)('sales (integration)', () => {
     const second = await call('POST', '/tickets', {
       lines: [{ productId: water.id, quantity: 1 }],
     });
-    expect(second.body.number).toBe(2);
+    expect(second.body.number).toBe(one + 1);
 
     // A later price change does not rewrite the ticket.
     await call('PATCH', `/stock/products/${water.id}`, { priceCents: 99, costCents: 70 });
     const list = (await call('GET', '/tickets')).body as Ticket[];
-    expect(list.map((t) => t.number)).toEqual([2, 1]);
+    expect(list.map((t) => t.number)).toEqual([one + 1, one]);
     expect(list[1]?.lines[0]?.unitPriceCents).toBe(60);
     expect(list[1]?.lines[0]?.unitCostCents).toBe(25);
   });

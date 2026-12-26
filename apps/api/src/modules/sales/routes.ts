@@ -13,6 +13,8 @@ import {
   VoidTicketSchema,
   expiryAfter,
   giftVouchersCents,
+  nextNumber,
+  numberingYear,
   ticketDueCents,
   ticketPayment,
   normalizeCode,
@@ -34,7 +36,7 @@ import { ApiError } from '../../http/errors';
 import { RETRY_ATTEMPTS, dayRange, insertNumbered, isDuplicateKey } from '../../http/mongo';
 import { hasUnits, movedQuantity } from '../stock/units';
 import { newCode } from './codes';
-import { TICKET_STATE_FILTERS, VOIDABLE, seriesFilter } from './ticket-filters';
+import { TICKET_STATE_FILTERS, VOIDABLE, seriesFilter, yearSeriesFilter } from './ticket-filters';
 
 const newGiftCode = () => newCode('RG');
 
@@ -419,6 +421,8 @@ function voucherPaidOf(
     balanceCents,
     // Given away, not sold: the close counts it apart.
     ...(payment.voucher.compensation && { compensation: true as const }),
+    // Already a sale, the day it was sold.
+    ...(payment.voucher.gift && { gift: true as const }),
   };
 }
 
@@ -514,7 +518,7 @@ interface Sale {
 /**
  * Makes the ticket of a sale, an exchange or a rectification: takes its units out of the stock,
  * marks the units given back on the original ticket, spends the voucher it is paid with, saves it
- * with the next number of its series and makes the vouchers that leave with it. A rectification is then listed on the original. If a step
+ * with the next number of its series that year and makes the vouchers that leave with it. A rectification is then listed on the original. If a step
  * fails, the ones already done are undone.
  */
 async function sell(c: Collections, users: Collections['users'], sale: Sale): Promise<TicketDoc> {
@@ -578,6 +582,8 @@ async function sell(c: Collections, users: Collections['users'], sale: Sale): Pr
     }
 
     const ticketId = new ObjectId();
+    // Each series starts at 1 every year.
+    const year = numberingYear(now);
     // A rectification of a gift ticket is a gift too, with a code of its own (codes are unique).
     const gift = body.gift || (rectification && !!original!.giftCode);
     const customer = body.customer ?? (rectification ? original!.customer : undefined);
@@ -585,7 +591,7 @@ async function sell(c: Collections, users: Collections['users'], sale: Sale): Pr
       c.tickets,
       (last): TicketDoc => ({
         _id: ticketId,
-        number: (last?.number ?? 0) + 1,
+        number: nextNumber(last?.number, year),
         ...(rectification && { series: RECTIFICATION_SERIES }),
         lines,
         totalCents,
@@ -603,7 +609,7 @@ async function sell(c: Collections, users: Collections['users'], sale: Sale): Pr
         ...(given !== undefined && { cashGivenCents: given }),
         createdAt: now,
       }),
-      { filter: seriesFilter(rectification ? RECTIFICATION_SERIES : undefined) },
+      { filter: yearSeriesFilter(rectification ? RECTIFICATION_SERIES : undefined, year) },
     );
     if (doc.voucherIssued) {
       await insertIssuedVoucher(c, doc, doc.voucherIssued, 'voucherIssued', now);
@@ -738,10 +744,15 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
           to: DateOnlySchema.optional(),
           invoice: z.enum(['true', 'false']).optional(),
           /**
-           * An exact number, or the code of a gift ticket: how an exchange finds its ticket. The
-           * number is of a plain ticket unless `series` names another.
+           * An exact number (or several, joined by commas: the same one of each year), or the code of
+           * a gift ticket: how an exchange finds its ticket. The number is of a plain ticket unless
+           * `series` names another.
            */
-          number: z.coerce.number().int().positive().optional(),
+          number: z
+            .string()
+            .regex(/^[1-9]\d{0,9}(,[1-9]\d{0,9}){0,99}$/)
+            .transform((numbers) => numbers.split(',').map(Number))
+            .optional(),
           /** Only the documents of a series (`R`: the rectifying invoices). */
           series: z.enum(TICKET_SERIES).optional(),
           giftCode: z.string().trim().max(20).optional(),
@@ -765,7 +776,7 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
         .find({
           ...(createdAt && { createdAt }),
           ...(invoice && { customer: { $exists: invoice === 'true' } }),
-          ...(number && { number, ...seriesFilter(series) }),
+          ...(number && { number: { $in: number }, ...seriesFilter(series) }),
           ...(series && { series }),
           ...(giftCode && { giftCode: normalizeCode(giftCode, 'RG') }),
           ...(till.length && { $and: till }),

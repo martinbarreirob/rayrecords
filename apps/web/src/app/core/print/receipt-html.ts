@@ -354,10 +354,13 @@ ${footerHtml}`;
     if (voucherPaid) {
       rows.push(
         sumsRow(
-          `Pagado con vale ${escapeHtml(voucherPaid.code)}`,
+          `Pagado con ${voucherPaid.gift ? 'cheque regalo' : 'vale'} ${escapeHtml(voucherPaid.code)}`,
           `−${money(voucherPaid.amountCents)}`,
         ),
-        sumsRow('Saldo que queda en el vale', money(voucherPaid.balanceCents)),
+        sumsRow(
+          `Saldo que queda en el ${voucherPaid.gift ? 'cheque' : 'vale'}`,
+          money(voucherPaid.balanceCents),
+        ),
       );
     }
     if (voucherIssued) {

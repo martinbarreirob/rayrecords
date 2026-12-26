@@ -1,9 +1,9 @@
 import {
   DAY_MS,
   DEFAULT_TIME_ZONE,
-  exactTicketNumber,
   expiryAfter,
   normalizeCode,
+  ticketNumbersNamed,
   todayIn,
   type Ticket,
 } from '@rayrecords/shared';
@@ -18,7 +18,7 @@ import {
  * or the code of a voucher (`VL-`).
  */
 export type RedeemCode =
-  | { kind: 'ticket'; number: number }
+  | { kind: 'ticket'; numbers: number[] }
   | { kind: 'gift'; giftCode: string }
   | { kind: 'voucher'; code: string };
 
@@ -26,14 +26,12 @@ export type RedeemCode =
 const CODE_BODY = 6;
 
 /**
- * "12" and "#12" are a ticket number. A code must be whole, with its prefix: "RG-7K3Q9X" (or
+ * "12" and "#12" are a ticket number, of any year, and "2027-12" of that one. A code must be whole, with its prefix: "RG-7K3Q9X" (or
  * "rg7k3q9x") is a gift ticket and "VL-7K3Q9X" a voucher. Anything else is no code.
  */
 export function parseRedeemCode(text: string): RedeemCode | null {
-  if (/^#?\s*\d+$/.test(text.trim())) {
-    const number = exactTicketNumber(text);
-    return number === null ? null : { kind: 'ticket', number };
-  }
+  const numbers = ticketNumbersNamed(text);
+  if (numbers.length) return { kind: 'ticket', numbers };
   const value = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (value.length !== 2 + CODE_BODY) return null;
   if (value.startsWith('RG')) return { kind: 'gift', giftCode: normalizeCode(value, 'RG') };

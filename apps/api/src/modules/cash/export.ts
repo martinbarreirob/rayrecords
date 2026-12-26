@@ -1,6 +1,7 @@
 import {
   PAYMENT_LABELS,
   csvDate,
+  giftPaidCents,
   giftVouchersCents,
   salesCents,
   documentNumberLabel,
@@ -29,8 +30,8 @@ export const plural = (count: number, one: string, many: string) =>
 
 /**
  * One row per close, in the order given (oldest first): payments, what compensation vouchers paid
- * (not a sale, so outside the total), the gift vouchers sold (inside the cash and the card, but off
- * the total until they are spent), movements, the count and what went to the bank. `invoiced` is
+ * (not a sale, so outside the total), the gift vouchers sold (inside the total) and what gift
+ * vouchers paid (already counted when they were sold, so outside it), movements, the count and what went to the bank. `invoiced` is
  * what part of each total was invoiced, by close number, so the invoices listed apart are not counted
  * twice.
  */
@@ -52,6 +53,7 @@ export function closesTable(
       { label: 'De ello, facturado', kind: 'money' },
       { label: 'Compensaciones', kind: 'money' },
       { label: 'Cheques regalo vendidos', kind: 'money' },
+      { label: 'Pagado con cheques regalo', kind: 'money' },
       { label: 'Entradas', kind: 'money' },
       { label: 'Salidas', kind: 'money' },
       { label: 'Fondo', kind: 'money' },
@@ -73,6 +75,7 @@ export function closesTable(
       invoiced.get(close.number) ?? 0,
       close.totals.compensationCents ?? 0,
       close.totals.giftVouchersCents ?? 0,
+      close.totals.giftPaidCents ?? 0,
       close.movements.inCents,
       close.movements.outCents,
       close.openingCents,
@@ -97,6 +100,7 @@ export function closesTable(
             sum(closes, (c) => invoiced.get(c.number) ?? 0),
             sum(closes, (c) => c.totals.compensationCents ?? 0),
             sum(closes, (c) => c.totals.giftVouchersCents ?? 0),
+            sum(closes, (c) => c.totals.giftPaidCents ?? 0),
             sum(closes, (c) => c.movements.inCents),
             sum(closes, (c) => c.movements.outCents),
             null,
@@ -121,25 +125,27 @@ export const TICKET_COLUMNS: readonly ExportColumn[] = [
   { label: 'Pago', kind: 'text' },
   { label: 'Vale', kind: 'money' },
   { label: 'Compensación', kind: 'money' },
-  { label: 'Cheques regalo', kind: 'money' },
+  { label: 'Cheques regalo vendidos', kind: 'money' },
+  { label: 'Pagado con cheque regalo', kind: 'money' },
   { label: 'Base', kind: 'money' },
   { label: 'IVA', kind: 'money' },
   { label: 'Total', kind: 'money' },
 ];
 
-/** A ticket as a row: its close, how it was paid (a voucher and a compensation apart) and its VAT. */
+/** A ticket as a row: its close, how it was paid (each kind of voucher apart) and its VAT. */
 export function ticketRow(ticket: ExportTicket, timeZone: string): ExportCell[] {
   const vat = ticketVatRows(ticket);
   const voucherCents = ticket.voucherPaid?.amountCents ?? 0;
-  const compensation = !!ticket.voucherPaid?.compensation;
+  const { compensation, gift } = ticket.voucherPaid ?? {};
   return [
     documentNumberLabel(ticket),
     ...csvDate(ticket.createdAt, timeZone),
     ticket.cashClose ?? null,
     PAYMENT_LABELS[ticketPayment(ticket)],
-    compensation ? 0 : voucherCents,
+    compensation || gift ? 0 : voucherCents,
     compensation ? voucherCents : 0,
     giftVouchersCents(ticket),
+    giftPaidCents(ticket),
     sum(vat, (r) => r.baseCents),
     sum(vat, (r) => r.vatCents),
     ticket.totalCents,

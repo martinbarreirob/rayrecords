@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { EMPTY_SHOP, type Ticket, type Voucher } from '@rayrecords/shared';
+import { EMPTY_SHOP, ticketNumbersNamed, type Ticket, type Voucher } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClient, type TicketsQuery } from '../../../core/api/api-client';
@@ -88,10 +88,32 @@ describe('RedeemDialog', () => {
   it('looks a ticket up by its number or by its whole gift code', async () => {
     const { fixture, api } = setup({ tickets: [sold(1)] });
     await search(fixture, '#12');
-    expect(api.tickets).toHaveBeenLastCalledWith({ number: 12, limit: 1 });
+    expect(api.tickets).toHaveBeenLastCalledWith({
+      number: ticketNumbersNamed('12'),
+      limit: 100,
+    });
     await search(fixture, 'rg7k3q9x');
-    expect(api.tickets).toHaveBeenLastCalledWith({ giftCode: 'RG-7K3Q9X', limit: 1 });
+    expect(api.tickets).toHaveBeenLastCalledWith({ giftCode: 'RG-7K3Q9X', limit: 100 });
     expect(doc().textContent).toContain('Ticket n.º 000012');
+  });
+
+  it('asks which one when several years have a ticket with that number', async () => {
+    const old = sold(1);
+    const { fixture, tickets } = setup({
+      tickets: [{ ...old, id: 'e'.repeat(24), number: 2027000012 }, old],
+    });
+    await search(fixture, '12');
+    expect(doc().querySelector('.preview')).toBeNull();
+    const choices = [...doc().querySelectorAll<HTMLButtonElement>('.choices button')];
+    expect(choices.map((b) => b.querySelector('strong')?.textContent)).toEqual([
+      '2027-000012',
+      '000012',
+    ]);
+    choices[1]!.click();
+    fixture.detectChanges();
+    expect(doc().querySelector('.choices')).toBeNull();
+    find(fixture, 'Cargar ticket')!.click();
+    expect(tickets.map(({ number }) => number)).toEqual([12]);
   });
 
   it('wants the whole code', async () => {
@@ -136,7 +158,10 @@ describe('RedeemDialog', () => {
 
   it('looks up the ticket it is opened with', () => {
     const { api } = setup({ tickets: [sold(1)] }, '000012');
-    expect(api.tickets).toHaveBeenCalledWith({ number: 12, limit: 1 });
+    expect(api.tickets).toHaveBeenCalledWith({
+      number: ticketNumbersNamed('12'),
+      limit: 100,
+    });
   });
 
   it('shows a voucher and uses it', async () => {

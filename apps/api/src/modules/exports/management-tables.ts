@@ -4,6 +4,7 @@ import {
   byRateDesc,
   csvDate,
   documentNumberLabel,
+  giftPaidCents,
   giftVouchersCents,
   salesCents,
   ticketDueCents,
@@ -47,16 +48,20 @@ export function isInvoice(
 
 /**
  * What a ticket adds to what the till sold, as the closes count it (`salesCents`): what it took in
- * cash or by card plus what an ordinary voucher paid; a compensation voucher is not a sale, nor is
- * a gift voucher until it is spent.
+ * cash or by card plus what an ordinary voucher paid; a compensation voucher is not a sale, and a
+ * gift voucher was one already, the day it was sold.
  */
 export function ticketSalesCents(ticket: ExportTicket): number {
   const voucher = ticket.voucherPaid;
   return (
-    ticketDueCents(ticket) -
-    giftVouchersCents(ticket) +
-    (voucher && !voucher.compensation ? voucher.amountCents : 0)
+    ticketDueCents(ticket) +
+    (voucher && !voucher.compensation && !voucher.gift ? voucher.amountCents : 0)
   );
+}
+
+/** What part of the sales of an invoice it invoices: the gift vouchers sold with it are not on it. */
+export function invoicedSalesCents(invoice: ExportTicket): number {
+  return ticketSalesCents(invoice) - giftVouchersCents(invoice);
 }
 
 /** The tickets of a day in one group (the plain ones, or all of them): how many, their range and their VAT. */
@@ -81,6 +86,7 @@ export interface ExportAccumulator {
   voucherPaidCents: number;
   compensationCents: number;
   giftVouchersCents: number;
+  giftPaidCents: number;
   baseCents: number;
   vatCents: number;
   totalCents: number;
@@ -99,6 +105,7 @@ export function newAccumulator(): ExportAccumulator {
     voucherPaidCents: 0,
     compensationCents: 0,
     giftVouchersCents: 0,
+    giftPaidCents: 0,
     baseCents: 0,
     vatCents: 0,
     totalCents: 0,
@@ -134,10 +141,11 @@ export function addTicket(
   if (ticket.cashClose === undefined) acc.openSalesCents += sales;
   if (invoice) {
     acc.invoices += 1;
-    acc.invoicedSalesCents += sales;
+    acc.invoicedSalesCents += invoicedSalesCents(ticket);
   }
   const voucher = ticket.voucherPaid?.amountCents ?? 0;
   if (ticket.voucherPaid?.compensation) acc.compensationCents += voucher;
+  else if (ticket.voucherPaid?.gift) acc.giftPaidCents += voucher;
   else acc.voucherPaidCents += voucher;
   acc.giftVouchersCents += giftVouchersCents(ticket);
   for (const row of vat) {
@@ -278,6 +286,7 @@ export function ticketsFooter(acc: ExportAccumulator): ExportCell[][] {
       acc.voucherPaidCents,
       acc.compensationCents,
       acc.giftVouchersCents,
+      acc.giftPaidCents,
       acc.baseCents,
       acc.vatCents,
       acc.totalCents,
@@ -307,9 +316,18 @@ export function managementFigures(
     ...(acc.giftVouchersCents
       ? [
           {
-            label: 'Cheques regalo vendidos',
+            label: 'De ello, cheques regalo (sin IVA aún)',
             kind: 'money' as const,
             value: acc.giftVouchersCents,
+          },
+        ]
+      : []),
+    ...(acc.giftPaidCents
+      ? [
+          {
+            label: 'Pagado con cheques regalo (ya contado)',
+            kind: 'money' as const,
+            value: acc.giftPaidCents,
           },
         ]
       : []),

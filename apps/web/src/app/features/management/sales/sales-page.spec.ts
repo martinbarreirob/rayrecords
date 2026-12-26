@@ -2,6 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import {
   EMPTY_SHOP,
+  ticketNumbersNamed,
   type CreateCompensationVoucher,
   type CreateTicket,
   type Product,
@@ -436,7 +437,7 @@ describe('SalesPage', () => {
       };
       expect(page.redeemOpen()).toBe(true);
       expect(page.redeemLookup()).toBe('000051');
-      expect(tickets).toHaveBeenCalledWith({ number: 51, limit: 1 });
+      expect(tickets).toHaveBeenCalledWith({ number: ticketNumbersNamed('51'), limit: 100 });
       expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
         queryParams: { cambio: null },
         queryParamsHandling: 'merge',
@@ -648,7 +649,7 @@ describe('SalesPage', () => {
       const tickets = vi.fn(() => of([original]));
       const { fixture } = setup({ tickets });
       start(fixture);
-      expect(tickets).toHaveBeenCalledWith({ number: 5, limit: 1 });
+      expect(tickets).toHaveBeenCalledWith({ number: ticketNumbersNamed('5'), limit: 1 });
       expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
         queryParams: { rectificar: null },
         queryParamsHandling: 'merge',

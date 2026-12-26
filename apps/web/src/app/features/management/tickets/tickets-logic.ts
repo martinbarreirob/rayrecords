@@ -6,8 +6,11 @@ import {
   csvAmount,
   csvDate,
   documentNumberLabel,
-  exactRectificationNumber,
+  exactNumberText,
+  rectificationNumbersNamed,
+  ticketNumbersNamed,
   giftVouchersCents,
+  ticketSoldCents,
   expiryAfter,
   rectifyBlock,
   ticketAmountCents,
@@ -77,22 +80,33 @@ export function toTicketRows(tickets: readonly Ticket[], timeZone?: string): Tic
 export const LOOKUP_DELAY_MS = 300;
 
 /**
- * Search by ticket number as it is shown ("51", "#51" or "000051" find number 51; "51" also finds
- * 151 and 510), by a rectifying invoice's ("R-3", "R3" or "R-000003" find R-000003 and nothing
- * else), by the code of a gift ticket ("RG-7K3Q9X", with or without the dash) or by a product on
+ * Search by ticket number as it is shown ("51", "#51" or "000051" find number 51 of any year; "51"
+ * also finds 151 and 510, but never a year), with its year ("2027-51" finds that one only and
+ * "2027-" all of that year), by a rectifying invoice's ("R-3", "R3" or "R-2027-3" find it and
+ * nothing else), by the code of a gift ticket ("RG-7K3Q9X", with or without the dash) or by a product on
  * it, ignoring accents and case.
  */
 export function filterTickets<T extends Ticket>(tickets: readonly T[], query: string): T[] {
   const needle = normalizeText(query).replace(/^#\s*/, '');
   if (needle === '') return [...tickets];
-  const rectification = exactRectificationNumber(query);
-  if (rectification !== null) {
-    return tickets.filter((ticket) => !!ticket.series && ticket.number === rectification);
+  const rectifications = rectificationNumbersNamed(query);
+  if (rectifications.length) {
+    return tickets.filter((t) => !!t.series && rectifications.includes(t.number));
   }
+  const withYear = /^(?:r\s*-?\s*)?\d{4}\s*[-/]/.test(needle);
+  const named = withYear ? ticketNumbersNamed(query) : [];
+  if (named.length) {
+    return tickets.filter((ticket) => !ticket.series && named.includes(ticket.number));
+  }
+  /** What the text is looked for in: without the year, unless one is being typed. */
+  const numberText = (ticket: Ticket) =>
+    withYear
+      ? `${ticket.series ? 'r-' : ''}${exactNumberText(ticket.number)}`
+      : normalizeText(documentNumberLabel(ticket)).replace(/\d{4}-/, '');
   const code = needle.replace(/-/g, '');
   return tickets.filter(
     (ticket) =>
-      normalizeText(documentNumberLabel(ticket)).includes(needle) ||
+      numberText(ticket).includes(needle.replace(/\s*\/\s*/, '-')) ||
       (code.length >= 3 &&
         !!ticket.giftCode &&
         normalizeText(ticket.giftCode).replace(/-/g, '').includes(code)) ||
@@ -101,11 +115,11 @@ export function filterTickets<T extends Ticket>(tickets: readonly T[], query: st
 }
 
 /**
- * What the tickets add up to; a voided one counts for nothing. The gift vouchers sold go apart
- * (`giftVouchersTotal`): they are added when they are spent.
+ * What the tickets sold, as the till counts it; a voided one counts for nothing. A gift voucher
+ * counts on the ticket that sold it, not on the one it pays for.
  */
 export function ticketsTotal(tickets: readonly Ticket[]): number {
-  return tickets.reduce((sum, ticket) => sum + (ticket.voidedAt ? 0 : ticket.totalCents), 0);
+  return tickets.reduce((sum, ticket) => sum + (ticket.voidedAt ? 0 : ticketSoldCents(ticket)), 0);
 }
 
 /** What the gift vouchers sold with the tickets add up to, voided tickets apart. */
@@ -126,7 +140,7 @@ export interface DateRange {
 
 export const ALL_DATES: DateRange = { from: '', to: '' };
 
-export type RangePreset = 'all' | 'today' | '7d' | '30d' | 'month';
+export type RangePreset = 'all' | 'today' | '7d' | '30d' | 'month' | 'year' | 'last-year';
 
 export const RANGE_PRESETS: readonly { id: RangePreset; label: string }[] = [
   { id: 'all', label: 'Todo' },
@@ -134,10 +148,13 @@ export const RANGE_PRESETS: readonly { id: RangePreset; label: string }[] = [
   { id: '7d', label: '7 días' },
   { id: '30d', label: '30 días' },
   { id: 'month', label: 'Este mes' },
+  { id: 'year', label: 'Este año' },
+  { id: 'last-year', label: 'Año pasado' },
 ];
 
 /** The range of a shortcut; "7 días" is today and the six days before it. */
 export function presetRange(preset: RangePreset, today: string): DateRange {
+  const year = Number(today.slice(0, 4));
   switch (preset) {
     case 'all':
       return ALL_DATES;
@@ -149,6 +166,10 @@ export function presetRange(preset: RangePreset, today: string): DateRange {
       return { from: addDays(today, -29), to: today };
     case 'month':
       return { from: `${today.slice(0, 7)}-01`, to: today };
+    case 'year':
+      return { from: `${year}-01-01`, to: today };
+    case 'last-year':
+      return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` };
   }
 }
 

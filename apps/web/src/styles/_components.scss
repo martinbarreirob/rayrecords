@@ -377,6 +377,7 @@
  */
 .row-key {
   padding: 2px var(--space-2);
+  white-space: nowrap;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--surface-2);

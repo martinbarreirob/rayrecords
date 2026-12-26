@@ -339,7 +339,7 @@ describe('management results', () => {
     const tickets = [ticket(), ticket({ id: 'u'.repeat(24), number: 13 })];
     for (const query of ['12', '#12', 'ticket 12', 'Ticket#12']) {
       const results = searchTickets(query, tickets);
-      expect(results.map((r) => r.label)).toEqual(['Ticket n.º 12']);
+      expect(results.map((r) => r.label)).toEqual(['Ticket n.º 000012']);
     }
     const [result] = searchTickets('ticket 12', tickets);
     expect(result?.hint).toContain('04/11/2026');

@@ -99,7 +99,7 @@ export function ticketPayment(ticket: Pick<Ticket, 'payment'>): PaymentMethod {
   return ticket.payment ?? 'cash';
 }
 
-/** What the gift vouchers sold with a ticket cost: money taken, but not a sale of goods. */
+/** What the gift vouchers sold with a ticket cost: a sale of the day, though no goods leave yet. */
 export function giftVouchersCents(ticket: {
   giftVouchers?: readonly { amountCents: number }[] | undefined;
 }): number {
@@ -111,6 +111,23 @@ export function ticketAmountCents(
   ticket: { totalCents: number } & Parameters<typeof giftVouchersCents>[0],
 ): number {
   return ticket.totalCents + giftVouchersCents(ticket);
+}
+
+/** What gift vouchers paid of a ticket: a sale already counted, the day the voucher was sold. */
+export function giftPaidCents(ticket: {
+  voucherPaid?: { amountCents: number; gift?: true | undefined } | undefined;
+}): number {
+  return ticket.voucherPaid?.gift ? ticket.voucherPaid.amountCents : 0;
+}
+
+/**
+ * What a ticket adds to the sales of its day: its goods plus the gift vouchers sold with them,
+ * minus what gift vouchers paid of it, so each euro is counted once, when it is charged.
+ */
+export function ticketSoldCents(
+  ticket: Parameters<typeof ticketAmountCents>[0] & Parameters<typeof giftPaidCents>[0],
+): number {
+  return ticketAmountCents(ticket) - giftPaidCents(ticket);
 }
 
 /**
@@ -199,7 +216,7 @@ export interface CashTotals {
   /** What the till took, by how it was paid. */
   cashCents: number;
   cardCents: number;
-  /** Paid with vouchers: not money, but part of what was sold. */
+  /** Paid with vouchers (gift ones apart): not money, but part of what was sold. */
   voucherPaidCents: number;
   /**
    * Paid with compensation vouchers: goods given away, neither money nor a sale, so outside
@@ -207,12 +224,17 @@ export interface CashTotals {
    */
   compensationCents?: number;
   /**
-   * Gift vouchers sold: how many and for how much. That money is inside `cashCents` and `cardCents`
-   * but is not a sale until they are spent (then it is in `voucherPaidCents`), so `salesCents`
-   * takes it off. Missing (read as 0) on closes made before they existed.
+   * Gift vouchers sold: how many and for how much. A sale from that day on, spent or not: the money
+   * is inside `cashCents` and `cardCents`. Their VAT is not in `vat`: it goes with the ticket that
+   * spends them. Missing (read as 0) on closes made before they existed.
    */
   giftVouchers?: number;
   giftVouchersCents?: number;
+  /**
+   * Paid with gift vouchers: goods whose sale was counted when the voucher was sold, so outside
+   * `voucherPaidCents` and the total sold. Their VAT is in `vat`. Missing (read as 0) on old closes.
+   */
+  giftPaidCents?: number;
   /** Exchanges: how many and what was given back. */
   exchanges: number;
   returnedCents: number;
@@ -241,7 +263,7 @@ export interface TicketForTotals {
   returns?: readonly TotalsLine[];
   totalCents: number;
   payment?: PaymentMethod;
-  voucherPaid?: { amountCents: number; compensation?: true };
+  voucherPaid?: { amountCents: number; compensation?: true; gift?: true };
   voucherIssued?: { amountCents: number };
   giftVouchers?: readonly { amountCents: number }[] | undefined;
   exchangeOf?: unknown;
@@ -285,6 +307,7 @@ export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
     compensationCents: 0,
     giftVouchers: 0,
     giftVouchersCents: 0,
+    giftPaidCents: 0,
     exchanges: 0,
     returnedCents: 0,
     vouchersIssued: 0,
@@ -297,6 +320,7 @@ export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
     totals.totalCents += ticket.totalCents;
     const voucherCents = ticket.voucherPaid?.amountCents ?? 0;
     if (ticket.voucherPaid?.compensation) totals.compensationCents! += voucherCents;
+    else if (ticket.voucherPaid?.gift) totals.giftPaidCents! += voucherCents;
     else totals.voucherPaidCents += voucherCents;
     totals.giftVouchers! += ticket.giftVouchers?.length ?? 0;
     totals.giftVouchersCents! += giftVouchersCents(ticket);
@@ -328,17 +352,15 @@ export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
 
 /**
  * What a till sold, as the screen, the closes table, the export and the Z all show it: what was
- * taken in cash and by card plus what vouchers paid, minus the gift vouchers sold (they count when
- * they are spent). Exchanges are already inside each ticket's
- * total; a voucher left to the customer is not a sale; a refunding rectification is already taken
+ * taken in cash and by card plus what vouchers paid. A gift voucher counts the day it is sold (its
+ * money is in the cash or the card) and not again when it pays for something (`giftPaidCents`).
+ * Exchanges are already inside each ticket's total; a voucher left to the customer is not a sale; a refunding rectification is already taken
  * off the cash or the card.
  */
 export function salesCents(
-  totals: Pick<CashTotals, 'cashCents' | 'cardCents' | 'voucherPaidCents' | 'giftVouchersCents'>,
+  totals: Pick<CashTotals, 'cashCents' | 'cardCents' | 'voucherPaidCents'>,
 ): number {
-  return (
-    totals.cashCents + totals.cardCents + totals.voucherPaidCents - (totals.giftVouchersCents ?? 0)
-  );
+  return totals.cashCents + totals.cardCents + totals.voucherPaidCents;
 }
 
 /** Cash put into the drawer (`in`) or taken out of it (`out`) between two closes. */

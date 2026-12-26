@@ -327,7 +327,7 @@ describe('gift vouchers in the till', () => {
     expect(ticketCashCents(mixed)).toBe(7600);
   });
 
-  it('counts their money but not as a sale, until they are spent', () => {
+  it('counts them as a sale the day they are sold, and not again when they are spent', () => {
     const sold = ticket(1, {
       lines: [],
       totalCents: 0,
@@ -341,14 +341,20 @@ describe('gift vouchers in the till', () => {
       giftVouchers: 1,
       giftVouchersCents: 5000,
     });
-    expect(salesCents(day)).toBe(1000);
+    expect(salesCents(day)).toBe(6000);
+    // Their VAT comes with the ticket that spends them.
     expect(day.vat.reduce((sum, row) => sum + row.totalCents, 0)).toBe(1000);
 
     const spent = cashTotals([
-      ticket(3, { voucherPaid: { code: 'VL-AAAAAA', amountCents: 1000, balanceCents: 4000 } }),
+      ticket(3, {
+        lines: [],
+        totalCents: 6000,
+        voucherPaid: { code: 'VL-AAAAAA', amountCents: 5000, balanceCents: 0, gift: true },
+        payment: 'cash',
+      }),
     ]);
+    expect(spent).toMatchObject({ cashCents: 1000, voucherPaidCents: 0, giftPaidCents: 5000 });
     expect(salesCents(spent)).toBe(1000);
-    expect(spent.cashCents).toBe(0);
   });
 
   it('does not let a ticket that only sold them be rectified', () => {

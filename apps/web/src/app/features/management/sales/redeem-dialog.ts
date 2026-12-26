@@ -70,6 +70,15 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
       margin: var(--space-3) 0 0;
     }
 
+    .choices {
+      display: grid;
+      gap: var(--space-2);
+
+      .btn {
+        justify-content: space-between;
+      }
+    }
+
     .preview {
       display: grid;
       gap: var(--space-2);
@@ -163,6 +172,20 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
 
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      @if (choices().length) {
+        <p class="hint">Hay un ticket con ese número en cada año. ¿Cuál es?</p>
+        <div class="choices">
+          @for (ticket of choices(); track ticket.id) {
+            <button type="button" class="btn" (click)="choose(ticket)">
+              <strong>{{ numberLabel(ticket.number) }}</strong>
+              <span class="muted num"
+                >{{ day(ticket.createdAt) }} · {{ money(ticket.totalCents) }}</span
+              >
+            </button>
+          }
+        </div>
       }
 
       @if (found(); as result) {
@@ -294,6 +317,8 @@ export class RedeemDialog {
   protected readonly searching = signal(false);
   protected readonly error = signal('');
   protected readonly found = signal<Found | null>(null);
+  /** The tickets with the number typed, one of each year, while none is chosen. */
+  protected readonly choices = signal<readonly Ticket[]>([]);
 
   protected readonly periodDays = computed(() => this.business.business().giftDays);
   private readonly ticket = computed(() => {
@@ -339,6 +364,7 @@ export class RedeemDialog {
         this.query.set(this.lookup());
         this.error.set('');
         this.found.set(null);
+        this.choices.set([]);
         if (this.lookup()) this.find();
       });
     });
@@ -369,6 +395,7 @@ export class RedeemDialog {
     }
     this.error.set('');
     this.found.set(null);
+    this.choices.set([]);
     this.searching.set(true);
     const fail = (error: unknown) => {
       this.searching.set(false);
@@ -384,15 +411,22 @@ export class RedeemDialog {
       });
       return;
     }
-    const query = code.kind === 'ticket' ? { number: code.number } : { giftCode: code.giftCode };
-    this.api.tickets({ ...query, limit: 1 }).subscribe({
-      next: ([ticket]) => {
+    const query = code.kind === 'ticket' ? { number: code.numbers } : { giftCode: code.giftCode };
+    this.api.tickets({ ...query, limit: 100 }).subscribe({
+      next: (tickets) => {
         this.searching.set(false);
-        if (ticket) this.found.set({ kind: 'ticket', ticket });
+        const [ticket] = tickets;
+        if (tickets.length > 1) this.choices.set(tickets);
+        else if (ticket) this.found.set({ kind: 'ticket', ticket });
         else this.error.set('No hay ningún ticket con ese número o código.');
       },
       error: fail,
     });
+  }
+
+  protected choose(ticket: Ticket): void {
+    this.choices.set([]);
+    this.found.set({ kind: 'ticket', ticket });
   }
 
   protected load(): void {

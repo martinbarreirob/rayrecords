@@ -1,4 +1,11 @@
-import type { CurrentCash, Dashboard, Product, Ticket, Voucher } from '@rayrecords/shared';
+import {
+  salesCents,
+  type CurrentCash,
+  type Dashboard,
+  type Product,
+  type Ticket,
+  type Voucher,
+} from '@rayrecords/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../test/harness';
 
@@ -52,15 +59,22 @@ describe.skipIf(!h)('gift vouchers (integration)', () => {
     expect(compensations.map(({ code }) => code)).not.toContain(codes[0]);
 
     const dashboard = (await call('GET', '/dashboard')).body as Dashboard;
-    expect(dashboard.today).toMatchObject({ totalCents: 0, tickets: 0 });
+    expect(dashboard.today).toMatchObject({ totalCents: 7000, vatCents: 0, tickets: 1 });
   });
 
-  it('is spent in parts and only then is a sale, with its VAT', async () => {
+  it('is spent in parts, with its VAT, and is not a sale again', async () => {
     const disc = await create({ name: 'Disco', quantity: 9, priceCents: 1210 });
     const sold = await sell({ giftVouchers: [{ amountCents: 2000 }] });
     const { code } = sold.giftVouchers![0]!;
+    const before = await expectedCash();
+    const today = async () => ((await call('GET', '/dashboard')).body as Dashboard).today;
+    const { totalCents, vatCents } = await today();
     const spent = await sell({ lines: [{ productId: disc.id, quantity: 1 }], voucher: { code } });
-    expect(spent.voucherPaid).toEqual({ code, amountCents: 1210, balanceCents: 790 });
+    expect(spent.voucherPaid).toEqual({ code, amountCents: 1210, balanceCents: 790, gift: true });
+    const after = await expectedCash();
+    expect(after.giftPaidCents! - before.giftPaidCents!).toBe(1210);
+    expect(salesCents(after)).toBe(salesCents(before));
+    expect(await today()).toMatchObject({ totalCents, vatCents: vatCents + 210 });
     expect(spent.payment).toBeUndefined();
     expect(await voucherOf(code)).toMatchObject({ balanceCents: 790 });
   });

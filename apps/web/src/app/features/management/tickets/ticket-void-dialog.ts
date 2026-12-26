@@ -5,8 +5,8 @@ import {
   VOID_REASONS,
   VOID_REASON_LABELS,
   documentNumberLabel,
-  exactRectificationNumber,
-  exactTicketNumber,
+  rectificationNumbersNamed,
+  ticketNumbersNamed,
   type TicketSeries,
   type VoidReason,
   type VoidTicket,
@@ -209,13 +209,14 @@ export class TicketVoidDialog {
   protected readonly label = computed(() =>
     documentNumberLabel({ number: this.number(), series: this.series() }),
   );
-  /** "51" and "000051" both name ticket 51; «R-3», «R3» or «3» name the rectification R-000003. */
+  /** «51», «000051» and «2027-51» all name the 51 of 2027; «R-3», «R3» or «3», the R-2027-000003. */
   protected readonly matches = computed(() => {
     const typed = this.typed();
-    const number = this.series()
-      ? (exactRectificationNumber(typed) ?? exactTicketNumber(typed))
-      : exactTicketNumber(typed);
-    return number === this.number();
+    const named = [
+      ...ticketNumbersNamed(typed),
+      ...(this.series() ? rectificationNumbersNamed(typed) : []),
+    ];
+    return named.includes(this.number());
   });
   /** The number typed again, a reason picked and, for «Otro motivo», its words. */
   protected readonly ready = computed(

@@ -1,4 +1,12 @@
-import { DEFAULT_TIME_ZONE, todayIn, type ExportPreview, type Product } from '@rayrecords/shared';
+import {
+  DEFAULT_TIME_ZONE,
+  nextNumber,
+  numberingYear,
+  ticketNumberLabel,
+  todayIn,
+  type ExportPreview,
+  type Product,
+} from '@rayrecords/shared';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../test/harness';
@@ -10,6 +18,8 @@ describe.skipIf(!h)('exports (integration)', () => {
   const today = todayIn(DEFAULT_TIME_ZONE);
   const period = `service=management&from=${today}&to=${today}`;
   const customer = { name: 'Ana Pérez', taxId: '12345678Z', address: 'Calle Mayor 1' };
+  /** The number printed on the ticket made in that place this year. */
+  const label = (place: number) => ticketNumberLabel(nextNumber(null, numberingYear()) + place - 1);
   let product: Product;
 
   const download = (query: string) =>
@@ -57,11 +67,11 @@ describe.skipIf(!h)('exports (integration)', () => {
     expect(closes!.rows[0]![invoicedAt]).toBe(2 * 1210);
     // The summary leaves the invoice out: the two plain tickets.
     expect(vat!.rows).toEqual([
-      [expect.any(String), '000001', '000003', 2, '21 %', 2000, 420, 2420],
+      [expect.any(String), label(1), label(3), 2, '21 %', 2000, 420, 2420],
     ]);
     expect(invoices!.rows).toEqual([
       [
-        '000002',
+        label(2),
         expect.any(String),
         'Ana Pérez',
         '12345678Z',

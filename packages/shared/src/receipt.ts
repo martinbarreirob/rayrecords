@@ -1,3 +1,4 @@
+import { documentNumberLabel, ticketNumberLabel } from './ticket-number';
 import type { Ticket, TicketLine } from './schemas/sales';
 import { DEFAULT_VAT_RATE, vatSplit, type VatRow } from './vat';
 import {
@@ -141,7 +142,7 @@ export interface Receipt {
   /** The gift vouchers sold with the ticket, each printed on its own paper; empty with none. */
   giftVouchers: { code: string; amountCents: number; expiresAt: string | null }[];
   /** The voucher that paid (part of) the sale and what it kept; `null` otherwise. */
-  voucherPaid: { code: string; amountCents: number; balanceCents: number } | null;
+  voucherPaid: { code: string; amountCents: number; balanceCents: number; gift?: true } | null;
   /**
    * What was paid in the till: the total minus the voucher, plus the gift vouchers sold. Below zero only on a refunding
    * rectification: what was given back.
@@ -163,34 +164,6 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export function expiryAfter(from: Date, days: number): Date | null {
   if (days <= 0) return null;
   return new Date(from.getTime() + days * DAY_MS);
-}
-
-/** "000042": the ticket number as it is printed, padded so the numbers line up and sort. */
-export function ticketNumberLabel(number: number): string {
-  return String(number).padStart(6, '0');
-}
-
-/**
- * The number of any document of the till as it is printed: «000042» for a plain ticket and
- * «R-000003» for a rectifying invoice, whose series is numbered on its own.
- */
-export function documentNumberLabel(ticket: {
-  number: number;
-  series?: TicketSeries | null | undefined;
-}): string {
-  const label = ticketNumberLabel(ticket.number);
-  return ticket.series ? `${ticket.series}-${label}` : label;
-}
-
-/**
- * A rectifying invoice a search names exactly («R-3», «r3», «R-000003»): its number, or null when
- * the text is not one.
- */
-export function exactRectificationNumber(query: string): number | null {
-  const match = /^R\s*-?\s*(\d{1,9})$/i.exec(query.trim());
-  if (!match) return null;
-  const number = Number(match[1]);
-  return number > 0 ? number : null;
 }
 
 /** «n.º 000012, n.º 000015»: several tickets named in a sentence. */
@@ -244,17 +217,6 @@ export function voidedLaterRefs(
       return `${name} (${reason ? `${amount}, ${reason}` : amount})`;
     })
     .join(', ');
-}
-
-/**
- * The ticket number a search names exactly ("51", "#51" or "000051"), or null when it is not just a
- * number.
- */
-export function exactTicketNumber(query: string): number | null {
-  const match = /^#?\s*(\d{1,9})$/.exec(query.trim());
-  if (!match) return null;
-  const number = Number(match[1]);
-  return number > 0 ? number : null;
 }
 
 /**

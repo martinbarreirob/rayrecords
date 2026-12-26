@@ -91,6 +91,22 @@ describe('filterTickets', () => {
     expect(numbers('0112')).toEqual([112]);
   });
 
+  it('tells apart the same number of two years, and never finds the year by a number', () => {
+    const years = [
+      { ...tickets[0]!, number: 2027000012 },
+      { ...tickets[0]!, number: 2027000003, series: 'R' as const },
+      { ...tickets[0]!, number: 12 },
+    ];
+    const found = (query: string) => filterTickets(years, query).map((t) => t.number);
+    expect(found('12')).toEqual([2027000012, 12]);
+    expect(found('2027-12')).toEqual([2027000012]);
+    expect(found('2027/000012')).toEqual([2027000012]);
+    expect(found('2026-12')).toEqual([12]);
+    expect(found('2027-')).toEqual([2027000012, 2027000003]);
+    expect(found('R-2027-')).toEqual([2027000003]);
+    expect(found('2027')).toEqual([]);
+  });
+
   it('finds a gift ticket by its code, with or without the dash and in any case', () => {
     const gifts = [{ ...tickets[1]!, giftCode: 'RG-7K3Q9X' }, tickets[0]!, tickets[2]!];
     const found = (query: string) => filterTickets(gifts, query).map((t) => t.number);
@@ -118,6 +134,8 @@ describe('date ranges', () => {
     expect(presetRange('7d', TODAY)).toEqual({ from: '2026-11-13', to: TODAY });
     expect(presetRange('30d', TODAY)).toEqual({ from: '2026-10-21', to: TODAY });
     expect(presetRange('month', TODAY)).toEqual({ from: '2026-11-01', to: TODAY });
+    expect(presetRange('year', TODAY)).toEqual({ from: '2026-01-01', to: TODAY });
+    expect(presetRange('last-year', TODAY)).toEqual({ from: '2025-01-01', to: '2025-12-31' });
   });
 
   it('recognises the shortcut a range matches', () => {

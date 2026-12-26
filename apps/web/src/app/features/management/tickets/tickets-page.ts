@@ -18,9 +18,10 @@ import {
   PAYMENT_LABELS,
   buildReceipt,
   documentNumberLabel,
-  exactRectificationNumber,
+  exactNumberText,
   ticketPayment,
-  exactTicketNumber,
+  rectificationNumbersNamed,
+  ticketNumbersNamed,
   ticketNumberLabel,
   todayIn,
   voidBlock,
@@ -377,7 +378,7 @@ import { Router, RouterLink } from '@angular/router';
                         @if (voucher.gift) {
                           <span
                             class="badge accent"
-                            title="Vendido por adelantado: será una venta cuando se gaste"
+                            title="Vendido por adelantado: cuenta como venta el día que se cobró"
                           >
                             Cheque
                           </span>
@@ -656,7 +657,7 @@ import { Router, RouterLink } from '@angular/router';
                 class="btn"
                 title="Cambio o devolución: abre Ventas con este ticket"
                 routerLink="/gestion/ventas"
-                [queryParams]="{ cambio: numberLabel(ticket.number) }"
+                [queryParams]="{ cambio: exactNumber(ticket.number) }"
               >
                 <app-icon name="arrows-exchange" />
                 Cambio
@@ -786,7 +787,7 @@ import { Router, RouterLink } from '@angular/router';
           <section class="inset-card" aria-label="Vale usado">
             <header class="inset-card-head">
               <strong>
-                Vale {{ paid.code }}
+                {{ paid.gift ? 'Cheque regalo' : 'Vale' }} {{ paid.code }}
                 @if (paid.compensation) {
                   (generado sin cobrar)
                 }
@@ -797,7 +798,9 @@ import { Router, RouterLink } from '@angular/router';
             </header>
             <dl class="inset-card-sums">
               <div>
-                <dt>Pagado con el vale</dt>
+                <dt>
+                  {{ paid.gift ? 'Pagado con el cheque (ya contado)' : 'Pagado con el vale' }}
+                </dt>
                 <dd class="num">−{{ money(paid.amountCents) }}</dd>
               </div>
               <div>
@@ -920,8 +923,9 @@ import { Router, RouterLink } from '@angular/router';
               (click)="showTicket(voucher.issuedBy.ticketId, voucher.issuedBy.number)"
             >
               ticket n.º {{ numberLabel(voucher.issuedBy.number) }}</button
-            >. Será una venta, con su IVA, cuando se gaste. Si lo anulas aquí, el dinero cobrado no
-            cambia; para deshacer la venta entera, anula el ticket.
+            >. Es una venta de ese día, se gaste o no; su IVA va en el ticket que lo gasta. Si lo
+            anulas aquí, el dinero cobrado no cambia; para deshacer la venta entera, anula el
+            ticket.
           } @else {
             Vale generado sin cobrar nada: no es una venta y no cuenta en el cierre de caja. Lo que
             paga se suma aparte.
@@ -1083,6 +1087,7 @@ export class TicketsPage {
   protected readonly stateBadge = (ticket: Ticket) => ticketStateBadge(ticket);
   protected readonly rectification = rectificationBadge;
   protected readonly numberLabel = ticketNumberLabel;
+  protected readonly exactNumber = exactNumberText;
   /** «000051» or «R-000003». */
   protected readonly docLabel = documentNumberLabel;
   /** «Ticket n.º 000051» or «Rectificativa R-000003». */
@@ -1158,17 +1163,19 @@ export class TicketsPage {
    */
   private readonly lookedUp = signal<Ticket[]>([]);
   /**
-   * The number typed in the search when it is not among the loaded tickets: a plain ticket's, or a
-   * rectifying invoice's («R-3»).
+   * The number typed in the search, of each year when it names none, that is not among the loaded
+   * tickets: a plain ticket's, or a rectifying invoice's («R-3»).
    */
-  private readonly missingNumber = computed<{ number: number; series?: 'R' } | null>(() => {
+  private readonly missingNumber = computed<{ number: number[]; series?: 'R' } | null>(() => {
     const query = this.query();
-    const rectification = exactRectificationNumber(query);
-    const number = rectification ?? exactTicketNumber(query);
-    if (number === null) return null;
-    const series = rectification !== null ? ('R' as const) : undefined;
-    const loaded = this.tickets().some((t) => t.number === number && t.series === series);
-    return loaded ? null : { number, ...(series && { series }) };
+    const rectifications = rectificationNumbersNamed(query);
+    const named = rectifications.length ? rectifications : ticketNumbersNamed(query);
+    const series = rectifications.length ? ('R' as const) : undefined;
+    const loaded = this.tickets();
+    const number = named.filter(
+      (one) => !loaded.some((t) => t.number === one && t.series === series),
+    );
+    return number.length ? { number, ...(series && { series }) } : null;
   });
   private readonly ownRows = computed(() => toTicketRows(this.tickets()));
   protected readonly rows = computed(() => {
@@ -1237,7 +1244,7 @@ export class TicketsPage {
     const sold = giftVouchersTotal(visible);
     const tickets =
       `${visible.length} ${noun} · ${formatCents(ticketsTotal(visible))}` +
-      (sold ? ` · ${formatCents(sold)} en cheques regalo` : '');
+      (sold ? ` (${formatCents(sold)} en cheques regalo)` : '');
     return vouchers ? `${tickets} · ${voucherText}` : tickets;
   });
 
@@ -1275,10 +1282,11 @@ export class TicketsPage {
           return;
         }
         const { number, series } = missing;
-        if (this.lookedUp().some((t) => t.number === number && t.series === series)) return;
+        const found = this.lookedUp().filter((t) => t.series === series);
+        if (number.every((one) => found.some((t) => t.number === one))) return;
         let request: Subscription | undefined;
         const timer = setTimeout(() => {
-          request = this.api.tickets({ number, ...(series && { series }), limit: 1 }).subscribe({
+          request = this.api.tickets({ number, ...(series && { series }), limit: 100 }).subscribe({
             next: (found) => this.lookedUp.set(found),
             error: () => this.lookedUp.set([]),
           });
@@ -1746,7 +1754,8 @@ export class TicketsPage {
    */
   protected showTicket(id: string, number: number, series?: Ticket['series']): void {
     if (this.kind() === 'vouchers') this.setKind('all');
-    this.query.set(documentNumberLabel({ number, series }));
+    // With its year always: the same number of another year is another ticket.
+    this.query.set(`${series ? `${series}-` : ''}${exactNumberText(number)}`);
     this.pickedId.set(id);
   }
 
@@ -1757,7 +1766,7 @@ export class TicketsPage {
   protected rectify(ticket: Ticket): void {
     if (rectifyBlock(ticket) || this.busy()) return;
     void this.router.navigate(['/gestion/ventas'], {
-      queryParams: { rectificar: ticketNumberLabel(ticket.number) },
+      queryParams: { rectificar: exactNumberText(ticket.number) },
     });
   }
 

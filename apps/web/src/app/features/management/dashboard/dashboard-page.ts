@@ -1,12 +1,14 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import type {
-  Dashboard,
-  DashboardTile,
-  DashboardWidget,
-  Manufacturer,
-  StockCategory,
+import {
+  ticketNumberLabel,
+  ticketSequence,
+  type Dashboard,
+  type DashboardTile,
+  type DashboardWidget,
+  type Manufacturer,
+  type StockCategory,
 } from '@rayrecords/shared';
 import { EMPTY, Subject, catchError, concatMap, forkJoin, tap, type Subscription } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
@@ -462,9 +464,11 @@ import { WIDGET_NAMES, addWidget, hiddenWidgets, resolveLayout } from './widget-
                                 class="number num"
                                 routerLink="/gestion/tickets"
                                 [queryParams]="{ ticket: ticket.id }"
-                                [attr.aria-label]="'Ver el ticket número ' + ticket.number"
+                                [attr.aria-label]="
+                                  'Ver el ticket número ' + numberLabel(ticket.number)
+                                "
                               >
-                                #{{ ticket.number }}
+                                #{{ sequence(ticket.number) }}
                               </a>
                             </td>
                             <td class="when">{{ when(ticket.createdAt) }}</td>
@@ -503,6 +507,8 @@ export class DashboardPage {
   protected readonly periods = PERIODS;
   protected readonly names = WIDGET_NAMES;
   protected readonly money = formatCents;
+  protected readonly numberLabel = ticketNumberLabel;
+  protected readonly sequence = ticketSequence;
   protected readonly uncategorized = UNCATEGORIZED_LOOK;
   protected readonly short = shortDay;
   protected readonly long = longDay;

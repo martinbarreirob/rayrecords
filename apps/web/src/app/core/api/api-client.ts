@@ -131,8 +131,8 @@ export interface TicketsQuery {
   to?: string;
   /** `true` keeps the tickets made out to a customer, `false` the rest. */
   invoice?: boolean;
-  /** An exact number: of a plain ticket, or of the `series` given. */
-  number?: number;
+  /** Exact numbers (the same one of each year): of plain tickets, or of the `series` given. */
+  number?: readonly number[];
   /** Only the documents of a series (`R`: the rectifying invoices). */
   series?: TicketSeries;
   /** The code of a gift ticket (`RG-…`). */

@@ -1,4 +1,4 @@
-import type { TicketSeries, TicketState } from '@rayrecords/shared';
+import { numberRange, type TicketSeries, type TicketState } from '@rayrecords/shared';
 import type { Filter } from 'mongodb';
 import type { TicketDoc } from '../../db/documents';
 
@@ -39,4 +39,13 @@ export function countedInClose(number: number, at: Date): Filter<TicketDoc> {
 /** The plain tickets, and the documents of each other series (rectifying invoices: `R`). */
 export function seriesFilter(series: TicketSeries | undefined): Filter<TicketDoc> {
   return { series: series ?? { $exists: false } };
+}
+
+/** The documents of a series numbered in a year: the ones the next number of that year follows. */
+export function yearSeriesFilter(
+  series: TicketSeries | undefined,
+  year: number,
+): Filter<TicketDoc> {
+  const { after, before } = numberRange(year);
+  return { ...seriesFilter(series), number: { $gt: after, $lt: before } };
 }

@@ -5,8 +5,8 @@ import { Icon } from '../../../core/ui/icon';
 
 /**
  * What a period sold, as «Ventas de hoy» and the detail of a close show it alike: cash, card,
- * vouchers and the total two by two, and under them, apart, what compensation vouchers paid (it is
- * not a sale) when there was some.
+ * vouchers and the total two by two, and under them, apart and only when there was some, the gift
+ * vouchers inside that total, and what gift and compensation vouchers paid, which is outside it.
  */
 @Component({
   selector: 'app-cash-sales-figures',
@@ -95,10 +95,16 @@ import { Icon } from '../../../core/ui/icon';
     @if (t.giftVouchersCents) {
       <dl
         class="aside"
-        title="Ya está cobrado, en el efectivo o la tarjeta, pero no es venta hasta que se gasta"
+        title="Cobrado en efectivo o tarjeta: es venta de este día, se gaste o no. Su IVA va en el ticket que lo gasta"
       >
-        <dt><app-icon name="gift" />Cheques regalo vendidos (se restan de las ventas)</dt>
-        <dd>−{{ money(t.giftVouchersCents) }}</dd>
+        <dt><app-icon name="gift" />De ello, cheques regalo vendidos</dt>
+        <dd>{{ money(t.giftVouchersCents) }}</dd>
+      </dl>
+    }
+    @if (t.giftPaidCents) {
+      <dl class="aside" title="Ya fue venta el día que se cobró el cheque: no se suma otra vez">
+        <dt><app-icon name="gift" />Pagado con cheques regalo (ya contado)</dt>
+        <dd>{{ money(t.giftPaidCents) }}</dd>
       </dl>
     }
     @if (t.compensationCents) {

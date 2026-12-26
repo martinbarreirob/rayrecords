@@ -3,17 +3,13 @@ import { ticketDueCents } from './cash';
 import {
   EMPTY_SHOP,
   buildReceipt,
-  ticketNumberLabel,
   ticketRefs,
   deferredRefs,
-  exactTicketNumber,
   normalizeCode,
   unitsLeft,
   voucherState,
   voidBlock,
   rectifyBlock,
-  documentNumberLabel,
-  exactRectificationNumber,
   expiryAfter,
   voidedLaterRefs,
 } from './receipt';
@@ -141,11 +137,6 @@ describe('buildReceipt: VAT and customer', () => {
     });
   });
 
-  it('pads the ticket number', () => {
-    expect(ticketNumberLabel(42)).toBe('000042');
-    expect(ticketNumberLabel(1234567)).toBe('1234567');
-  });
-
   it('names several tickets in a sentence', () => {
     expect(ticketRefs([12, 15])).toBe('n.º 000012, n.º 000015');
     expect(ticketRefs([])).toBe('');
@@ -240,21 +231,6 @@ describe('buildReceipt: vouchers', () => {
     expect(receipt.voucherIssued).toEqual({ code: 'VL-BBBBBB', amountCents: 500, expiresAt: null });
     expect(receipt.dueCents).toBe(0);
     expect(buildReceipt(ticket, EMPTY_SHOP).voucherIssued).toBeNull();
-  });
-});
-
-describe('exactTicketNumber', () => {
-  it('reads a number typed alone, as shown or with a hash', () => {
-    expect(exactTicketNumber('51')).toBe(51);
-    expect(exactTicketNumber(' #000051 ')).toBe(51);
-    expect(exactTicketNumber('# 7')).toBe(7);
-  });
-
-  it('is null for anything else', () => {
-    expect(exactTicketNumber('')).toBeNull();
-    expect(exactTicketNumber('0')).toBeNull();
-    expect(exactTicketNumber('51 cafe')).toBeNull();
-    expect(exactTicketNumber('RG-7K3Q9X')).toBeNull();
   });
 });
 
@@ -363,21 +339,6 @@ describe('rectifications', () => {
     expect(rectifyBlock(closed)).toBeNull();
     expect(rectifyBlock({ ...ticket, voidedAt: '2026-11-18T10:00:00.000Z' })).toMatch(/anulado/);
     expect(rectifyBlock({ ...ticket, series: 'R' })).toMatch(/ticket original/);
-  });
-
-  it('labels a rectifying invoice with its series and a plain ticket without one', () => {
-    expect(documentNumberLabel({ number: 3, series: 'R' })).toBe('R-000003');
-    expect(documentNumberLabel({ number: 42 })).toBe('000042');
-    expect(documentNumberLabel({ number: 42, series: null })).toBe('000042');
-  });
-
-  it('reads a rectifying invoice number from a search however it is typed', () => {
-    expect(exactRectificationNumber('R-3')).toBe(3);
-    expect(exactRectificationNumber(' r000003 ')).toBe(3);
-    expect(exactRectificationNumber('R - 12')).toBe(12);
-    expect(exactRectificationNumber('R-0')).toBeNull();
-    expect(exactRectificationNumber('3')).toBeNull();
-    expect(exactRectificationNumber('Rojo')).toBeNull();
   });
 
   it('prints a rectification: its series, the ticket it corrects and the refund', () => {

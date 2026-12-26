@@ -2,6 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import {
   DEFAULT_TIME_ZONE,
+  ticketNumbersNamed,
   todayIn,
   type Ticket,
   type Voucher,
@@ -274,7 +275,9 @@ describe('TicketsPage', () => {
         },
       ]),
     );
-    expect(action(fixture, 'Cambio')?.getAttribute('href')).toBe('/gestion/ventas?cambio=000003');
+    expect(action(fixture, 'Cambio')?.getAttribute('href')).toBe(
+      '/gestion/ventas?cambio=2026-000003',
+    );
 
     el(fixture).querySelectorAll<HTMLButtonElement>('.row-key')[1]!.click();
     fixture.detectChanges();
@@ -430,7 +433,7 @@ describe('TicketsPage', () => {
     const text = card.textContent!.replace(/\s+/g, ' ');
     expect(text).toContain('Vale VL-AAAAAA');
     expect(text).toContain('le quedan 1,00');
-    expect(text).toContain('Pagado con el vale−4,00');
+    expect(text).toMatch(/Pagado con el vale ?−4,00/);
     expect(text).toContain('En caja3,00');
   });
 
@@ -453,14 +456,16 @@ describe('TicketsPage', () => {
     const old = { ...tickets[2]!, id: 'f'.repeat(24), number: 51 };
     const { fixture, api } = setup();
     api.tickets.mockImplementation((query?: TicketsQuery) =>
-      of(query?.number === 51 ? [old] : tickets),
+      of(query?.number?.includes(51) ? [old] : tickets),
     );
     type(fixture, '000002');
     expect(numbers(fixture)).toEqual(['000002']);
     expect(api.tickets).toHaveBeenCalledTimes(1);
 
     type(fixture, '000051');
-    await vi.waitFor(() => expect(api.tickets).toHaveBeenCalledWith({ number: 51, limit: 1 }));
+    await vi.waitFor(() =>
+      expect(api.tickets).toHaveBeenCalledWith({ number: ticketNumbersNamed('51'), limit: 100 }),
+    );
     fixture.detectChanges();
     expect(numbers(fixture)).toEqual(['000051']);
 
@@ -472,13 +477,15 @@ describe('TicketsPage', () => {
     const old = { ...tickets[2]!, id: 'f'.repeat(24), number: 51 };
     const { fixture, api } = setup();
     api.tickets.mockImplementation((query?: TicketsQuery) =>
-      of(query?.number === 51 ? [old] : tickets),
+      of(query?.number?.includes(51) ? [old] : tickets),
     );
     (api as unknown as Record<string, unknown>)['updateTicket'] = vi.fn(() =>
       of({ ...old, giftCode: 'RG-7K3Q9X' }),
     );
     type(fixture, '000051');
-    await vi.waitFor(() => expect(api.tickets).toHaveBeenCalledWith({ number: 51, limit: 1 }));
+    await vi.waitFor(() =>
+      expect(api.tickets).toHaveBeenCalledWith({ number: ticketNumbersNamed('51'), limit: 100 }),
+    );
     fixture.detectChanges();
     action(fixture, 'Regalo')!.click();
     fixture.detectChanges();
@@ -753,7 +760,7 @@ describe('TicketsPage', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     action(fixture, 'Rectificar')!.click();
     expect(navigate).toHaveBeenCalledWith(['/gestion/ventas'], {
-      queryParams: { rectificar: '000003' },
+      queryParams: { rectificar: '2026-000003' },
     });
 
     el(fixture).querySelectorAll<HTMLButtonElement>('.row-key')[1]!.click();

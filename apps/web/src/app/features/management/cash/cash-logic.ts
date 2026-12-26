@@ -276,13 +276,16 @@ export function ticketsRangeLine(totals: CashTotals): string {
 export const TICKETS_LIMIT = 5000;
 
 /**
- * «Efectivo», «Tarjeta», or «Vale» for a ticket paid in full with vouchers; «Efectivo · devuelto»
+ * «Efectivo», «Tarjeta», or «Vale» (or «Cheque regalo») for a ticket paid in full with one; «Efectivo · devuelto»
  * or «Tarjeta · devuelto» for a rectifying invoice that gave money back, and «Sin cobro» for one
  * that settled nothing.
  */
 export function ticketPayLabel(ticket: Ticket): string {
   const due = ticketDueCents(ticket);
-  if (due === 0) return ticket.series && !ticket.voucherPaid ? 'Sin cobro' : 'Vale';
+  if (due === 0) {
+    if (ticket.voucherPaid?.gift) return 'Cheque regalo';
+    return ticket.series && !ticket.voucherPaid ? 'Sin cobro' : 'Vale';
+  }
   const method = PAYMENT_LABELS[ticketPayment(ticket)];
   return due < 0 ? `${method} · devuelto` : method;
 }

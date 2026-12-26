@@ -162,7 +162,8 @@ export async function ensureIndexes(c: Collections): Promise<void> {
  * invoices are `R`): two sales racing for a number cannot both get it. Databases made before the
  * series existed have a unique index on `number` alone, which would stop R-000001 from being
  * saved next to ticket 1: it is dropped once the compound one exists, so there is never a moment
- * without a unique number.
+ * without a unique number. Each series starts over every year, but the number carries its year
+ * (`ticket-number.ts` in shared), so it stays unique without a field of its own.
  */
 async function ticketIndexes(c: Collections): Promise<void> {
   await c.tickets.createIndexes([

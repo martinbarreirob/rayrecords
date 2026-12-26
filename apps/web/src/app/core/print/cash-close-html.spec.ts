@@ -70,11 +70,18 @@ describe('cashCloseHtml', () => {
   const html = cashCloseHtml(close, shop, 80, format);
   const body = text(html);
 
-  it('takes the gift vouchers sold off the sales, on a row of their own', () => {
-    const totals = { ...close.totals, giftVouchers: 2, giftVouchersCents: 3000 };
+  it('says what part of the sales is gift vouchers, and what they paid apart', () => {
+    const totals = {
+      ...close.totals,
+      giftVouchers: 2,
+      giftVouchersCents: 3000,
+      giftPaidCents: 700,
+    };
     const sold = text(cashCloseHtml({ ...close, totals }, shop, 80, format));
-    expect(sold).toContain('Cheques regalo vendidos (2)−30,00 €');
-    expect(sold).toContain('Total ventas90,00 €');
+    expect(sold).toContain('Total ventas120,00 €');
+    expect(sold).toContain('De ello, cheques regalo (2)30,00 €');
+    expect(sold).toContain('Pagado con cheques regalo (ya contado)7,00 €');
+    expect(sold).toContain('(30,00 €) no llevan IVA hasta que se gastan');
     expect(body).not.toContain('Cheques regalo');
   });
 

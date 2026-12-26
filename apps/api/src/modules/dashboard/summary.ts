@@ -3,6 +3,7 @@ import {
   addDays,
   stockLevel,
   ticketAmountCents,
+  ticketSoldCents,
   todayIn,
   vatBreakdown,
   type Dashboard,
@@ -61,11 +62,11 @@ function totalsOf(ticket: TicketDoc, productById: ReadonlyMap<string, ProductDoc
     .filter((line) => line.restock)
     .reduce((sum, line) => sum + costOf(line, productById), 0);
   return {
-    totalCents: ticket.totalCents,
+    // A gift voucher is a sale the day it is sold; its VAT and the cost of the goods come when spent.
+    totalCents: ticketSoldCents(ticket),
     vatCents: vatOf(ticket),
     costCents: soldCost - restockedCost,
-    // One that only sold gift vouchers is not a sale yet: it would lower the average ticket.
-    tickets: ticket.giftVouchers?.length && !ticket.lines.length ? 0 : 1,
+    tickets: 1,
     units: unitsOf(ticket),
   };
 }
@@ -223,7 +224,7 @@ export function summarize(
         minQuantity: product.minQuantity,
       })),
     recentTickets: [...tickets]
-      .sort((a, b) => b.number - a.number)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.number - a.number)
       .slice(0, RECENT_TICKETS)
       .map((ticket) => ({
         id: ticket._id.toHexString(),

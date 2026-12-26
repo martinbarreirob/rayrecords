@@ -9,6 +9,8 @@ import {
   MAX_VOUCHER_DAYS,
   RECEIPT_TEXT_MAX,
   expiryAfter,
+  numberRange,
+  numberingYear,
   type PaperWidth,
   type ReceiptShop,
   type Ticket,
@@ -34,7 +36,7 @@ import { PageHeader } from '../../../core/ui/page-header';
 /** What the preview shows the receipt with: made up, so editing never needs a real ticket. */
 const SAMPLE_TICKET: Ticket = {
   id: '0'.repeat(24),
-  number: 128,
+  number: numberRange(numberingYear()).after + 128,
   lines: [
     { productId: '1'.repeat(24), name: 'Café con leche', quantity: 2, unitPriceCents: 150 },
     { productId: '2'.repeat(24), name: 'Tostada con tomate', quantity: 1, unitPriceCents: 220 },
