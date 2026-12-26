@@ -70,33 +70,28 @@ export function cashCloseHtml(
   const voidedLater = voidedLaterRefs(close, format.money);
   const notes = countedCents(close.counts.filter((c) => c.valueCents >= SMALLEST_NOTE_CENTS));
 
+  /** A row shown only when there was some of it. */
+  const rowIfAny = (label: string, cents: number) => (cents ? `\n${row(label, money(cents))}` : '');
+
   // What compensation vouchers paid: given away, not sold, so apart and only when there was some.
   const compensationCents = totals.compensationCents ?? 0;
-  const compensationRow = compensationCents
-    ? `
-${row('Compensaciones (no son ventas)', money(compensationCents))}`
-    : '';
+  const compensationRow = rowIfAny('Compensaciones (no son ventas)', compensationCents);
 
   // Gift vouchers sold: inside the total. What they paid was counted the day they were sold.
   const giftVouchersCents = totals.giftVouchersCents ?? 0;
-  const giftVouchersRow = giftVouchersCents
-    ? `
-${row(`De ello, cheques regalo (${totals.giftVouchers ?? 0})`, money(giftVouchersCents))}`
-    : '';
+  const giftVouchersRow = rowIfAny(
+    `De ello, cheques regalo (${totals.giftVouchers ?? 0})`,
+    giftVouchersCents,
+  );
   const giftPaidCents = totals.giftPaidCents ?? 0;
-  const giftPaidRow = giftPaidCents
-    ? `
-${row('Pagado con cheques regalo (ya contado)', money(giftPaidCents))}`
-    : '';
+  const giftPaidRow = rowIfAny('Pagado con cheques regalo (ya contado)', giftPaidCents);
   const vatNotes = [
-    ...(giftVouchersCents
-      ? [
-          `Los cheques regalo vendidos (${money(giftVouchersCents)}) no llevan IVA hasta que se gastan.`,
-        ]
-      : []),
-    ...(giftPaidCents ? ['El IVA incluye lo pagado con cheques regalo.'] : []),
-    ...(compensationCents ? ['El IVA incluye lo pagado con vales de compensación.'] : []),
+    giftVouchersCents &&
+      `Los cheques regalo vendidos (${money(giftVouchersCents)}) no llevan IVA hasta que se gastan.`,
+    giftPaidCents && 'El IVA incluye lo pagado con cheques regalo.',
+    compensationCents && 'El IVA incluye lo pagado con vales de compensación.',
   ]
+    .filter(Boolean)
     .map((note) => `\n<p class="note">${note}</p>`)
     .join('');
 

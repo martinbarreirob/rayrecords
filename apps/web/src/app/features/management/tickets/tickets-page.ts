@@ -18,6 +18,7 @@ import {
   PAYMENT_LABELS,
   buildReceipt,
   documentNumberLabel,
+  exactDocumentText,
   exactNumberText,
   ticketPayment,
   rectificationNumbersNamed,
@@ -1755,7 +1756,7 @@ export class TicketsPage {
   protected showTicket(id: string, number: number, series?: Ticket['series']): void {
     if (this.kind() === 'vouchers') this.setKind('all');
     // With its year always: the same number of another year is another ticket.
-    this.query.set(`${series ? `${series}-` : ''}${exactNumberText(number)}`);
+    this.query.set(exactDocumentText({ number, series }));
     this.pickedId.set(id);
   }
 

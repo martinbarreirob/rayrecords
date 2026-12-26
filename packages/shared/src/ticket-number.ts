@@ -41,7 +41,7 @@ export function nextNumber(last: number | null | undefined, year: number): numbe
 
 /** The place of a number in its year: 42 for «2027-000042», where the date next to it tells the rest. */
 export function ticketSequence(number: number): number {
-  return yearOf(number) === null ? number : number % PER_YEAR;
+  return number % PER_YEAR;
 }
 
 /** «000042», or «2027-000042» from the year numbers started over: the number as it is printed. */
@@ -70,11 +70,17 @@ export function exactNumberText(number: number): string {
     : ticketNumberLabel(number);
 }
 
+/** The same for any document of the till, with its series: «2026-000042», «R-2026-000003». */
+export function exactDocumentText(ticket: Parameters<typeof documentNumberLabel>[0]): string {
+  const text = exactNumberText(ticket.number);
+  return ticket.series ? `${ticket.series}-${text}` : text;
+}
+
 /**
  * The numbers a search names, the newest year first: «2027-51» or «2027/51» is one, and «51», «#51»
  * or «000051» the 51 of every year. Empty when the text is not just a number.
  */
-export function ticketNumbersNamed(query: string, year = numberingYear()): number[] {
+export function ticketNumbersNamed(query: string, year?: number): number[] {
   const match = /^#?\s*(?:(\d{4})\s*[-/]\s*)?(\d{1,6})$/.exec(query.trim());
   const sequence = Number(match?.[2] ?? 0);
   if (!match || sequence === 0) return [];
@@ -83,7 +89,8 @@ export function ticketNumbersNamed(query: string, year = numberingYear()): numbe
     return named < YEARLY_NUMBERS_FROM - 1 ? [] : [numberRange(named).after + sequence];
   }
   const numbers = [sequence];
-  for (let each = YEARLY_NUMBERS_FROM; each <= year; each++) {
+  const last = year ?? numberingYear();
+  for (let each = YEARLY_NUMBERS_FROM; each <= last; each++) {
     numbers.unshift(numberRange(each).after + sequence);
   }
   return numbers;

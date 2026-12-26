@@ -4,9 +4,9 @@ import {
   byRateDesc,
   csvDate,
   documentNumberLabel,
-  giftPaidCents,
   giftVouchersCents,
   salesCents,
+  voucherPaidSplit,
   ticketDueCents,
   ticketVatRows,
   type CashClose,
@@ -52,11 +52,7 @@ export function isInvoice(
  * gift voucher was one already, the day it was sold.
  */
 export function ticketSalesCents(ticket: ExportTicket): number {
-  const voucher = ticket.voucherPaid;
-  return (
-    ticketDueCents(ticket) +
-    (voucher && !voucher.compensation && !voucher.gift ? voucher.amountCents : 0)
-  );
+  return ticketDueCents(ticket) + voucherPaidSplit(ticket).voucherPaidCents;
 }
 
 /** What part of the sales of an invoice it invoices: the gift vouchers sold with it are not on it. */
@@ -143,10 +139,10 @@ export function addTicket(
     acc.invoices += 1;
     acc.invoicedSalesCents += invoicedSalesCents(ticket);
   }
-  const voucher = ticket.voucherPaid?.amountCents ?? 0;
-  if (ticket.voucherPaid?.compensation) acc.compensationCents += voucher;
-  else if (ticket.voucherPaid?.gift) acc.giftPaidCents += voucher;
-  else acc.voucherPaidCents += voucher;
+  const paid = voucherPaidSplit(ticket);
+  acc.voucherPaidCents += paid.voucherPaidCents;
+  acc.compensationCents += paid.compensationCents;
+  acc.giftPaidCents += paid.giftPaidCents;
   acc.giftVouchersCents += giftVouchersCents(ticket);
   for (const row of vat) {
     acc.baseCents += row.baseCents;
@@ -301,6 +297,10 @@ const EUROS = new Intl.NumberFormat('es-ES', {
 });
 const euros = (cents: number) => EUROS.format(cents / 100);
 
+/** A figure shown only when there was some of it. */
+const moneyIfAny = (label: string, value: number): ExportFigure[] =>
+  value ? [{ label, kind: 'money', value }] : [];
+
 /** The figures of the period, for the preview and the «Resumen» sheet. */
 export function managementFigures(
   acc: ExportAccumulator,
@@ -313,24 +313,8 @@ export function managementFigures(
     { label: 'Ventas', kind: 'money', value: acc.salesCents },
     { label: 'De ello, facturado', kind: 'money', value: acc.invoicedSalesCents },
     { label: 'Cuota de IVA', kind: 'money', value: acc.vatCents },
-    ...(acc.giftVouchersCents
-      ? [
-          {
-            label: 'De ello, cheques regalo (sin IVA aún)',
-            kind: 'money' as const,
-            value: acc.giftVouchersCents,
-          },
-        ]
-      : []),
-    ...(acc.giftPaidCents
-      ? [
-          {
-            label: 'Pagado con cheques regalo (ya contado)',
-            kind: 'money' as const,
-            value: acc.giftPaidCents,
-          },
-        ]
-      : []),
+    ...moneyIfAny('De ello, cheques regalo (sin IVA aún)', acc.giftVouchersCents),
+    ...moneyIfAny('Pagado con cheques regalo (ya contado)', acc.giftPaidCents),
   ];
 }
 

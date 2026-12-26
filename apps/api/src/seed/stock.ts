@@ -17,6 +17,7 @@ import type {
   TicketDoc,
 } from '../db/documents';
 import { storedTotals } from '../modules/purchases/routes';
+import { linesCents } from '../modules/sales/routes';
 import { categoryNameKey } from '../modules/stock/routes';
 import type { Rng } from './rng';
 
@@ -296,7 +297,7 @@ export function buildStock(now: Date, rng: Rng): SeededStock {
       _id: new ObjectId(),
       number: seedNumber(tickets, createdAt),
       lines,
-      totalCents: lines.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0),
+      totalCents: linesCents(lines),
       // By position, not by chance, so the sales stay the same.
       ...(tickets.length % INVOICE_EVERY === INVOICE_EVERY - 1 && {
         customer: CUSTOMERS[Math.floor(tickets.length / INVOICE_EVERY) % CUSTOMERS.length]!,
@@ -335,8 +336,8 @@ export function ticketLine(product: ProductDoc, quantity: number): TicketDoc['li
 export function seedNumber(made: readonly Pick<TicketDoc, 'number'>[], at: Date): number {
   const year = numberingYear(at);
   const { after, before } = numberRange(year);
-  const numbers = made.map(({ number }) => number).filter((n) => n > after && n < before);
-  return nextNumber(numbers.length ? Math.max(...numbers) : null, year);
+  const numbers = made.map(({ number }) => number).filter((n) => n < before);
+  return nextNumber(Math.max(after, ...numbers), year);
 }
 
 /** A moment within shop hours on one of the last days, never after `now`. */

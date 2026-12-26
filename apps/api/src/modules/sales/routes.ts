@@ -361,7 +361,8 @@ function givenBack(
   return returns;
 }
 
-function linesCents(lines: readonly { quantity: number; unitPriceCents: number }[]): number {
+/** What some lines add up to, VAT included. */
+export function linesCents(lines: readonly { quantity: number; unitPriceCents: number }[]): number {
   return lines.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0);
 }
 

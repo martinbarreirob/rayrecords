@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   documentNumberLabel,
+  exactDocumentText,
   exactNumberText,
   nextNumber,
   numberRange,
@@ -76,5 +77,11 @@ describe('the numbers a search names', () => {
     for (const number of [51, 2027000051]) {
       expect(ticketNumbersNamed(exactNumberText(number), 2028)).toEqual([number]);
     }
+  });
+
+  it('writes any document so it names one only, with its series', () => {
+    expect(exactDocumentText({ number: 42 })).toBe('2026-000042');
+    expect(exactDocumentText({ number: 3, series: 'R' })).toBe('R-2026-000003');
+    expect(exactDocumentText({ number: 2_027_000_003, series: 'R' })).toBe('R-2027-000003');
   });
 });

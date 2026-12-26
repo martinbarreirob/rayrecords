@@ -1,7 +1,8 @@
-import { DEFAULT_VOUCHER_DAYS, expiryAfter, type StockCategory } from '@rayrecords/shared';
+import { DAY_MS, DEFAULT_VOUCHER_DAYS, expiryAfter, type StockCategory } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import type { ProductDoc, StockCategoryDoc, TicketDoc, VoucherDoc } from '../db/documents';
 import { newCode } from '../modules/sales/codes';
+import { linesCents } from '../modules/sales/routes';
 import { categoryNameKey } from '../modules/stock/routes';
 import { seedNumber, ticketLine, type SeededStock } from './stock';
 
@@ -29,6 +30,9 @@ const GIFT_EVERY = 14;
 /** How far from the last sale of the month the older tickets of the stories are looked for. */
 const SOLD_BEFORE = 60;
 const EXCHANGED_BEFORE = 45;
+
+/** How many tickets are added after the last sale, to spread them until now. */
+const ADDED_TICKETS = 6;
 
 const euros = (amount: number) => amount * 100;
 
@@ -100,20 +104,16 @@ export function buildVouchers(stock: SeededStock, now: Date): VoucherDoc[] {
   };
 
   const last = sales.at(-1)!.createdAt.getTime();
-  const total = 6;
-  let made = 0;
   /** The next ticket of today, between the last sale and now. */
   const add = (ticket: Partial<TicketDoc>): TicketDoc => {
-    made += 1;
-    const createdAt = new Date(last + Math.floor(((now.getTime() - last) * made) / (total + 1)));
+    const step = (tickets.length - sales.length + 1) / (ADDED_TICKETS + 1);
+    const createdAt = new Date(last + Math.floor((now.getTime() - last) * step));
     const lines = ticket.lines ?? [];
-    const sum = (each: { quantity: number; unitPriceCents: number }[]) =>
-      each.reduce((cents, one) => cents + one.quantity * one.unitPriceCents, 0);
     const doc: TicketDoc = {
       _id: new ObjectId(),
       number: seedNumber(tickets, createdAt),
       lines,
-      totalCents: sum(lines) - sum(ticket.returns ?? []),
+      totalCents: linesCents(lines) - linesCents(ticket.returns ?? []),
       ...ticket,
       createdAt,
     };
@@ -181,7 +181,7 @@ export function buildVouchers(stock: SeededStock, now: Date): VoucherDoc[] {
   products.find((product) => product.sku === 'ACC-009')!.quantity += 1;
 
   // Given by hand to a customer, with no ticket behind it.
-  const compensatedAt = new Date(now.getTime() - 4 * 86_400_000);
+  const compensatedAt = new Date(now.getTime() - 4 * DAY_MS);
   vouchers.push({
     _id: new ObjectId(),
     code: newCode('VL'),

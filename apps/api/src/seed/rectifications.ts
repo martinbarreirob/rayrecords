@@ -1,7 +1,8 @@
 import { RECTIFICATION_SERIES } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import type { CashCloseDoc, ProductDoc, TicketDoc } from '../db/documents';
-import { seedNumber } from './stock';
+import { linesCents } from '../modules/sales/routes';
+import { seedNumber, ticketLine } from './stock';
 
 /**
  * The rectifying invoices of the demo, made today after the last close so the open till has them:
@@ -35,9 +36,7 @@ export function buildRectifications(
     const made = change(original);
     if (!made) return;
     const returns = made.returns ?? [];
-    const totalCents =
-      made.lines.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0) -
-      returns.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0);
+    const totalCents = linesCents(made.lines) - linesCents(returns);
     const createdAt = momentAfter(original, rectifications.length);
     const doc: TicketDoc = {
       _id: new ObjectId(),
@@ -79,20 +78,7 @@ export function buildRectifications(
     () => {
       const product = products.find((p) => p.quantity > 0);
       if (!product) return null;
-      return {
-        lines: [
-          {
-            productId: product._id,
-            name: product.name,
-            ...(product.sku !== undefined && { sku: product.sku }),
-            quantity: 1,
-            unitPriceCents: product.priceCents,
-            unitCostCents: product.costCents ?? 0,
-            ...(product.vatRate !== undefined && { vatRate: product.vatRate }),
-          },
-        ],
-        returns: [],
-      };
+      return { lines: [ticketLine(product, 1)], returns: [] };
     },
     'cash',
   );

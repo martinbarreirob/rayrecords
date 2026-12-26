@@ -6,7 +6,7 @@ import {
   csvAmount,
   csvDate,
   documentNumberLabel,
-  exactNumberText,
+  exactDocumentText,
   rectificationNumbersNamed,
   ticketNumbersNamed,
   giftVouchersCents,
@@ -101,12 +101,13 @@ export function filterTickets<T extends Ticket>(tickets: readonly T[], query: st
   /** What the text is looked for in: without the year, unless one is being typed. */
   const numberText = (ticket: Ticket) =>
     withYear
-      ? `${ticket.series ? 'r-' : ''}${exactNumberText(ticket.number)}`
+      ? normalizeText(exactDocumentText(ticket))
       : normalizeText(documentNumberLabel(ticket)).replace(/\d{4}-/, '');
+  const numberNeedle = needle.replace(/\s*\/\s*/, '-');
   const code = needle.replace(/-/g, '');
   return tickets.filter(
     (ticket) =>
-      numberText(ticket).includes(needle.replace(/\s*\/\s*/, '-')) ||
+      numberText(ticket).includes(numberNeedle) ||
       (code.length >= 3 &&
         !!ticket.giftCode &&
         normalizeText(ticket.giftCode).replace(/-/g, '').includes(code)) ||
@@ -115,7 +116,7 @@ export function filterTickets<T extends Ticket>(tickets: readonly T[], query: st
 }
 
 /**
- * What the tickets sold, as the till counts it; a voided one counts for nothing. A gift voucher
+ * What the tickets add up to; a voided one counts for nothing. A gift voucher
  * counts on the ticket that sold it, not on the one it pays for.
  */
 export function ticketsTotal(tickets: readonly Ticket[]): number {

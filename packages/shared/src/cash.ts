@@ -113,11 +113,21 @@ export function ticketAmountCents(
   return ticket.totalCents + giftVouchersCents(ticket);
 }
 
-/** What gift vouchers paid of a ticket: a sale already counted, the day the voucher was sold. */
-export function giftPaidCents(ticket: {
-  voucherPaid?: { amountCents: number; gift?: true | undefined } | undefined;
-}): number {
-  return ticket.voucherPaid?.gift ? ticket.voucherPaid.amountCents : 0;
+/**
+ * What a voucher paid of a ticket, by the kind of voucher: only one of the three is not 0. An
+ * ordinary one is part of the sales; a compensation is given away, and a gift voucher was a sale
+ * already, the day it was sold.
+ */
+export function voucherPaidSplit(ticket: {
+  voucherPaid?:
+    { amountCents: number; compensation?: true | undefined; gift?: true | undefined } | undefined;
+}): { voucherPaidCents: number; compensationCents: number; giftPaidCents: number } {
+  const split = { voucherPaidCents: 0, compensationCents: 0, giftPaidCents: 0 };
+  const paid = ticket.voucherPaid;
+  if (paid?.compensation) split.compensationCents = paid.amountCents;
+  else if (paid?.gift) split.giftPaidCents = paid.amountCents;
+  else if (paid) split.voucherPaidCents = paid.amountCents;
+  return split;
 }
 
 /**
@@ -125,9 +135,9 @@ export function giftPaidCents(ticket: {
  * minus what gift vouchers paid of it, so each euro is counted once, when it is charged.
  */
 export function ticketSoldCents(
-  ticket: Parameters<typeof ticketAmountCents>[0] & Parameters<typeof giftPaidCents>[0],
+  ticket: Parameters<typeof ticketAmountCents>[0] & Parameters<typeof voucherPaidSplit>[0],
 ): number {
-  return ticketAmountCents(ticket) - giftPaidCents(ticket);
+  return ticketAmountCents(ticket) - voucherPaidSplit(ticket).giftPaidCents;
 }
 
 /**
@@ -318,10 +328,10 @@ export function cashTotals(tickets: readonly TicketForTotals[]): CashTotals {
   };
   for (const ticket of sorted) {
     totals.totalCents += ticket.totalCents;
-    const voucherCents = ticket.voucherPaid?.amountCents ?? 0;
-    if (ticket.voucherPaid?.compensation) totals.compensationCents! += voucherCents;
-    else if (ticket.voucherPaid?.gift) totals.giftPaidCents! += voucherCents;
-    else totals.voucherPaidCents += voucherCents;
+    const paid = voucherPaidSplit(ticket);
+    totals.voucherPaidCents += paid.voucherPaidCents;
+    totals.compensationCents! += paid.compensationCents;
+    totals.giftPaidCents! += paid.giftPaidCents;
     totals.giftVouchers! += ticket.giftVouchers?.length ?? 0;
     totals.giftVouchersCents! += giftVouchersCents(ticket);
     // Below zero on a refund: the money that left the drawer, or went back to the card.

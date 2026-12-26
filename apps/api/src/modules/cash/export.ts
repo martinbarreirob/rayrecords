@@ -1,9 +1,9 @@
 import {
   PAYMENT_LABELS,
   csvDate,
-  giftPaidCents,
   giftVouchersCents,
   salesCents,
+  voucherPaidSplit,
   documentNumberLabel,
   ticketPayment,
   ticketVatRows,
@@ -135,17 +135,16 @@ export const TICKET_COLUMNS: readonly ExportColumn[] = [
 /** A ticket as a row: its close, how it was paid (each kind of voucher apart) and its VAT. */
 export function ticketRow(ticket: ExportTicket, timeZone: string): ExportCell[] {
   const vat = ticketVatRows(ticket);
-  const voucherCents = ticket.voucherPaid?.amountCents ?? 0;
-  const { compensation, gift } = ticket.voucherPaid ?? {};
+  const paid = voucherPaidSplit(ticket);
   return [
     documentNumberLabel(ticket),
     ...csvDate(ticket.createdAt, timeZone),
     ticket.cashClose ?? null,
     PAYMENT_LABELS[ticketPayment(ticket)],
-    compensation || gift ? 0 : voucherCents,
-    compensation ? voucherCents : 0,
+    paid.voucherPaidCents,
+    paid.compensationCents,
     giftVouchersCents(ticket),
-    giftPaidCents(ticket),
+    paid.giftPaidCents,
     sum(vat, (r) => r.baseCents),
     sum(vat, (r) => r.vatCents),
     ticket.totalCents,
