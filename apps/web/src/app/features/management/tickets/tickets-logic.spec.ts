@@ -213,6 +213,26 @@ describe('export', () => {
     );
   });
 
+  it('tells the gift vouchers sold from what they paid, so no euro is added twice', () => {
+    const seller = {
+      ...sold,
+      giftVouchers: [{ code: 'VL-AAAAAA', amountCents: 3000, expiresAt: null }],
+    };
+    const paid = {
+      ...sold,
+      voucherPaid: {
+        code: 'VL-AAAAAA',
+        amountCents: 1980,
+        balanceCents: 1020,
+        gift: true as const,
+      },
+    };
+    const [header, first, second] = ticketsToCsv([seller, paid], 'Europe/Madrid').split('\r\n');
+    expect(header).toContain(';Total;Cheques regalo vendidos;Pagado con cheque regalo;');
+    expect(first).toContain(';22,50;30,00;0,00;');
+    expect(second).toContain(';22,50;0,00;19,80;');
+  });
+
   it('gives a row per line with its reference, unit price, VAT and total, quoting what needs it', () => {
     const rows = ticketLinesToCsv([sold], 'Europe/Madrid').split('\r\n');
     expect(rows[0]).toBe(

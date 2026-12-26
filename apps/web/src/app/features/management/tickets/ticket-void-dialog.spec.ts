@@ -64,6 +64,13 @@ describe('TicketVoidDialog', () => {
     ]);
   });
 
+  it('has room for the longest number, a rectifying invoice with its year', () => {
+    setup(2_027_000_003, 'R');
+    const box = doc().querySelector<HTMLInputElement>('#ticket-void-number')!;
+    expect(box.placeholder).toBe('R-2027-000003');
+    expect(box.maxLength).toBeGreaterThanOrEqual(box.placeholder.length);
+  });
+
   it('waits for the number typed again and a reason before it voids', async () => {
     const { fixture, confirmed } = setup();
     expect(confirmButton().disabled).toBe(true);

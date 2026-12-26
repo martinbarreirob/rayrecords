@@ -10,6 +10,7 @@ import {
   rectificationNumbersNamed,
   ticketNumbersNamed,
   giftVouchersCents,
+  voucherPaidSplit,
   ticketSoldCents,
   expiryAfter,
   rectifyBlock,
@@ -219,7 +220,8 @@ export function invoiceParam(filter: InvoiceFilter): { invoice?: boolean } {
 /**
  * One row per ticket, for the accountant: number, issue date, units, base, VAT and total, the
  * base and the VAT of each rate there is in the export, and the customer when it has one. With any
- * gift voucher sold, a column says for how much: it is money taken outside the total.
+ * gift voucher sold, a column says for how much (outside the total), and with any spent, another
+ * says how much of the total it paid: that was counted when it was sold.
  */
 export function ticketsToCsv(tickets: readonly Ticket[], timeZone?: string): string {
   const receipts = tickets.map((ticket) => buildReceipt(ticket, EMPTY_SHOP));
@@ -227,6 +229,7 @@ export function ticketsToCsv(tickets: readonly Ticket[], timeZone?: string): str
     ...new Set(receipts.flatMap((receipt) => receipt.vat.map((row) => row.rate))),
   ].sort((a, b) => b - a);
   const withVouchers = receipts.some((receipt) => receipt.giftVouchers.length > 0);
+  const withGiftPaid = tickets.some((ticket) => ticket.voucherPaid?.gift);
   const header = [
     'N.º',
     'Fecha de expedición',
@@ -235,13 +238,14 @@ export function ticketsToCsv(tickets: readonly Ticket[], timeZone?: string): str
     'Base imponible',
     'IVA',
     'Total',
-    ...(withVouchers ? ['Cheques regalo'] : []),
+    ...(withVouchers ? ['Cheques regalo vendidos'] : []),
+    ...(withGiftPaid ? ['Pagado con cheque regalo'] : []),
     ...rates.flatMap((rate) => [`Base ${rate} %`, `IVA ${rate} %`]),
     'Cliente',
     'NIF cliente',
     'Domicilio cliente',
   ];
-  const rows = receipts.map((receipt) => {
+  const rows = receipts.map((receipt, index) => {
     const [date, time] = csvDate(receipt.createdAt, timeZone);
     return [
       receipt.numberLabel,
@@ -252,6 +256,7 @@ export function ticketsToCsv(tickets: readonly Ticket[], timeZone?: string): str
       csvAmount(receipt.vatCents),
       csvAmount(receipt.totalCents),
       ...(withVouchers ? [csvAmount(giftVouchersCents(receipt))] : []),
+      ...(withGiftPaid ? [csvAmount(voucherPaidSplit(tickets[index]!).giftPaidCents)] : []),
       ...rates.flatMap((rate) => {
         const row = receipt.vat.find((entry) => entry.rate === rate);
         return row ? [csvAmount(row.baseCents), csvAmount(row.vatCents)] : ['', ''];

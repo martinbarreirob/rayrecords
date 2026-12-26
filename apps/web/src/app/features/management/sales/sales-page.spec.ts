@@ -649,7 +649,7 @@ describe('SalesPage', () => {
       const tickets = vi.fn(() => of([original]));
       const { fixture } = setup({ tickets });
       start(fixture);
-      expect(tickets).toHaveBeenCalledWith({ number: ticketNumbersNamed('5'), limit: 1 });
+      expect(tickets).toHaveBeenCalledWith({ number: ticketNumbersNamed('5'), limit: 2 });
       expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
         queryParams: { rectificar: null },
         queryParamsHandling: 'merge',
@@ -667,6 +667,14 @@ describe('SalesPage', () => {
       expect(el(fixture).querySelector('.cart-total')?.textContent).toContain('Diferencia');
       // Nothing taken off or added yet: nothing to print.
       expect(button(el(fixture), 'Imprimir rectificativa').disabled).toBe(true);
+    });
+
+    it('does not choose between the tickets of two years with the same number', () => {
+      const newer = { ...original, id: 'd'.repeat(24), number: 2_027_000_005 };
+      const { fixture } = setup({ tickets: () => of([newer, original]) });
+      start(fixture, '5');
+      expect(el(fixture).querySelector('.alert')?.textContent).toContain('en varios años');
+      expect(TestBed.inject(CartStore).rectifying()).toBe(false);
     });
 
     it('says why a ticket cannot be rectified and leaves the cart alone', () => {

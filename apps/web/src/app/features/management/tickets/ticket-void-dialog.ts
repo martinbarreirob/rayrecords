@@ -153,7 +153,7 @@ import { DialogModule } from 'primeng/dialog';
             [attr.inputmode]="series() ? 'text' : 'numeric'"
             autocomplete="off"
             spellcheck="false"
-            maxlength="12"
+            maxlength="20"
             [placeholder]="label()"
             [ngModel]="typed()"
             (ngModelChange)="typed.set($event ?? '')"

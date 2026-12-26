@@ -1374,10 +1374,17 @@ export class SalesPage {
   private lookUpToRectify(text: string): void {
     const number = ticketNumbersNamed(text);
     if (!number.length) return;
-    this.api.tickets({ number, limit: 1 }).subscribe({
-      next: ([ticket]) => {
+    this.api.tickets({ number, limit: 2 }).subscribe({
+      next: ([ticket, another]) => {
         if (!ticket) {
           this.error.set(`No hay ningún ticket con el número ${text}`);
+          return;
+        }
+        // The same number of two years: correcting the wrong one would be worse than asking.
+        if (another) {
+          this.error.set(
+            `Hay un ticket con el número ${text} en varios años: rectifícalo desde Tickets`,
+          );
           return;
         }
         const blocked = rectifyBlock(ticket);
