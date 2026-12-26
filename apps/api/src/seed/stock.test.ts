@@ -82,7 +82,7 @@ describe('buildStock', () => {
     for (const product of products) {
       expect(product.manufacturerId === null).toBe(product.categoryId === null);
     }
-    expect(new Set(products.map((product) => product.vatRate))).toEqual(new Set([21, 0]));
+    expect(new Set(products.map((product) => product.vatRate))).toEqual(new Set([21, 4]));
   });
 
   it('delivers in its purchases exactly what each product started with', () => {

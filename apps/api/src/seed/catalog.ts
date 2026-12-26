@@ -1,9 +1,11 @@
 import {
+  LABEL_COLORS,
   LIST_PRESETS,
   addDays,
   slugify,
   type DateOnly,
   type Extra,
+  type ListLabel,
   type BoardColumn,
   type ListPreset,
 } from '@rayrecords/shared';
@@ -91,6 +93,42 @@ function toItems(list: ListDoc, seeds: ItemSeed[], now: Date): ItemDoc[] {
   }));
 }
 
+/** The labels of a list: every tag its items carry, each with the next colour in turn. */
+function labelsOf(items: readonly ItemDoc[]): ListLabel[] {
+  const colors = LABEL_COLORS.filter((color) => color !== 'grey');
+  return [...new Set(items.flatMap((item) => item.tags))].map((name, index) => ({
+    name,
+    color: colors[index % colors.length]!,
+  }));
+}
+
+/** A long description, so a card shows how it scrolls and what Markdown it takes. */
+const CAMPAIGN_BRIEF = `## Qué hace falta
+
+Fotos de los **seis bolsos** de la campaña, con fondo claro y luz natural.
+
+- [x] Reservar el local
+- [x] Elegir los modelos
+- [ ] Planchar los pañuelos que acompañan
+- [ ] Llevar cargadores y trípode
+
+## Lista de planos
+
+1. Frontal, a la altura de los ojos.
+2. Detalle del cierre y de la costura.
+3. Interior abierto, con un objeto para ver el tamaño.
+4. En uso, sin que se vea la cara.
+
+## Entrega
+
+Las fotos van a la carpeta compartida **antes del viernes**. De cada bolso se eligen tres:
+
+- una cuadrada para redes,
+- una vertical para el escaparate,
+- una horizontal para el correo.
+
+> Si llueve, la sesión pasa al día siguiente a la misma hora.`;
+
 /** Sample lists, items and notes. Dates are relative to today so the calendar always has data. */
 export function buildCatalog(now: Date, today: DateOnly) {
   const films = makeList(LIST_PRESETS.media, 1000, now);
@@ -106,7 +144,7 @@ export function buildCatalog(now: Date, today: DateOnly) {
     captureAlias: 'tarea',
   });
   const board = makeList(LIST_PRESETS.board, 5000, now, {
-    name: 'Portfolio web',
+    name: 'Campaña de temporada',
     board: { columns: BOARD_COLUMNS },
   });
   const ideas = makeList(LIST_PRESETS.free, 6000, now, { name: 'Ideas', icon: 'lightbulb' });
@@ -224,7 +262,11 @@ export function buildCatalog(now: Date, today: DateOnly) {
       [
         // A task that is overdue and one with a link: list items with a date show in the calendar
         // too, next to the events.
-        { title: 'Enviar la factura de octubre', dueDate: addDays(today, -2), tags: ['trabajo'] },
+        {
+          title: 'Enviar las facturas del mes a la gestoría',
+          dueDate: addDays(today, -2),
+          tags: ['trabajo'],
+        },
         {
           title: 'Comprar entradas del concierto',
           dueDate: addDays(today, 7),
@@ -238,94 +280,96 @@ export function buildCatalog(now: Date, today: DateOnly) {
       board,
       [
         {
-          title: 'Definir la arquitectura del monorepo',
-          text: 'Paquetes `web`, `api` y `shared`; el esquema Zod vive en `shared`.',
-          tags: ['arquitectura'],
+          title: 'Elegir los productos de la campaña',
+          text: 'Los diez más vendidos del mes, según el **dashboard**.',
+          tags: ['producto'],
           column: 'hecho',
           done: true,
           extra: priority('high'),
         },
         {
-          title: 'Parser de captura rápida',
-          text: 'Prefijos de fecha (`hoy`, `mañana`) y alias de lista.',
-          tags: ['api', 'captura'],
+          title: 'Negociar precios con los proveedores',
+          text: 'Pedir condiciones para más de 50 unidades.',
+          tags: ['compras', 'proveedores'],
           column: 'hecho',
           done: true,
           extra: priority('high'),
         },
         {
-          title: 'Esqueleto de Angular y pantallas',
-          text: 'Rutas, cabecera y pestañas de cada sección.',
-          tags: ['web'],
+          title: 'Diseñar el cartel del escaparate',
+          text: 'Falta el visto bueno del texto y del precio.',
+          tags: ['diseño', 'escaparate'],
           column: 'enRevision',
           extra: priority('high'),
         },
         {
-          title: 'Tablero con columnas y estados',
-          text: 'Iconos de estado y colores propios por columna.',
-          tags: ['web', 'listas'],
+          title: 'Texto del correo a clientes',
+          text: 'Breve, con una foto y la fecha límite de los cambios.',
+          tags: ['marketing'],
           column: 'enRevision',
           extra: priority('medium'),
         },
         {
-          title: 'Seeder de datos de demostración',
-          tags: ['api'],
-          column: 'enCurso',
-          extra: priority('medium'),
-        },
-        {
-          title: 'Autenticación y sesión persistente',
-          text: 'Cookie de sesión, expiración deslizante y cierre en todos los equipos.',
-          tags: ['api', 'seguridad'],
+          title: 'Sesión de fotos de los bolsos',
+          text: CAMPAIGN_BRIEF,
+          tags: ['fotos', 'marketing'],
           column: 'enCurso',
           extra: priority('urgent'),
         },
         {
-          title: 'Importación del CSV del banco',
-          tags: ['gastos'],
+          title: 'Preparar los cheques regalo',
+          text: 'Se venden en caja por el importe que pida el cliente.',
+          tags: ['tienda', 'marketing'],
+          column: 'enCurso',
+          extra: priority('medium'),
+        },
+        {
+          title: 'Montar el escaparate',
+          tags: ['escaparate'],
           column: 'porHacer',
           extra: priority('high'),
         },
         {
-          title: 'Gráficos de gastos por mes y categoría',
-          tags: ['gastos', 'web'],
+          title: 'Reponer pendientes y pañuelos',
+          text: 'Mirar en **Stock** los que están por debajo del mínimo.',
+          tags: ['compras', 'tienda'],
           column: 'porHacer',
           extra: priority('medium'),
         },
         {
-          title: 'Vista de calendario',
-          tags: ['web'],
+          title: 'Publicar las fotos en redes',
+          tags: ['fotos', 'marketing'],
           column: 'porHacer',
           extra: priority('medium'),
         },
         {
-          title: 'Passkeys (WebAuthn)',
-          tags: ['seguridad'],
+          title: 'Taller de bufandas en la tienda',
+          tags: ['eventos', 'tienda'],
           column: 'backlog',
           extra: priority('low'),
         },
         {
-          title: 'Tokens de diseño y tema',
-          tags: ['web'],
+          title: 'Bolsas de papel con el logotipo',
+          tags: ['diseño', 'proveedores'],
           column: 'backlog',
           extra: priority('low'),
         },
-        { title: 'Exportar los datos a CSV', tags: ['api'], column: 'backlog' },
+        { title: 'Tarjeta de cliente habitual', tags: ['marketing'], column: 'backlog' },
       ],
       now,
     ),
     ...toItems(
       ideas,
       [
-        { title: 'App de recetas con lista de la compra automática', tags: ['side-project'] },
+        { title: 'Vender por encargo piezas únicas', tags: ['producto'] },
         {
-          title: 'Modo demo del portfolio con datos de ejemplo',
-          text: 'Una build estática con un adaptador de API en memoria.',
-          tags: ['portfolio'],
+          title: 'Rincón de regalos por menos de 20 €',
+          text: 'Junto a la caja, con las bolsas de regalo a mano.',
+          tags: ['tienda'],
         },
         { title: 'Resumen semanal por correo', tags: ['gestión'] },
-        { title: 'Escanear tickets y extraer el importe', tags: ['gastos'] },
-        { title: 'Atajos de teclado para todo', tags: ['ux'] },
+        { title: 'Colaborar con la floristería de enfrente', tags: ['marketing'] },
+        { title: 'Abrir los domingos de diciembre', tags: ['horario'] },
       ],
       now,
     ),
@@ -394,6 +438,10 @@ export function buildCatalog(now: Date, today: DateOnly) {
   ];
 
   const lists = [films, series, shopping, tasks, board, ideas];
+  for (const list of lists) {
+    const labels = labelsOf(items.filter((item) => item.listId.equals(list._id)));
+    if (labels.length) list.labels = labels;
+  }
 
   return {
     lists,

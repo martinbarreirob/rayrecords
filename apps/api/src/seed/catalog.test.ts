@@ -34,6 +34,15 @@ describe('buildCatalog', () => {
       ).toBe(true);
   });
 
+  it('keeps a coloured label for every tag of a list', () => {
+    const { lists, items } = catalog();
+    for (const list of lists) {
+      const tags = new Set(items.filter((i) => i.listId.equals(list._id)).flatMap((i) => i.tags));
+      expect(new Set((list.labels ?? []).map((label) => label.name))).toEqual(tags);
+      expect(ListSchema.shape.labels.safeParse(list.labels).success, list.name).toBe(true);
+    }
+  });
+
   it('writes a history entry for every item, and the moves of a card end in its column', () => {
     const { lists, items, history } = catalog();
     for (const item of items) {

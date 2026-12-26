@@ -1,4 +1,12 @@
-import { DEFAULT_TIME_ZONE, DEFAULT_VAT_RATE, addDays, todayIn } from '@rayrecords/shared';
+import {
+  DEFAULT_TIME_ZONE,
+  DEFAULT_VAT_RATE,
+  addDays,
+  nextNumber,
+  numberRange,
+  numberingYear,
+  todayIn,
+} from '@rayrecords/shared';
 import type { StockCategory, TicketCustomer, VatRate } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import type {
@@ -70,8 +78,8 @@ const DELIVERY_DAYS_AGO = 35;
 const RESTOCK_DAYS_AGO = [18, 12, 7, 3] as const;
 const RESTOCK_WEIGHT = 7;
 
-/** The products that are not sold at the general rate: a gift card carries no VAT when sold. */
-const VAT_RATES_BY_SKU: Record<string, VatRate> = { 'REG-025': 0 };
+/** The products that are not sold at the general rate: books carry the lowest one. */
+const VAT_RATES_BY_SKU: Record<string, VatRate> = { 'LIB-001': 4 };
 
 /** Who asked for an invoice (fictional): one ticket in every `INVOICE_EVERY` is made out to them. */
 const INVOICE_EVERY = 9;
@@ -136,7 +144,7 @@ const ROWS: Row[] = [
   ['Top de tirantes', 'ROP-009', 'Ropa', 3, 5, 1290, 6],
   ['Abrigo de paño', 'ROP-010', 'Ropa', 0, 1, 12900, 0],
   // No category
-  ['Tarjeta regalo 25 €', 'REG-025', null, 50, 0, 2500, 2],
+  ['Libro «Vestir sin prisa»', 'LIB-001', null, 50, 0, 2500, 2],
   ['Bolsa de regalo', 'REG-BOL', null, 80, 15, 150, 5],
 ];
 
@@ -283,18 +291,10 @@ export function buildStock(now: Date, rng: Rng): SeededStock {
       sold.set(product, quantity);
     }
     if (!sold.size) continue;
-    const lines = [...sold].map(([product, quantity]) => ({
-      productId: product._id,
-      name: product.name,
-      ...(product.sku !== undefined && { sku: product.sku }),
-      quantity,
-      unitPriceCents: product.priceCents,
-      unitCostCents: product.costCents ?? 0,
-      vatRate: product.vatRate ?? DEFAULT_VAT_RATE,
-    }));
+    const lines = [...sold].map(([product, quantity]) => ticketLine(product, quantity));
     tickets.push({
       _id: new ObjectId(),
-      number: tickets.length + 1,
+      number: seedNumber(tickets, createdAt),
       lines,
       totalCents: lines.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0),
       // By position, not by chance, so the sales stay the same.
@@ -316,6 +316,27 @@ export function buildStock(now: Date, rng: Rng): SeededStock {
  */
 function unitCost(priceCents: number, index: number): number {
   return Math.round((priceCents * (30 + ((index * 7) % 36))) / 100);
+}
+
+/** Units of a product as a ticket keeps them. */
+export function ticketLine(product: ProductDoc, quantity: number): TicketDoc['lines'][number] {
+  return {
+    productId: product._id,
+    name: product.name,
+    ...(product.sku !== undefined && { sku: product.sku }),
+    quantity,
+    unitPriceCents: product.priceCents,
+    unitCostCents: product.costCents ?? 0,
+    vatRate: product.vatRate ?? DEFAULT_VAT_RATE,
+  };
+}
+
+/** The next number of a series on a day: each year starts at 1, as the till numbers them. */
+export function seedNumber(made: readonly Pick<TicketDoc, 'number'>[], at: Date): number {
+  const year = numberingYear(at);
+  const { after, before } = numberRange(year);
+  const numbers = made.map(({ number }) => number).filter((n) => n > after && n < before);
+  return nextNumber(numbers.length ? Math.max(...numbers) : null, year);
 }
 
 /** A moment within shop hours on one of the last days, never after `now`. */

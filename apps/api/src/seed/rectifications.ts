@@ -1,6 +1,7 @@
 import { RECTIFICATION_SERIES } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import type { CashCloseDoc, ProductDoc, TicketDoc } from '../db/documents';
+import { seedNumber } from './stock';
 
 /**
  * The rectifying invoices of the demo, made today after the last close so the open till has them:
@@ -37,9 +38,10 @@ export function buildRectifications(
     const totalCents =
       made.lines.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0) -
       returns.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0);
+    const createdAt = momentAfter(original, rectifications.length);
     const doc: TicketDoc = {
       _id: new ObjectId(),
-      number: rectifications.length + 1,
+      number: seedNumber(rectifications, createdAt),
       series: RECTIFICATION_SERIES,
       lines: made.lines,
       totalCents,
@@ -51,7 +53,7 @@ export function buildRectifications(
       },
       ...(original.customer && { customer: original.customer }),
       ...(totalCents !== 0 && { payment }),
-      createdAt: momentAfter(original, rectifications.length),
+      createdAt,
     };
     // What came off the original counts as given back on it, and it lists its rectification.
     for (const ret of returns) {

@@ -15,6 +15,7 @@ import { buildRectifications } from './rectifications';
 import { buildRestaurant } from './restaurant';
 import { createRng } from './rng';
 import { buildStock } from './stock';
+import { buildVouchers } from './vouchers';
 import { generateCheckingTransactions, withRunningBalance } from './transactions';
 
 export interface SeedCounts {
@@ -33,6 +34,7 @@ export interface SeedCounts {
   tickets: number;
   invoices: number;
   rectifications: number;
+  vouchers: number;
   cashCloses: number;
   cashMovements: number;
   accounts: number;
@@ -67,6 +69,8 @@ export async function seedData(c: Collections, now = new Date()): Promise<SeedCo
   // Stock, sales and tickets (its own generator, so it does not shift the transactions)
   const stock = buildStock(now, createRng(2026));
   const { tickets } = stock;
+  // Gift vouchers, an exchange, services, a void: what a till does besides selling.
+  const vouchers = buildVouchers(stock, now);
   // The till: a close per past day of sales (it marks their tickets), today's left open.
   const cash = buildCash(tickets, now);
   // A few rectifying invoices today, one of them of a ticket an older close took in.
@@ -76,6 +80,7 @@ export async function seedData(c: Collections, now = new Date()): Promise<SeedCo
   await c.manufacturers.insertMany(stock.manufacturers);
   await c.purchases.insertMany(stock.purchases);
   await c.tickets.insertMany([...tickets, ...rectifications]);
+  await c.vouchers.insertMany(vouchers);
   if (cash.closes.length) await c.cashCloses.insertMany(cash.closes);
   await c.cashMovements.insertMany(cash.movements);
 
@@ -143,6 +148,7 @@ export async function seedData(c: Collections, now = new Date()): Promise<SeedCo
     tickets: tickets.length,
     invoices: tickets.filter((ticket) => ticket.customer).length,
     rectifications: rectifications.length,
+    vouchers: vouchers.length,
     cashCloses: cash.closes.length,
     cashMovements: cash.movements.length,
     accounts: 1,
@@ -176,6 +182,7 @@ export function formatSeedCounts(n: SeedCounts): string {
     `  manufacturers: ${n.manufacturers}`,
     `  purchases:     ${n.purchases}`,
     `  tickets:       ${n.tickets} (${n.invoices} with an invoice, ${n.rectifications} rectifying invoices)`,
+    `  vouchers:      ${n.vouchers} (gift, exchange and compensation)`,
     `  cash closes:   ${n.cashCloses} (with ${n.cashMovements} cash movements)`,
     `  accounts:      ${n.accounts}`,
     `  transactions:  ${n.transactions}`,
