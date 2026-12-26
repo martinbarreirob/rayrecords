@@ -32,10 +32,10 @@ export function longDay(day: string): string {
 
 /**
  * Change against the period before, as a whole percentage. `null` when there is nothing to
- * compare with (no sales before): a percentage over zero would say nothing.
+ * compare with (nothing before, or less than nothing): a percentage over that would say nothing.
  */
 export function changePercent(current: number, previous: number): number | null {
-  if (previous === 0) return null;
+  if (previous <= 0) return null;
   return Math.round(((current - previous) / previous) * 100);
 }
 
@@ -47,17 +47,17 @@ export function changeLabel(current: number, previous: number, days: number): st
   return `${sign}${Math.abs(change)} % frente a los ${days} días anteriores`;
 }
 
-/** The sales without their VAT: what the shop really takes in. */
+/** The goods sold without their VAT, however they were paid: what the shop earns from them. */
 export function netSales(totals: SalesTotals): number {
-  return totals.totalCents - totals.vatCents;
+  return totals.goodsCents - totals.vatCents;
 }
 
-/** What the sales left once their VAT was set aside and the units were paid for. */
+/** What the goods sold left once their VAT was set aside and the units were paid for. */
 export function profitOf(totals: SalesTotals): number {
   return netSales(totals) - totals.costCents;
 }
 
-/** Profit as a whole percentage of the sales without VAT; `null` when nothing was sold. */
+/** Profit as a whole percentage of the goods without VAT; `null` when none was sold. */
 export function marginPercent(totals: SalesTotals): number | null {
   const net = netSales(totals);
   return net === 0 ? null : Math.round((profitOf(totals) / net) * 100);

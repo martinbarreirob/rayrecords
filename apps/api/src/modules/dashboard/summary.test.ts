@@ -1,3 +1,4 @@
+import { DashboardSchema } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import type { ProductDoc, TicketDoc } from '../../db/documents';
@@ -183,6 +184,7 @@ describe('summarize', () => {
     expect(blank.days).toHaveLength(30);
     expect(blank.totals).toEqual({
       totalCents: 0,
+      goodsCents: 0,
       vatCents: 0,
       costCents: 0,
       tickets: 0,
@@ -245,6 +247,26 @@ describe('summarize: exchanges', () => {
   }
 
   const only = (restock: boolean) => summarize([exchange(restock)], products, 7, ZONE, NOW);
+
+  it('can be shown when more was given back than sold, with no best seller below zero', () => {
+    const refund = { ...exchange(true), lines: [], totalCents: -water.priceCents };
+    const result = summarize([refund], products, 7, ZONE, NOW);
+    expect(DashboardSchema.safeParse(result).success).toBe(true);
+    expect(result.today).toMatchObject({ totalCents: -water.priceCents, units: -1 });
+    expect(result.topProducts).toEqual([]);
+    expect(result.topStock).toEqual([]);
+  });
+
+  it('keeps the goods apart from the sales when a gift voucher paid them', () => {
+    const sold = ticket('2026-11-19T09:00:00.000Z', [[coffee, 1]]);
+    const amountCents = sold.totalCents;
+    const paid = {
+      ...sold,
+      voucherPaid: { code: 'VL-AAAAAA', amountCents, balanceCents: 0, gift: true as const },
+    };
+    const { totals } = summarize([paid], products, 7, ZONE, NOW);
+    expect(totals).toMatchObject({ totalCents: 0, goodsCents: amountCents });
+  });
 
   it('counts the money and the units net of what came back', () => {
     const { totals } = only(true);

@@ -5,16 +5,19 @@ import { Cents, DateOnlySchema, IsoDateTime, ObjectIdString } from './common';
 const Count = z.number().int().nonnegative();
 
 /**
- * What was sold over some span: money (VAT included), the VAT inside it, what those units cost the
- * business (before VAT), number of tickets and units. The profit is
- * `totalCents - vatCents - costCents`.
+ * What was sold over some span: money (VAT included), number of tickets and units. `totalCents`
+ * counts a gift voucher the day it is charged; `goodsCents` is what the goods that left are worth,
+ * however they were paid, and `vatCents` (the VAT inside it) and `costCents` (what those units cost
+ * the business, before VAT) go with it: the profit is `goodsCents - vatCents - costCents`. All of
+ * them can be below zero, on a day with more given back than sold.
  */
 export const SalesTotalsSchema = z.object({
-  totalCents: Cents.nonnegative(),
-  vatCents: Cents.nonnegative(),
-  costCents: Cents.nonnegative(),
+  totalCents: Cents,
+  goodsCents: Cents,
+  vatCents: Cents,
+  costCents: Cents,
   tickets: Count,
-  units: Count,
+  units: z.number().int(),
 });
 export type SalesTotals = z.infer<typeof SalesTotalsSchema>;
 
@@ -48,23 +51,26 @@ export const DashboardSchema = z.object({
       /** The product's current category; `null` when it has none or was deleted. */
       categoryId: ObjectIdString.nullable(),
       units: Count,
-      totalCents: Cents.nonnegative(),
+      totalCents: Cents,
     }),
   ),
-  /** Sales of the period by the product's current category; `null` gathers the rest. */
+  /**
+   * Sales of the period by the product's current category; `null` gathers the rest. Below zero when
+   * more was given back than sold.
+   */
   categories: z.array(
     z.object({
       categoryId: ObjectIdString.nullable(),
-      units: Count,
-      totalCents: Cents.nonnegative(),
+      units: z.number().int(),
+      totalCents: Cents,
     }),
   ),
   /** Sales of the period by the product's current manufacturer; `null` gathers the rest. */
   manufacturers: z.array(
     z.object({
       manufacturerId: ObjectIdString.nullable(),
-      units: Count,
-      totalCents: Cents.nonnegative(),
+      units: z.number().int(),
+      totalCents: Cents,
     }),
   ),
   /** What was bought in the period: number of purchases, units and amount with VAT. */

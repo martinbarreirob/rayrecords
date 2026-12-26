@@ -18,6 +18,7 @@ const LOW_STOCK = 8;
 
 const empty = (): SalesTotals => ({
   totalCents: 0,
+  goodsCents: 0,
   vatCents: 0,
   costCents: 0,
   tickets: 0,
@@ -64,6 +65,7 @@ function totalsOf(ticket: TicketDoc, productById: ReadonlyMap<string, ProductDoc
   return {
     // A gift voucher is a sale the day it is sold; its VAT and the cost of the goods come when spent.
     totalCents: ticketSoldCents(ticket),
+    goodsCents: ticket.totalCents,
     vatCents: vatOf(ticket),
     costCents: soldCost - restockedCost,
     tickets: 1,
@@ -73,6 +75,7 @@ function totalsOf(ticket: TicketDoc, productById: ReadonlyMap<string, ProductDoc
 
 function add(totals: SalesTotals, part: SalesTotals): void {
   totals.totalCents += part.totalCents;
+  totals.goodsCents += part.goodsCents;
   totals.vatCents += part.vatCents;
   totals.costCents += part.costCents;
   totals.tickets += part.tickets;
@@ -173,7 +176,9 @@ export function summarize(
     totals,
     previous,
     today: byDay.get(to)!,
+    // One given back more than sold in the period is no best seller.
     topProducts: [...sold]
+      .filter(([, product]) => product.units > 0)
       .map(([productId, product]) => ({
         productId,
         ...product,
@@ -210,7 +215,7 @@ export function summarize(
     topStock: [...sold]
       .flatMap(([id, item]) => {
         const product = productById.get(id);
-        return product && !product.noStock
+        return product && !product.noStock && item.units > 0
           ? [{ product, units: item.units, totalCents: item.totalCents }]
           : [];
       })

@@ -21,6 +21,7 @@ import {
 const day = (date: string, totalCents: number): Dashboard['days'][number] => ({
   date,
   totalCents,
+  goodsCents: totalCents,
   vatCents: 0,
   costCents: 0,
   tickets: totalCents ? 1 : 0,
@@ -59,6 +60,7 @@ describe('change against the period before', () => {
     expect(changeLabel(75, 100, 7)).toBe('−25 % frente a los 7 días anteriores');
     expect(changeLabel(100, 100, 7)).toBe('0 % frente a los 7 días anteriores');
     expect(changeLabel(100, 0, 7)).toBe('Sin datos anteriores');
+    expect(changeLabel(100, -50, 7)).toBe('Sin datos anteriores');
     expect(changeLabel(0, 0, 7)).toBe('Sin ventas todavía');
   });
 });
@@ -66,11 +68,25 @@ describe('change against the period before', () => {
 describe('averageTicket', () => {
   it('divides the money by the tickets, and is 0 with none', () => {
     expect(
-      averageTicket({ totalCents: 1000, vatCents: 0, costCents: 0, tickets: 3, units: 9 }),
+      averageTicket({
+        totalCents: 1000,
+        goodsCents: 1000,
+        vatCents: 0,
+        costCents: 0,
+        tickets: 3,
+        units: 9,
+      }),
     ).toBe(333);
-    expect(averageTicket({ totalCents: 0, vatCents: 0, costCents: 0, tickets: 0, units: 0 })).toBe(
-      0,
-    );
+    expect(
+      averageTicket({
+        totalCents: 0,
+        goodsCents: 0,
+        vatCents: 0,
+        costCents: 0,
+        tickets: 0,
+        units: 0,
+      }),
+    ).toBe(0);
   });
 });
 
@@ -188,20 +204,48 @@ describe('stockSlices', () => {
 
 describe('profit', () => {
   it('is what the sales left after the cost, and its share of the sales', () => {
-    const totals = { totalCents: 5000, vatCents: 0, costCents: 1900, tickets: 3, units: 7 };
+    const totals = {
+      totalCents: 5000,
+      goodsCents: 5000,
+      vatCents: 0,
+      costCents: 1900,
+      tickets: 3,
+      units: 7,
+    };
     expect(profitOf(totals)).toBe(3100);
     expect(marginPercent(totals)).toBe(62);
   });
 
   it('sets the VAT of the sales aside before working out the profit and the margin', () => {
-    const totals = { totalCents: 12100, vatCents: 2100, costCents: 6000, tickets: 2, units: 4 };
+    const totals = {
+      totalCents: 12100,
+      goodsCents: 12100,
+      vatCents: 2100,
+      costCents: 6000,
+      tickets: 2,
+      units: 4,
+    };
     expect(netSales(totals)).toBe(10000);
     expect(profitOf(totals)).toBe(4000);
     expect(marginPercent(totals)).toBe(40);
   });
 
+  it('goes by the goods sold, however they were paid, and not by the gift vouchers', () => {
+    // 50 € of vouchers sold, and 12,10 € of goods paid with one of another day.
+    const totals = {
+      totalCents: 5000,
+      goodsCents: 1210,
+      vatCents: 210,
+      costCents: 500,
+      tickets: 2,
+      units: 1,
+    };
+    expect(profitOf(totals)).toBe(500);
+    expect(marginPercent(totals)).toBe(50);
+  });
+
   it('has no margin when nothing was sold', () => {
-    const none = { totalCents: 0, vatCents: 0, costCents: 0, tickets: 0, units: 0 };
+    const none = { totalCents: 0, goodsCents: 0, vatCents: 0, costCents: 0, tickets: 0, units: 0 };
     expect(profitOf(none)).toBe(0);
     expect(marginPercent(none)).toBeNull();
   });
