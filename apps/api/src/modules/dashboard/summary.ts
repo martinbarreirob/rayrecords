@@ -3,7 +3,7 @@ import {
   addDays,
   stockLevel,
   ticketAmountCents,
-  ticketSoldCents,
+  ticketSalesCents,
   todayIn,
   vatBreakdown,
   type Dashboard,
@@ -63,8 +63,8 @@ function totalsOf(ticket: TicketDoc, productById: ReadonlyMap<string, ProductDoc
     .filter((line) => line.restock)
     .reduce((sum, line) => sum + costOf(line, productById), 0);
   return {
-    // A gift voucher is a sale the day it is sold; its VAT and the cost of the goods come when spent.
-    totalCents: ticketSoldCents(ticket),
+    // As the till counts it; the VAT and the cost go with the goods, however they were paid.
+    totalCents: ticketSalesCents(ticket),
     goodsCents: ticket.totalCents,
     vatCents: vatOf(ticket),
     costCents: soldCost - restockedCost,

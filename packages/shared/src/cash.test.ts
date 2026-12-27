@@ -15,6 +15,7 @@ import {
   ticketPayment,
   ticketState,
   ticketDueCents,
+  ticketSalesCents,
   isRefund,
   VOID_REASONS,
   VOID_REASON_LABELS,
@@ -296,6 +297,27 @@ describe('rectifications in the till', () => {
     expect(expectedCashCents(1000, totals.cashCents, { inCents: 0, outCents: 0 })).toBe(1700);
     // The VAT is net of what the rectifications took off.
     expect(totals.vat.reduce((sum, row) => sum + row.totalCents, 0)).toBe(1500);
+  });
+
+  it('says what each ticket sold exactly as the close that takes it in', () => {
+    const paid = (kind: object) => ({
+      voucherPaid: { code: 'VL-AAAAAA', amountCents: 1000, balanceCents: 0, ...kind },
+    });
+    const cases: [Partial<Ticket>, number][] = [
+      [{}, 1000],
+      [paid({}), 1000],
+      [paid({ compensation: true }), 0],
+      [paid({ gift: true }), 0],
+      [{ ...paid({ compensation: true }), totalCents: 1500 }, 500],
+      [{ giftVouchers: [{ code: 'VL-BBBBBB', amountCents: 3000, expiresAt: null }] }, 4000],
+      // An exchange that leaves a voucher, and a refund.
+      [{ totalCents: -500 }, 0],
+      [{ totalCents: -500, series: 'R', payment: 'cash' }, -500],
+    ];
+    for (const [extra, sold] of cases) {
+      expect(ticketSalesCents(ticket(1, extra))).toBe(sold);
+      expect(salesCents(cashTotals([ticket(1, extra)]))).toBe(sold);
+    }
   });
 
   it('charges a rectification above zero as a sale', () => {

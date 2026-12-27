@@ -7,7 +7,7 @@ import {
   giftVouchersCents,
   salesCents,
   voucherPaidSplit,
-  ticketDueCents,
+  ticketSalesCents,
   ticketVatRows,
   type CashClose,
   type CashVatRow,
@@ -44,15 +44,6 @@ export function isInvoice(
 ): boolean {
   if (ticket.series === RECTIFICATION_SERIES) return true;
   return !!ticket.customer && ticket.lines.length + (ticket.returns?.length ?? 0) > 0;
-}
-
-/**
- * What a ticket adds to what the till sold, as the closes count it (`salesCents`): what it took in
- * cash or by card plus what an ordinary voucher paid; a compensation voucher is not a sale, and a
- * gift voucher was one already, the day it was sold.
- */
-export function ticketSalesCents(ticket: ExportTicket): number {
-  return ticketDueCents(ticket) + voucherPaidSplit(ticket).voucherPaidCents;
 }
 
 /** What part of the sales of an invoice it invoices: the gift vouchers sold with it are not on it. */

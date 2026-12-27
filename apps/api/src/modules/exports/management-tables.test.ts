@@ -1,4 +1,4 @@
-import type { CashClose } from '@rayrecords/shared';
+import { ticketSalesCents, type CashClose } from '@rayrecords/shared';
 import { describe, expect, it } from 'vitest';
 import {
   addTicket,
@@ -8,7 +8,6 @@ import {
   managementChecks,
   managementFigures,
   newAccumulator,
-  ticketSalesCents,
   ticketsFooter,
   vatSummaryTable,
   type ExportTicketWithParty,

@@ -172,6 +172,15 @@ describe('totals and labels', () => {
     expect(countedTickets(mixed)).toEqual(rest);
   });
 
+  it('adds what the till counts as sold, so nothing for what a compensation paid', () => {
+    const [first, ...rest] = tickets;
+    const amountCents = first!.totalCents;
+    const voucherPaid = { code: 'VL-AAAAAA', amountCents, balanceCents: 0 };
+    const mixed = [{ ...first!, voucherPaid: { ...voucherPaid, compensation: true as const } }];
+    expect(ticketsTotal([...mixed, ...rest])).toBe(ticketsTotal(rest));
+    expect(ticketsTotal([{ ...first!, voucherPaid }])).toBe(amountCents);
+  });
+
   it('says unit or units', () => {
     expect(unitsLabel(1)).toBe('1 unidad');
     expect(unitsLabel(4)).toBe('4 unidades');

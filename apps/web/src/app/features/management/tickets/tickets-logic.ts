@@ -11,7 +11,7 @@ import {
   ticketNumbersNamed,
   giftVouchersCents,
   voucherPaidSplit,
-  ticketSoldCents,
+  ticketSalesCents,
   expiryAfter,
   rectifyBlock,
   ticketAmountCents,
@@ -117,11 +117,11 @@ export function filterTickets<T extends Ticket>(tickets: readonly T[], query: st
 }
 
 /**
- * What the tickets add up to; a voided one counts for nothing. A gift voucher
- * counts on the ticket that sold it, not on the one it pays for.
+ * What the tickets sold, as the till counts it (`ticketSalesCents`); a voided one counts for
+ * nothing.
  */
 export function ticketsTotal(tickets: readonly Ticket[]): number {
-  return tickets.reduce((sum, ticket) => sum + (ticket.voidedAt ? 0 : ticketSoldCents(ticket)), 0);
+  return tickets.reduce((sum, ticket) => sum + (ticket.voidedAt ? 0 : ticketSalesCents(ticket)), 0);
 }
 
 /** What the gift vouchers sold with the tickets add up to, voided tickets apart. */

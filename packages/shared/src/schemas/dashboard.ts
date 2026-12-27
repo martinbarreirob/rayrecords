@@ -6,7 +6,7 @@ const Count = z.number().int().nonnegative();
 
 /**
  * What was sold over some span: money (VAT included), number of tickets and units. `totalCents`
- * counts a gift voucher the day it is charged; `goodsCents` is what the goods that left are worth,
+ * is what the till counts as sales (`ticketSalesCents`); `goodsCents` is what the goods that left are worth,
  * however they were paid, and `vatCents` (the VAT inside it) and `costCents` (what those units cost
  * the business, before VAT) go with it: the profit is `goodsCents - vatCents - costCents`. All of
  * them can be below zero, on a day with more given back than sold.

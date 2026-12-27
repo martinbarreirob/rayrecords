@@ -249,7 +249,12 @@ describe('summarize: exchanges', () => {
   const only = (restock: boolean) => summarize([exchange(restock)], products, 7, ZONE, NOW);
 
   it('can be shown when more was given back than sold, with no best seller below zero', () => {
-    const refund = { ...exchange(true), lines: [], totalCents: -water.priceCents };
+    const refund = {
+      ...exchange(true),
+      lines: [],
+      totalCents: -water.priceCents,
+      payment: 'cash' as const,
+    };
     const result = summarize([refund], products, 7, ZONE, NOW);
     expect(DashboardSchema.safeParse(result).success).toBe(true);
     expect(result.today).toMatchObject({ totalCents: -water.priceCents, units: -1 });
@@ -266,6 +271,18 @@ describe('summarize: exchanges', () => {
     };
     const { totals } = summarize([paid], products, 7, ZONE, NOW);
     expect(totals).toMatchObject({ totalCents: 0, goodsCents: amountCents });
+  });
+
+  it('sells what the till says: nothing for a compensation or an exchange that leaves a voucher', () => {
+    const sold = ticket('2026-11-19T09:00:00.000Z', [[coffee, 1]]);
+    const amountCents = sold.totalCents;
+    const compensated = {
+      ...sold,
+      voucherPaid: { code: 'VL-AAAAAA', amountCents, balanceCents: 0, compensation: true as const },
+    };
+    const left = { ...exchange(true), lines: [], totalCents: -water.priceCents };
+    const { totals } = summarize([compensated, left], products, 7, ZONE, NOW);
+    expect(totals.totalCents).toBe(0);
   });
 
   it('counts the money and the units net of what came back', () => {

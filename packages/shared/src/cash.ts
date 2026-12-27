@@ -131,16 +131,6 @@ export function voucherPaidSplit(ticket: {
 }
 
 /**
- * What a ticket adds to the sales of its day: its goods plus the gift vouchers sold with them,
- * minus what gift vouchers paid of it, so each euro is counted once, when it is charged.
- */
-export function ticketSoldCents(
-  ticket: Parameters<typeof ticketAmountCents>[0] & Parameters<typeof voucherPaidSplit>[0],
-): number {
-  return ticketAmountCents(ticket) - voucherPaidSplit(ticket).giftPaidCents;
-}
-
-/**
  * What is paid in the till: the total minus what a voucher paid, plus the gift vouchers sold (a
  * voucher never pays for those). Below zero only on a refund: a
  * rectifying invoice worth less than what it corrects, whose `payment` says how the money went
@@ -155,6 +145,18 @@ export function ticketDueCents(ticket: {
 }): number {
   const due = ticketAmountCents(ticket) - (ticket.voucherPaid?.amountCents ?? 0);
   return due < 0 && ticket.payment ? due : Math.max(0, due);
+}
+
+/**
+ * What a ticket adds to the sales, as the till counts them (`salesCents` of its close is the sum of
+ * these): what it took in cash or by card plus what an ordinary voucher paid. A compensation
+ * voucher is not a sale, and a gift voucher was one already, the day it was sold; an exchange that
+ * leaves a voucher adds nothing. The dashboard, Tickets and the exports all go by it.
+ */
+export function ticketSalesCents(
+  ticket: Parameters<typeof ticketDueCents>[0] & Parameters<typeof voucherPaidSplit>[0],
+): number {
+  return ticketDueCents(ticket) + voucherPaidSplit(ticket).voucherPaidCents;
 }
 
 /** Whether the ticket gave money back (a refunding rectification): `ticketDueCents` below zero. */
