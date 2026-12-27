@@ -1,0 +1,219 @@
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { APPOINTMENT_STATUS_LABELS, type PublicAppointment } from '@rayrecords/shared';
+import { ApiClient } from '../../core/api/api-client';
+import { apiErrorCode, apiErrorMessage } from '../../core/api/errors';
+import { bookedUrl } from '../../core/api/http-api-client';
+import { formatCents, formatDateTime } from '../../core/format';
+import { Icon } from '../../core/ui/icon';
+import { durationLabel } from '../appointments/agenda-logic';
+import { longDayLabel } from '../restaurant/reservations-logic';
+
+/** A client's own appointment, by the private link of their email: its data and how to cancel it. */
+@Component({
+  selector: 'app-booked-page',
+  imports: [Icon, RouterLink],
+  styles: `
+    @use './booking' as booking;
+
+    @include booking.frame;
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--space-2) var(--space-4);
+      margin: 0;
+    }
+
+    dt {
+      color: var(--muted);
+    }
+
+    dd {
+      margin: 0;
+      font-weight: 500;
+
+      &::first-letter {
+        text-transform: uppercase;
+      }
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+  `,
+  template: `
+    <div class="booking">
+      @switch (state()) {
+        @case ('loading') {
+          <p class="muted" role="status">Cargando tu cita…</p>
+        }
+        @case ('missing') {
+          <h1>No encontramos esta cita</h1>
+          <p>Comprueba que has abierto el enlace entero del email.</p>
+        }
+        @case ('failed') {
+          <h1>No se ha podido abrir</h1>
+          <p>Revisa tu conexión y vuelve a cargar la página.</p>
+        }
+        @case ('ready') {
+          @let a = appointment()!;
+          <h1 role="status">{{ heading() }}</h1>
+          @if (nueva() && a.status !== 'cancelled') {
+            <p>
+              Te hemos enviado un email con estos datos. Guarda esta página o el email por si
+              necesitas cancelarla.
+            </p>
+          }
+          <section class="card" aria-label="Datos de la cita">
+            <dl>
+              <dt>Día</dt>
+              <dd>{{ longDay(a.date) }}</dd>
+              <dt>Hora</dt>
+              <dd class="num">{{ a.time }} ({{ duration(a.minutes) }})</dd>
+              <dt>Servicio</dt>
+              <dd>
+                {{ a.serviceName
+                }}{{ a.priceCents !== undefined ? ' · ' + price(a.priceCents) : '' }}
+              </dd>
+              <dt>Dónde</dt>
+              <dd>{{ a.businessName }}{{ a.address ? ', ' + a.address : '' }}</dd>
+              <dt>A nombre de</dt>
+              <dd>{{ a.name }}</dd>
+            </dl>
+            @if (error()) {
+              <p class="alert" role="alert">{{ error() }}</p>
+            }
+            <div class="actions">
+              @if (upcoming()) {
+                <a class="btn" [href]="calendarUrl()" download="cita.ics">
+                  <app-icon name="calendar-plus" /> Añadir al calendario
+                </a>
+              }
+              @if (a.phone) {
+                <a class="btn" [href]="'tel:' + a.phone.replaceAll(' ', '')">
+                  <app-icon name="phone" /> Llamar
+                </a>
+              }
+              @if (a.canCancel && !confirming()) {
+                <button type="button" class="btn ghost danger" (click)="confirming.set(true)">
+                  Cancelar la cita
+                </button>
+              }
+            </div>
+            @if (confirming()) {
+              <div role="group" aria-label="Confirmar la cancelación">
+                <p>¿Seguro que quieres cancelarla? La hora quedará libre para otra persona.</p>
+                <div class="actions" style="margin-top: var(--space-3)">
+                  <button type="button" class="btn" (click)="confirming.set(false)">
+                    No, mantenerla
+                  </button>
+                  <button
+                    type="button"
+                    class="btn danger"
+                    [disabled]="cancelling()"
+                    (click)="cancel()"
+                  >
+                    {{ cancelling() ? 'Cancelando…' : 'Sí, cancelar' }}
+                  </button>
+                </div>
+              </div>
+            } @else if (a.canCancel) {
+              <p class="muted">Puedes cancelarla aquí hasta el {{ until() }}.</p>
+            } @else if (upcoming()) {
+              <p class="muted">Ya no se puede cancelar online: llama al negocio.</p>
+            }
+          </section>
+          <a class="btn" [routerLink]="['/', '@' + slug()]">Pedir otra cita</a>
+        }
+      }
+      <p class="foot">Reservas con RayRecords</p>
+    </div>
+  `,
+})
+export class BookedPage {
+  private readonly api = inject(ApiClient);
+
+  readonly slug = input.required<string>();
+  readonly token = input.required<string>();
+  /** Set right after booking. */
+  readonly nueva = input<string>();
+
+  protected readonly duration = durationLabel;
+  protected readonly price = formatCents;
+  protected readonly longDay = longDayLabel;
+
+  protected readonly state = signal<'loading' | 'ready' | 'missing' | 'failed'>('loading');
+  protected readonly appointment = signal<PublicAppointment | null>(null);
+  protected readonly confirming = signal(false);
+  protected readonly cancelling = signal(false);
+  protected readonly error = signal('');
+
+  protected readonly heading = computed(() => {
+    switch (this.appointment()?.status) {
+      case 'confirmed':
+        return 'Tu cita está confirmada';
+      case 'pending':
+        return 'Tu cita está por confirmar';
+      case 'cancelled':
+        return 'Esta cita está cancelada';
+      default:
+        return `Tu cita: ${APPOINTMENT_STATUS_LABELS[this.appointment()!.status].toLowerCase()}`;
+    }
+  });
+  protected readonly upcoming = computed(() =>
+    ['pending', 'confirmed'].includes(this.appointment()?.status ?? ''),
+  );
+  protected readonly until = computed(() => formatDateTime(this.appointment()?.cancelUntil));
+  protected readonly calendarUrl = computed(
+    () => `${bookedUrl(this.slug(), this.token())}/calendar.ics`,
+  );
+
+  constructor() {
+    effect(() => {
+      const [slug, token] = [this.slug(), this.token()];
+      untracked(() => this.load(slug, token));
+    });
+  }
+
+  private load(slug: string, token: string): void {
+    this.state.set('loading');
+    this.api.bookedAppointment(slug, token).subscribe({
+      next: (appointment) => {
+        this.appointment.set(appointment);
+        this.state.set('ready');
+      },
+      error: (error: unknown) => {
+        const code = apiErrorCode(error);
+        // A link cut short does not even look like one.
+        this.state.set(code === 'not_found' || code === 'validation_error' ? 'missing' : 'failed');
+      },
+    });
+  }
+
+  protected cancel(): void {
+    if (this.cancelling()) return;
+    this.cancelling.set(true);
+    this.error.set('');
+    this.api.cancelBooked(this.slug(), this.token()).subscribe({
+      next: (appointment) => {
+        this.cancelling.set(false);
+        this.confirming.set(false);
+        this.appointment.set(appointment);
+      },
+      error: (error: unknown) => {
+        this.cancelling.set(false);
+        this.confirming.set(false);
+        this.error.set(apiErrorMessage(error, 'No se ha podido cancelar'));
+      },
+    });
+  }
+}

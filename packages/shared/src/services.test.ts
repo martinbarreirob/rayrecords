@@ -59,7 +59,7 @@ describe('servicesProblem', () => {
 
 describe('services helpers', () => {
   it('has exactly three services, each with a Spanish label and a description', () => {
-    expect(SERVICE_IDS).toEqual(['personal', 'management', 'restaurant']);
+    expect(SERVICE_IDS).toEqual(['personal', 'management', 'restaurant', 'appointments']);
     for (const id of SERVICE_IDS) {
       expect(SERVICE_LABELS[id]).toBeTruthy();
       expect(SERVICE_DESCRIPTIONS[id]).toBeTruthy();

@@ -22,7 +22,7 @@ Shortcut: `pnpm bootstrap` (install + Mongo + seed) the first time and `pnpm dev
 pnpm install
 pnpm dev:db      # MongoDB in Docker
 pnpm seed        # sample data in rayrecords_dev and a development user (see seed/user.ts)
-pnpm --filter @rayrecords/api create-user <username> [--prefix <prefix_>] [--services personal,restaurant]   # create a user or change its password (prompts); a prefix gives it collections of its own, like demo_; --services limits what it may use: personal, management, restaurant (default: all)
+pnpm --filter @rayrecords/api create-user <username> [--prefix <prefix_>] [--services personal,restaurant]   # create a user or change its password (prompts); a prefix gives it collections of its own, like demo_; --services limits what it may use: personal, management, restaurant, appointments (default: all)
 pnpm --filter @rayrecords/api set-role <username> <admin|user> [--services personal,management]   # change the role of an existing user (password and sessions untouched); --services replaces its services in the same step; demoting to user is refused if it would be left with none
 pnpm --filter @rayrecords/api create-demo             # the public demo user (demo / demo) with sample data in demo_* collections only
 pnpm --filter @rayrecords/api migrate-notes           # old daily notes -> cards (does not repeat if cards already exist; --force skips the check)
@@ -61,7 +61,7 @@ An environment variable wins over `apps/web/.env`. After changing the key, resta
 
 ### Deployment variables
 
-See `deploy/.env.example`: `GHCR_OWNER`, `TAG`, `BIND_ADDR`, `WEB_PORT`, `MONGO_URI`, `MONGO_DB`, `COMPOSE_FILE` and `MONGO_NETWORK`.
+See `deploy/.env.example`: `GHCR_OWNER`, `TAG`, `BIND_ADDR`, `WEB_PORT`, `MONGO_URI`, `MONGO_DB`, `COMPOSE_FILE` and `MONGO_NETWORK`; for the emails of the appointments, `MAIL_DRIVER`, `RESEND_API_KEY`, `MAIL_FROM` and `PUBLIC_URL`.
 
 ## Commands
 
@@ -105,6 +105,7 @@ apps/api/src/
     capture/           POST /api/capture
     calendar/          Items with a date in a range
     accounts/ expenses/   Accounts, CSV import, categorization and review queue (pure logic, with tests)
+    appointments/      The agenda and its settings (/api/appointments/*), the public booking (/api/book/*) and its emails
     restaurant/        Floor plans, settings, reservations and the planner endpoints (/api/restaurant/*)
   seed/                Seeder: catalog, generated transactions, seeded RNG
 
@@ -123,6 +124,8 @@ apps/web/src/app/
     capture/           Quick capture bar and preview
     palette/           Command palette
     lists/ notes/ calendar/ expenses/   One folder per screen, each with its own routes
+    appointments/      «Citas»: agenda, services, hours and public page
+    booking/           The public booking pages (/@slug), outside the session
     restaurant/        «Restauración»: plan editor (SVG canvas, store, pure canvas maths in plan-canvas-logic.ts), reservations, service, settings
 
 packages/shared/src/
@@ -131,6 +134,7 @@ packages/shared/src/
   capture/             parse.ts, price.ts, types.ts (+ tests)
   dates.ts · slug.ts   Utilities for calendar dates and slugs
   note-layout.ts       Pure geometry for the notes canvas (no Zod, safe for the web bundle)
+  appointments/        Free times, holds, schedule checks and page addresses (no Zod)
   restaurant/          Plan geometry and checks, combinations, distribution, table assignment, availability, layout suggestion (no Zod)
 ```
 
@@ -190,6 +194,7 @@ It also creates sample users to try services and the administration, each with c
 | `ana`    | `ana`    | `user` | personal               | `ana_`    | Personal only                                      |
 | `luis`   | `luis`   | `user` | management, restaurant | `luis_`   | The business services, with the sample restaurant  |
 | `carmen` | `carmen` | `user` | personal, restaurant   | `carmen_` | Full profile and an internal note: the one to edit |
+| `sara`   | `sara`   | `user` | appointments           | `sara_`   | A hair salon, with its page at `/@peluqueria-sara` |
 | `marta`  | `marta`  | `user` | management             | `marta_`  | Disabled account (cannot sign in)                  |
 | `jorge`  | `jorge`  | `user` | restaurant             | `jorge_`  | Temporary password: asks for a new one on sign-in  |
 

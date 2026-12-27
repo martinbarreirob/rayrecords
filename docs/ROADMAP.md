@@ -6,21 +6,21 @@ Legend: `[x]` done and verified · `[ ]` pending · **(decision)** something to 
 
 ## Summary
 
-| Phase | Content                                                                         | Status                   |
-| ----- | ------------------------------------------------------------------------------- | ------------------------ |
-| 1     | Skeleton: monorepo, shared contracts, parser, deployment, seeder, Angular shell | Done                     |
-| 2     | Authentication and API foundation                                               | Done                     |
-| 3     | Lists, items and notes, with quick capture wired up                             | Done                     |
-| 3b    | Notes as a free-form canvas: cards, groups, done cards hidden after 24 h        | Done (migration pending) |
-| 4     | Expenses and accounts                                                           | Done                     |
-| 5     | Calendar                                                                        | Done                     |
-| 6     | Aesthetics and token system                                                     | Done (license key unset) |
-| —     | User administration: roles, services, account security                          | Done                     |
-| —     | Restaurant: floor plan, reservations, table planner                             | Done (first version)     |
-| —     | Exports: one module, blocks per service (accountant first)                      | Phase 1 done             |
-| —     | Appointments: bookings and clients for clinics and salons (new service)         | Idea                     |
-| 7     | Production rollout and operations                                               | To do                    |
-| —     | Optional (passkeys, public demo, etc.)                                          | No date                  |
+| Phase | Content                                                                         | Status                           |
+| ----- | ------------------------------------------------------------------------------- | -------------------------------- |
+| 1     | Skeleton: monorepo, shared contracts, parser, deployment, seeder, Angular shell | Done                             |
+| 2     | Authentication and API foundation                                               | Done                             |
+| 3     | Lists, items and notes, with quick capture wired up                             | Done                             |
+| 3b    | Notes as a free-form canvas: cards, groups, done cards hidden after 24 h        | Done (migration pending)         |
+| 4     | Expenses and accounts                                                           | Done                             |
+| 5     | Calendar                                                                        | Done                             |
+| 6     | Aesthetics and token system                                                     | Done (license key unset)         |
+| —     | User administration: roles, services, account security                          | Done                             |
+| —     | Restaurant: floor plan, reservations, table planner                             | Done (first version)             |
+| —     | Exports: one module, blocks per service (accountant first)                      | Phase 1 done                     |
+| —     | Appointments: agenda and online booking for hair salons (new service)           | First version done, not released |
+| 7     | Production rollout and operations                                               | To do                            |
+| —     | Optional (passkeys, public demo, etc.)                                          | No date                          |
 
 Phases 1 to 6 are implemented end to end: API with integration tests, and screens with the final design. What remains is production rollout (phase 7) and the optional items.
 
@@ -234,17 +234,20 @@ One module for every service: period, formats (Excel, PDF, CSV), packaging (one 
 - [x] **(decision)** Libraries: `exceljs`, `pdfkit`, `archiver` (API only). To look at again for the desktop build.
 - [ ] **(decision, with the accountant)** The questions in [EXPORTS.md](EXPORTS.md) §2.5: VAT regime, summary layout, format or import template, purchases, vouchers, card totals.
 
-## Appointments area (new service, idea)
+## Appointments area (first version)
 
-A fourth service for businesses that work by appointment and keep a record of their clients: physiotherapists, dentists, hair salons, beauty, psychologists. Working names: service id `appointments`, label «Citas», area `/citas`. Not started; this section is the scope to agree before designing it.
+A fourth service, `appointments` («Citas», `/citas`), with a public booking page per business (`/@slug`). **Decided** (2026-12): it starts with hair salons, one professional. How it works in [APPOINTMENTS.md](APPOINTMENTS.md).
 
-- [ ] **(decision)** Name and scope: one service for all these trades, or a base («Citas») with presets per trade (clinic, salon). Its own service like `restaurant`, so a business can have it with or without `management`.
-- [ ] Agenda by professional and room or chair: day and week views, durations per service, breaks and opening hours, double-booking rules. The restaurant's availability and board logic are the closest thing to reuse.
-- [ ] Clients: record with contact, tax id for invoices, consents, visit history. Health data are a special category under the GDPR: access by role, no clinical notes in exports, retention and deletion rules.
-- [ ] Services catalogue: name, duration, price, VAT rate or exemption (health services are usually exempt, hair and beauty pay 21 %).
-- [ ] Charging: from the appointment to a ticket or an invoice, reusing the till of `management` when the business has it, or a light one of its own. Income tax withholding when invoicing a company.
-- [ ] Reminders (email or SMS) and no-show tracking; online booking later.
-- [ ] Exports: the `appointments` provider of the export module (agenda, attendance, income, invoices, clients).
+- [x] Phase 1, the agenda: services, weekly hours and exceptions, appointments by hand, blocks, statuses.
+- [x] Phase 2, the public page: booking with free times, confirmation and change emails, cancelling by private link, calendar file, limits against abuse.
+- [ ] **(before a real business)** Privacy notice with the legal data of each business, processing agreement, automatic deletion of old client data.
+- [ ] A Resend key of its own for RayRecords (it shares the account of another project).
+- [ ] Reminder the day before; WhatsApp or SMS.
+- [ ] Several professionals, with their own hours and logins.
+- [ ] Clients: record, consents, visit history. Clinics (physiotherapists, dentists) need more: health data are a special category under the GDPR.
+- [ ] Charging: from the appointment to a ticket, reusing the till of `management` when the business has it.
+- [ ] Exports: the `appointments` provider of the export module.
+- [ ] Idea: a directory of professionals inside RayRecords.
 
 ## User administration
 

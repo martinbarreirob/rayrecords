@@ -1,0 +1,161 @@
+<ng-template #walkInMenu>
+  <app-dropdown buttonClass="btn" align="end" label="Ocupar ahora, para alguien sin cita">
+    <ng-container trigger><app-icon name="clock" /> Ocupar ahora</ng-container>
+    <div panel class="dd-menu" role="menu">
+      @for (minutes of walkInMinutes; track minutes) {
+        <button type="button" class="dd-opt" role="menuitem" data-pick (click)="walkIn(minutes)">
+          {{ durationLabel(minutes) }}
+        </button>
+      }
+    </div>
+  </app-dropdown>
+</ng-template>
+
+<app-page-header title="Agenda" eyebrow="Citas" [hideEyebrowOnMobile]="true">
+  @if (!isPhone()) {
+    <div class="segmented" role="group" aria-label="Vista">
+      <button type="button" [attr.aria-pressed]="view() === 'day'" (click)="setView('day')">
+        Día
+      </button>
+      <button type="button" [attr.aria-pressed]="view() === 'week'" (click)="setView('week')">
+        Semana
+      </button>
+    </div>
+  }
+  <app-day-picker [value]="date()" [today]="today()" (valueChange)="date.set($event)" />
+  @if (!isPhone()) {
+    <ng-container [ngTemplateOutlet]="walkInMenu" />
+  }
+  <app-add-button label="Nueva cita" [iconOnMobile]="true" (pressed)="openNew()" />
+</app-page-header>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (settings()?.services?.length === 0) {
+  <p class="alert info">
+    Para dar citas hace falta al menos un servicio.
+    <a routerLink="/citas/servicios">Añade el primero</a>.
+  </p>
+}
+
+@if (isPhone() || pending().length > 0 || cancelledCount() > 0) {
+  <div class="toolbar">
+    @if (isPhone()) {
+      <ng-container [ngTemplateOutlet]="walkInMenu" />
+    }
+    @if (pending().length > 0) {
+      <button type="button" class="chip" (click)="dialog.set({ item: pending()[0]! })">
+        <span class="dot pending" aria-hidden="true"></span>
+        {{ pending().length }} por confirmar
+      </button>
+    }
+    @if (cancelledCount() > 0) {
+      <button
+        type="button"
+        class="chip"
+        [class.accent]="showCancelled()"
+        [attr.aria-pressed]="showCancelled()"
+        (click)="showCancelled.set(!showCancelled())"
+      >
+        Canceladas ({{ cancelledCount() }})
+      </button>
+    }
+  </div>
+}
+
+<div class="agenda" [class.week]="view() === 'week'" [attr.aria-busy]="loading()">
+  <div class="heads">
+    <span class="gutter"></span>
+    @for (column of columns(); track column.day) {
+      <div class="head" [class.today]="column.day === today()">
+        @if (view() === 'week') {
+          <button
+            type="button"
+            class="day-name"
+            [attr.aria-label]="'Ver ' + longDay(column.day)"
+            (click)="openDay(column.day)"
+          >
+            {{ shortDay(column.day) }}
+          </button>
+        } @else {
+          <strong class="day-name">{{ longDay(column.day) }}</strong>
+        }
+        @if (column.note) {
+          <span class="note">{{ column.note }}</span>
+        } @else if (column.open.length === 0) {
+          <span class="note">Cerrado</span>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="grid" [style.height.px]="gridHeight()">
+    <div class="gutter" aria-hidden="true">
+      @for (mark of marks(); track mark.label) {
+        <span class="mark num" [style.top.px]="mark.top">{{ mark.label }}</span>
+      }
+    </div>
+    @for (column of columns(); track column.day) {
+      <div
+        class="column"
+        role="group"
+        [attr.aria-label]="longDay(column.day)"
+        (click)="pressColumn($event, column.day)"
+      >
+        @for (stretch of column.open; track $index) {
+          <span class="open" [style.top.px]="stretch.top" [style.height.px]="stretch.height"></span>
+        }
+        @for (mark of marks(); track mark.label) {
+          <span class="line" [style.top.px]="mark.top"></span>
+        }
+        @for (p of column.placed; track p.item.id) {
+          <button
+            type="button"
+            class="item"
+            [class]="p.item.kind === 'block' ? 'block' : p.item.status"
+            [class.short]="p.height < 30"
+            [style.top.px]="p.top * px"
+            [style.height.px]="p.height * px - 2"
+            [style.left.%]="(p.lane * 100) / p.lanes"
+            [style.width.%]="100 / p.lanes"
+            [title]="
+              timeSpan(p.item) +
+              ' · ' +
+              itemTitle(p.item) +
+              (p.item.serviceName ? ' · ' + p.item.serviceName : '')
+            "
+            (click)="openItem($event, p.item)"
+          >
+            <span class="who">
+              @if (p.item.kind === 'appointment') {
+                <span class="dot" [class]="p.item.status" aria-hidden="true"></span>
+              }
+              <span class="name">{{ itemTitle(p.item) }}</span>
+              @if (p.item.emailFailed) {
+                <app-icon name="alert-circle" title="No se pudo enviar el email" />
+              }
+            </span>
+            <span class="what"
+              ><span class="num">{{ timeSpan(p.item) }}</span
+              >{{ p.item.serviceName ? ' · ' + p.item.serviceName : '' }}</span
+            >
+          </button>
+        }
+        @if (column.day === today() && nowTop() !== null) {
+          <span class="now" [style.top.px]="nowTop()" aria-hidden="true"></span>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+@if (dialog(); as draft) {
+  <app-appointment-dialog
+    [draft]="draft"
+    [services]="settings()?.services ?? []"
+    (saved)="saved($event)"
+    (closed)="dialog.set(null)"
+  />
+}

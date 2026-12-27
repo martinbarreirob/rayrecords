@@ -1,0 +1,44 @@
+// The frame the two public pages share: one column headed by the business.
+@mixin frame {
+  .booking {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    width: 100%;
+    max-width: 640px;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: var(--space-5) var(--space-4) var(--space-6);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-2xl);
+    line-height: 1.2;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .muted {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .btn {
+    min-height: var(--touch-target);
+  }
+
+  .foot {
+    margin-top: auto;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+}

@@ -7,7 +7,7 @@ import type {
   UserRole,
 } from '@rayrecords/shared';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
-import { buildApp } from '../app';
+import { buildApp, type AppOptions } from '../app';
 import { connectDatabase, type Database } from '../db/client';
 import { ensureIndexes } from '../db/indexes';
 import { SESSION_COOKIE } from '../modules/auth/sessions';
@@ -86,7 +86,9 @@ export function exactCount(cents: number): { valueCents: number; quantity: numbe
  * Tries to set up an integration environment against a real Mongo, in a temporary database dropped
  * on close. Returns `null` when no Mongo is reachable (tests are skipped with `describe.skipIf`).
  */
-export async function createHarness(): Promise<Harness | null> {
+export async function createHarness(
+  options: Pick<AppOptions, 'mailer'> = {},
+): Promise<Harness | null> {
   const dbName = `rayrecords_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   let database: Database;
   try {
@@ -98,7 +100,11 @@ export async function createHarness(): Promise<Harness | null> {
 
   await ensureIndexes(database.collections);
   await upsertUser(database.collections, 'martin', PASSWORD);
-  const app = await buildApp({ config: { nodeEnv: 'test', logLevel: 'silent' }, database });
+  const app = await buildApp({
+    config: { nodeEnv: 'test', logLevel: 'silent' },
+    database,
+    ...options,
+  });
 
   const login = (username: string, password: string, remoteAddress = freshAddress()) =>
     app.inject({

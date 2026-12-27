@@ -59,6 +59,11 @@ export const ROUTE_ACCESS: Readonly<Record<string, AccessRule>> = {
   // Restaurant: floor plans, reservations, the table planner and the restaurant settings.
   restaurant: ['restaurant'],
 
+  // Appointments: the agenda, its services and hours, and the settings of the public page.
+  appointments: ['appointments'],
+  // The public booking pages: every route is `config.public` and never uses the session.
+  book: 'open',
+
   // Exports, common to every service: any service that exports reaches them, and each request
   // is checked against the service it asks for (see `modules/exports/routes.ts`).
   exports: EXPORT_SERVICES,

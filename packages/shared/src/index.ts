@@ -52,3 +52,5 @@ export * from './capture/parse';
 export { extractPrice } from './capture/price';
 export * from './schemas/restaurant';
 export * from './restaurant';
+export * from './appointments';
+export * from './schemas/appointments';

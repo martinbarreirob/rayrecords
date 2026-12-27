@@ -1,12 +1,13 @@
 import type { Routes } from '@angular/router';
+import { bookingMatcher } from './features/booking/booking-matcher';
 import { authChildGuard, authGuard, guestGuard, homeGuard } from './core/auth/auth.guard';
 
 /**
  * One lazy-loaded section per feature module: the initial bundle only holds the shell and each
- * module is downloaded on first visit. Everything except `/login` and `/restablecer` requires a
- * session; `authChildGuard` also checks every address against the areas (`canVisit`): each section
- * requires its service (the administration, an admin). The root goes to the first section the
- * user may open.
+ * module is downloaded on first visit. Everything except `/login`, `/restablecer` and
+ * the booking pages (`/@…`) requires a session; `authChildGuard` also checks every address
+ * against the areas (`canVisit`): each section requires its service (the administration, an
+ * admin). The root goes to the first section the user may open.
  */
 export const routes: Routes = [
   {
@@ -21,6 +22,11 @@ export const routes: Routes = [
     title: 'Elegir contraseña · RayRecords',
     loadComponent: () =>
       import('./features/auth/reset-password-page').then((m) => m.ResetPasswordPage),
+  },
+  {
+    // Public: the booking page of a business (`/@barberia-pepe`) and a client's own appointment.
+    matcher: bookingMatcher,
+    loadChildren: () => import('./features/booking/booking.routes').then((m) => m.BOOKING_ROUTES),
   },
   {
     path: '',
@@ -59,6 +65,11 @@ export const routes: Routes = [
         path: 'restauracion',
         loadChildren: () =>
           import('./features/restaurant/restaurant.routes').then((m) => m.RESTAURANT_ROUTES),
+      },
+      {
+        path: 'citas',
+        loadChildren: () =>
+          import('./features/appointments/appointments.routes').then((m) => m.APPOINTMENT_ROUTES),
       },
       {
         path: 'cuenta',

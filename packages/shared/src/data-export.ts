@@ -133,6 +133,7 @@ export const EXPORT_SERVICE_WORDS: Readonly<Record<ServiceId, string>> = {
   personal: 'personal',
   management: 'gestion',
   restaurant: 'restauracion',
+  appointments: 'citas',
 };
 
 /** The most days one export spans, so it is generated on the spot (longer ones: phase 3). */

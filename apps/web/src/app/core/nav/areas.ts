@@ -1,15 +1,16 @@
 import type { ServiceId, User } from '@rayrecords/shared';
 
 /**
- * The app has four areas: the personal one (notes, lists, calendar, expenses; the personal
+ * The app has five areas: the personal one (notes, lists, calendar, expenses; the personal
  * service), the management one (dashboard, stock, sales, tickets...; the management service), the
- * restaurant (reservations, the service, the floor plan; the restaurant service) and the
- * administration (users and activity, admins only).
+ * restaurant (reservations, the service, the floor plan; the restaurant service), the appointments
+ * (the agenda and its public page; the appointments service) and the administration (users and
+ * activity, admins only).
  * The top bar shows the areas the user may use and the second bar the sections of the current one.
  * Pure data and functions, with no Angular and no Zod, so the shell can use them without cost.
  */
 
-export type AreaId = 'personal' | 'gestion' | 'restauracion' | 'admin';
+export type AreaId = 'personal' | 'gestion' | 'restauracion' | 'citas' | 'admin';
 
 /** What opens a section: one of the user's services, or being an admin. */
 export type SectionAccess = ServiceId | 'admin';
@@ -74,6 +75,18 @@ export const AREAS: readonly Area[] = [
       { label: 'Servicio', url: '/restauracion/servicio' },
       { label: 'Plano', url: '/restauracion/plano' },
       { label: 'Ajustes', url: '/restauracion/ajustes' },
+    ],
+  },
+  {
+    id: 'citas',
+    label: 'Citas',
+    home: '/citas/agenda',
+    access: 'appointments',
+    sections: [
+      { label: 'Agenda', url: '/citas/agenda' },
+      { label: 'Servicios', url: '/citas/servicios' },
+      { label: 'Horario', url: '/citas/horario' },
+      { label: 'Página pública', url: '/citas/pagina' },
     ],
   },
   {
@@ -165,6 +178,9 @@ export const MANAGEMENT_SECTIONS: readonly Section[] = areaById('gestion').secti
 
 /** The sections of the restaurant area (the restaurant service), for the palette. */
 export const RESTAURANT_SECTIONS: readonly Section[] = areaById('restauracion').sections;
+
+/** The sections of the appointments area, for the palette. */
+export const APPOINTMENT_SECTIONS: readonly Section[] = areaById('citas').sections;
 
 /** How a screen enters: from the side it lies on, or just fading in. */
 export type NavDirection = 'forward' | 'back' | 'fade';

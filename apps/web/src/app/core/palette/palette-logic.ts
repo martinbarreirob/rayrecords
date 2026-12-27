@@ -13,7 +13,13 @@ import {
   type Transaction,
 } from '@rayrecords/shared';
 import { formatCents } from '../format';
-import { MANAGEMENT_SECTIONS, RESTAURANT_SECTIONS, canVisit, type NavUser } from '../nav/areas';
+import {
+  APPOINTMENT_SECTIONS,
+  MANAGEMENT_SECTIONS,
+  RESTAURANT_SECTIONS,
+  canVisit,
+  type NavUser,
+} from '../nav/areas';
 import { GO_TARGETS, shortcutLabel, type GoKey } from './go-shortcuts';
 
 /**
@@ -27,7 +33,14 @@ export type PaletteKind =
 
 /** Type filter chips (Tab and Shift+Tab cycle through the ones the user sees). */
 export type PaletteFilter =
-  'all' | 'lists' | 'notes' | 'expenses' | 'management' | 'restaurant' | 'commands';
+  | 'all'
+  | 'lists'
+  | 'notes'
+  | 'expenses'
+  | 'management'
+  | 'restaurant'
+  | 'appointments'
+  | 'commands';
 
 export interface PaletteFilterOption {
   id: PaletteFilter;
@@ -43,6 +56,7 @@ export const PALETTE_FILTERS: readonly PaletteFilterOption[] = [
   { id: 'expenses', label: 'Gastos', needs: 'personal' },
   { id: 'management', label: 'Gestión', needs: 'management' },
   { id: 'restaurant', label: 'Restauración', needs: 'restaurant' },
+  { id: 'appointments', label: 'Citas', needs: 'appointments' },
   { id: 'commands', label: 'Comandos' },
 ];
 
@@ -51,8 +65,8 @@ export function paletteFilters(services: readonly ServiceId[]): PaletteFilterOpt
   return PALETTE_FILTERS.filter((option) => !option.needs || services.includes(option.needs));
 }
 
-/** The area a result belongs to: the "Gestión" and "Restauración" chips keep theirs. */
-export type PaletteArea = 'management' | 'restaurant';
+/** The area a result belongs to: the "Gestión", "Restauración" and "Citas" chips keep theirs. */
+export type PaletteArea = 'management' | 'restaurant' | 'appointments';
 
 /** What a result does when chosen. Just data: the component runs it. */
 export type PaletteAction =
@@ -308,6 +322,23 @@ const COMMANDS: readonly CommandDef[] = [
     action: { type: 'go', url: '/restauracion/reservas?nueva=1' },
     area: 'restaurant',
     hint: () => 'restauración',
+  },
+  // Appointments: its sections and a new appointment.
+  ...APPOINTMENT_SECTIONS.map((section): CommandDef => ({
+    id: `go-citas-${section.url.split('/').pop()}`,
+    label: `Ir a ${section.label}${section.label === 'Agenda' ? '' : ' de citas'}`,
+    keywords: `citas agenda peluqueria clientes reservas online ${section.label} abrir ir`,
+    hint: () => 'citas',
+    area: 'appointments',
+    action: { type: 'go', url: section.url },
+  })),
+  {
+    id: 'new-appointment',
+    label: 'Nueva cita',
+    keywords: 'citas agenda cliente reservar anadir crear',
+    action: { type: 'go', url: '/citas/agenda?nueva=1' },
+    area: 'appointments',
+    hint: () => 'citas',
   },
   {
     id: 'account',
@@ -578,6 +609,7 @@ const FILTER_KINDS: Record<PaletteFilter, readonly PaletteKind[] | null> = {
   management: ['product', 'ticket'],
   // No searchable data of its own yet: the chip keeps the restaurant commands (see `keeps`).
   restaurant: [],
+  appointments: [],
   commands: ['command', 'capture'],
 };
 
@@ -591,7 +623,9 @@ export function matchesFilter(kind: PaletteKind, filter: PaletteFilter): boolean
  * its commands included, and nothing else.
  */
 function keeps(result: PaletteResult, filter: PaletteFilter): boolean {
-  if (filter === 'management' || filter === 'restaurant') return result.area === filter;
+  if (filter === 'management' || filter === 'restaurant' || filter === 'appointments') {
+    return result.area === filter;
+  }
   return matchesFilter(result.kind, filter);
 }
 

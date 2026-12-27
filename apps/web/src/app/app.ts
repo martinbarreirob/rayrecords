@@ -123,6 +123,10 @@ export class App {
     ),
     { initialValue: this.router.url },
   );
+  /** A booking page (`/@…`) is a business's, not the app's: no header, and nobody is moved off it. */
+  private readonly onBookingPage = computed(() => this.url().startsWith('/@'));
+  /** Who the header is for: nobody on a booking page, even with a session. */
+  protected readonly shellUser = computed(() => (this.onBookingPage() ? null : this.auth.user()));
   protected readonly currentArea = computed(() => areaOf(this.url()));
   protected readonly sections = computed(
     () => this.areas().find((area) => area.id === this.currentArea())?.sections ?? [],
@@ -132,6 +136,7 @@ export class App {
     personal: areaById('personal').home,
     gestion: areaById('gestion').home,
     restauracion: areaById('restauracion').home,
+    citas: areaById('citas').home,
     admin: areaById('admin').home,
   });
   /** While a password change is pending only that screen is reachable: no areas, no palette. */
@@ -201,7 +206,7 @@ export class App {
     effect(() => {
       const user = this.auth.user();
       const url = this.url();
-      if (!user) return;
+      if (!user || this.onBookingPage()) return;
       const path = url.split(/[?#]/)[0];
       if (user.mustChangePassword) {
         if (path !== FORCED_PASSWORD_URL) void this.router.navigateByUrl(FORCED_PASSWORD_URL);

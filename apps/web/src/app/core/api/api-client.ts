@@ -115,6 +115,19 @@ import type {
   UpdateReservationInput,
   ExportPreview,
   ExportRequest,
+  Appointment,
+  AppointmentSettings,
+  AppointmentStatus,
+  AppointmentsQuery,
+  BookingPage,
+  CreateAppointment,
+  FreeDay,
+  FreeTimesQuery,
+  PublicAppointment,
+  PublicBooking,
+  PublicBookingPage,
+  PublicBookingResult,
+  UpdateAppointment,
 } from '@rayrecords/shared';
 import type { Observable } from 'rxjs';
 
@@ -458,6 +471,30 @@ export abstract class ApiClient {
   abstract availability(query: AvailabilityQuery): Observable<Availability>;
   abstract assignTables(input: AssignInput): Observable<AssignResponse>;
   abstract layoutSuggestion(input: LayoutSuggestionInput): Observable<LayoutSuggestionDto>;
+
+  // Appointments: the agenda, its settings and the public page of the business.
+  abstract appointmentSettings(): Observable<AppointmentSettings>;
+  /** Replaces the whole settings; 400 `settings_invalid` says which hours do not fit. */
+  abstract saveAppointmentSettings(input: AppointmentSettings): Observable<AppointmentSettings>;
+  abstract appointmentsPage(): Observable<BookingPage>;
+  /** 409 `slug_taken` when another business has that address. */
+  abstract saveAppointmentsPage(input: BookingPage): Observable<BookingPage>;
+  abstract appointments(query: AppointmentsQuery): Observable<Appointment[]>;
+  /** 409 `slot_busy` over another one, unless `force`. */
+  abstract createAppointment(input: CreateAppointment): Observable<Appointment>;
+  abstract updateAppointment(id: string, input: UpdateAppointment): Observable<Appointment>;
+  abstract setAppointmentStatus(id: string, status: AppointmentStatus): Observable<Appointment>;
+  /** Only a block; an appointment is cancelled instead. */
+  abstract deleteAppointmentBlock(id: string): Observable<void>;
+
+  // The public booking page: no session.
+  abstract bookingPage(slug: string): Observable<PublicBookingPage>;
+  /** The days with free time for a service, and the times of each. */
+  abstract freeTimes(slug: string, query: FreeTimesQuery): Observable<FreeDay[]>;
+  /** 409 `time_taken` when someone else got there first. */
+  abstract book(slug: string, input: PublicBooking): Observable<PublicBookingResult>;
+  abstract bookedAppointment(slug: string, token: string): Observable<PublicAppointment>;
+  abstract cancelBooked(slug: string, token: string): Observable<PublicAppointment>;
 
   /* Exports, common to every service (docs/EXPORTS.md). */
 

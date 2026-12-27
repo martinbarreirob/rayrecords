@@ -12,6 +12,7 @@ import { prepareTransactions } from '../modules/expenses/prepare';
 import { buildCash } from './cash';
 import { buildCatalog } from './catalog';
 import { buildRectifications } from './rectifications';
+import { seedAppointments } from './appointments';
 import { buildRestaurant } from './restaurant';
 import { createRng } from './rng';
 import { buildStock } from './stock';
@@ -40,6 +41,7 @@ export interface SeedCounts {
   accounts: number;
   transactions: number;
   restaurantTables: number;
+  appointments: number;
   reservations: number;
 }
 
@@ -86,6 +88,9 @@ export async function seedData(c: Collections, now = new Date()): Promise<SeedCo
 
   // Restaurant: the room, default settings and reservations for today and tomorrow.
   const restaurant = await seedRestaurant(c, now);
+
+  // Appointments: a hair salon with its services and an agenda around today.
+  const salon = await seedAppointments(c, now);
 
   // Accounts and transactions
   const rng = createRng(42);
@@ -155,6 +160,7 @@ export async function seedData(c: Collections, now = new Date()): Promise<SeedCo
     transactions: checkingDocs.length,
     restaurantTables: restaurant.plan.tables.length,
     reservations: restaurant.reservations.length,
+    appointments: salon.appointments.length,
   };
 }
 
@@ -187,5 +193,6 @@ export function formatSeedCounts(n: SeedCounts): string {
     `  accounts:      ${n.accounts}`,
     `  transactions:  ${n.transactions}`,
     `  restaurant:    ${n.restaurantTables} tables, ${n.reservations} reservations (today and tomorrow)`,
+    `  appointments:  ${n.appointments} (a hair salon, around today)`,
   ].join('\n');
 }

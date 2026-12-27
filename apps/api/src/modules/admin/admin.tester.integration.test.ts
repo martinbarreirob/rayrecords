@@ -354,7 +354,7 @@ describe.skipIf(!h)(
     describe('backwards compatibility', () => {
       it('an account without services, status or role keeps every service', async () => {
         const me = await harness.call('GET', '/auth/me');
-        expect(me.body.services).toEqual(['personal', 'management', 'restaurant']);
+        expect(me.body.services).toEqual(['personal', 'management', 'restaurant', 'appointments']);
         for (const url of [
           '/lists',
           '/note-cards',

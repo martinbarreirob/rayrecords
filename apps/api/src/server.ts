@@ -1,6 +1,7 @@
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { connectDatabase } from './db/client';
+import { createMailer } from './mail/mailer';
 import { ensureIndexes } from './db/indexes';
 import { shiftSampleReservations } from './modules/restaurant/sample-dates';
 
@@ -8,7 +9,7 @@ const config = loadConfig();
 const database = await connectDatabase(config);
 await ensureIndexes(database.collections);
 
-const app = await buildApp({ config, database });
+const app = await buildApp({ config, database, mailer: createMailer(config) });
 
 // Sample reservations (seeder, demo user) follow the calendar, so there is always a service to see.
 try {

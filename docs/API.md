@@ -254,6 +254,30 @@ Service `restaurant`. Floor plans, the settings of the services, the reservation
 
 Restaurant codes: `no_plan` (404, no plan yet), `unknown_service` (404), `plan_invalid`, `invalid_services`, `unknown_table`, `outside_service` (400); `last_plan`, `cannot_delete`, `invalid_transition`, `cannot_undo`, `status_changed` (409); `table_busy` (409, another active reservation holds the table at an overlapping time; never overridable; the body carries `conflict: { reservationId, name, time, partySize, tableIds }`); `capacity_mismatch` (409, the party does not match the tables' covers; `force: true` accepts it).
 
+## Appointments
+
+Service `appointments`. See [APPOINTMENTS.md](APPOINTMENTS.md) for the rules.
+
+| Method      | Path                           | Response              | Notes                                                                                                      |
+| ----------- | ------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET`/`PUT` | `/api/appointments/settings`   | `AppointmentSettings` | Services, week, exceptions and rules, replaced whole. 400 `settings_invalid` with the path of each problem |
+| `GET`/`PUT` | `/api/appointments/page`       | `BookingPage`         | The public page. 400 `page_invalid`, 409 `slug_taken`, 403 `demo_locked`                                   |
+| `GET`       | `/api/appointments`            | `Appointment[]`       | `?from=&to=` (days, both included, at most 62), cancelled ones too                                         |
+| `POST`      | `/api/appointments`            | `Appointment`         | `kind` `appointment` or `block`. 409 `slot_busy` over another one unless `force`                           |
+| `PATCH`     | `/api/appointments/:id`        | `Appointment`         | Moves or edits it; same `force`. 409 `cancelled`                                                           |
+| `POST`      | `/api/appointments/:id/status` | `Appointment`         | `{ status }`. Bringing back a cancelled one needs its time free (409 `slot_busy`)                          |
+| `DELETE`    | `/api/appointments/:id`        | —                     | Blocks only (409 `cannot_delete`)                                                                          |
+
+Public, with no session (120 reads a minute and 10 writes every 15 minutes per address). 404 when the page does not exist or its owner is disabled or without the service:
+
+| Method | Path                                         | Response              | Notes                                                            |
+| ------ | -------------------------------------------- | --------------------- | ---------------------------------------------------------------- |
+| `GET`  | `/api/book/:slug`                            | `PublicBookingPage`   | `slug` is the address in use, which may not be the one asked for |
+| `GET`  | `/api/book/:slug/times`                      | `FreeDay[]`           | `?serviceId=&from=&to=`. Only days with something free           |
+| `POST` | `/api/book/:slug/appointments`               | `PublicBookingResult` | 409 `time_taken`, `too_many`, `not_accepting`                    |
+| `GET`  | `/api/book/:slug/appointments/:token`        | `PublicAppointment`   | By the private link. `…/calendar.ics` gives the calendar file    |
+| `POST` | `/api/book/:slug/appointments/:token/cancel` | `PublicAppointment`   | 409 `too_late` past `cancelUntil`                                |
+
 ## Exports
 
 Common to every service (see [EXPORTS.md](EXPORTS.md)); `service` must be one of the user's services (403 `service_forbidden`), and a service without a provider yet answers 404. Both take `service`, `from` and `to` (days, at most a year), `blocks` (comma list of block ids of that service, `EXPORT_BLOCK_IDS` in `shared`) and `invoicesInSummary` (`true` or `false`); 400 for a bad period or a block of another service.

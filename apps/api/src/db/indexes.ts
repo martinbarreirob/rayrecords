@@ -132,6 +132,34 @@ export async function ensureIndexes(c: Collections): Promise<void> {
       { key: { date: 1, serviceId: 1, time: 1 }, name: 'date_service_time' },
     ]),
 
+    c.appointments.createIndexes([
+      { key: { date: 1, time: 1 }, name: 'date_time' },
+      // The guard against double bookings: a step of the agenda is held by one appointment only.
+      {
+        key: { holds: 1 },
+        unique: true,
+        partialFilterExpression: { holds: { $exists: true } },
+        name: 'holds_unique',
+      },
+      {
+        key: { token: 1 },
+        unique: true,
+        partialFilterExpression: { token: { $exists: true } },
+        name: 'token_unique',
+      },
+    ]),
+
+    c.bookingPages.createIndexes([
+      { key: { userId: 1 }, unique: true, name: 'user_unique' },
+      // Over the current and the earlier addresses, so nobody takes one that still leads elsewhere.
+      {
+        key: { slugs: 1 },
+        unique: true,
+        partialFilterExpression: { slugs: { $exists: true } },
+        name: 'slugs_unique',
+      },
+    ]),
+
     userIndexes(c),
 
     sessionIndexes(c),

@@ -14,6 +14,7 @@ export const SERVICE_ICONS: Readonly<Record<ServiceId, IconName>> = {
   personal: 'user',
   management: 'building-store',
   restaurant: 'tools-kitchen-2',
+  appointments: 'calendar',
 };
 
 /** What the cards say when the role is admin and every card is fixed as checked. */

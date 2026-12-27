@@ -70,6 +70,27 @@ export function startOfDayIn(date: DateOnly, timeZone: string): Date {
   return new Date(instant);
 }
 
+/**
+ * The instant a wall-clock time of a day happens in a time zone. A time the clocks skip in spring
+ * gives the instant right after the change.
+ */
+export function instantIn(date: DateOnly, minutes: number, timeZone: string): Date {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const target = Date.UTC(y, m - 1, d, 0, minutes);
+  let instant = target;
+  for (let pass = 0; pass < 2; pass++) instant -= wallClock(instant, timeZone) - target;
+  return new Date(instant);
+}
+
+/** What the clocks of a time zone show at an instant: the day and the minutes since midnight. */
+export function wallTimeIn(timeZone: string, instant: Date): { date: DateOnly; minutes: number } {
+  const wall = new Date(wallClock(instant.getTime(), timeZone));
+  return {
+    date: wall.toISOString().slice(0, 10),
+    minutes: wall.getUTCHours() * 60 + wall.getUTCMinutes(),
+  };
+}
+
 /** `YYYY-MM-DD` → `YYYY-MM`. */
 export function monthOf(date: DateOnly): string {
   return date.slice(0, 7);

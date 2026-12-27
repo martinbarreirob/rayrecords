@@ -3,6 +3,7 @@ import { connectDatabase } from '../db/client';
 import { ensureIndexes } from '../db/indexes';
 import { upsertUser } from '../modules/auth/users';
 import { demoBusiness } from '../seed/business';
+import { seedBookingPage } from '../seed/appointments';
 import { formatSeedCounts, seedData } from '../seed/data';
 
 /**
@@ -62,6 +63,8 @@ async function main() {
       c.restaurantPlans,
       c.restaurantSettings,
       c.reservations,
+      c.appointments,
+      c.appointmentSettings,
     ];
     for (const collection of own) {
       if (!collection.collectionName.startsWith(PREFIX)) {
@@ -79,6 +82,7 @@ async function main() {
         { _id: user._id },
         { $set: { business: demoBusiness() } },
       );
+      await seedBookingPage(database.collections, user._id, 'peluqueria-demo');
     }
 
     console.log(`Demo user "${USERNAME}" ready (data in ${PREFIX}* collections).`);

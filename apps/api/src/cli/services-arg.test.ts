@@ -10,6 +10,8 @@ describe('parseServices (create-user --services)', () => {
   it('refuses unknown services and an empty list', () => {
     expect(() => parseServices('personal,chess')).toThrow(/chess/);
     expect(() => parseServices(' , ')).toThrow();
-    expect(() => parseServices('notes')).toThrow(/use personal, management, restaurant/);
+    expect(() => parseServices('notes')).toThrow(
+      /use personal, management, restaurant, appointments/,
+    );
   });
 });

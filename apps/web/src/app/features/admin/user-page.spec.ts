@@ -376,8 +376,9 @@ describe('UserPage', () => {
       'user-service-personal',
       'user-service-management',
       'user-service-restaurant',
+      'user-service-appointments',
     ]);
-    expect(cards().map((input) => input.checked)).toEqual([true, false, false]);
+    expect(cards().map((input) => input.checked)).toEqual([true, false, false, false]);
 
     // Taking the only service away is refused on saving.
     el(fixture).querySelector<HTMLInputElement>('#user-service-personal')!.click();

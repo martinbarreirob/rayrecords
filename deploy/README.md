@@ -32,6 +32,8 @@ The tunnel is an outbound connection from the server to Cloudflare, so no inboun
 
 3. **Configuration.** Copy `deploy/.env.example` to `deploy/.env` and fill it in. If Mongo lives in another compose project, keep the `COMPOSE_FILE` override (`docker-compose.mongo-network.yml`) and set `MONGO_NETWORK` to that project's network (`docker network ls`).
 
+   **Emails** (appointments only). With `MAIL_DRIVER=resend`, fill in `RESEND_API_KEY`, `MAIL_FROM` (`RayRecords <no-reply@send.example.com>`, on a domain verified in Resend) and `PUBLIC_URL` (`https://…`, for the links in the emails). Without them nothing is sent.
+
 4. **Tunnel.** Create a Cloudflare Tunnel (Zero Trust > Networks > Tunnels, remotely managed), add a public hostname that points to `http://web:80`, and put the tunnel token in `TUNNEL_TOKEN`. The DNS record is a proxied CNAME to `<tunnel-id>.cfargotunnel.com`.
 
 5. **Image access.** The repository is private, so its GHCR packages are too. The CI deploy job logs in to `ghcr.io` on the server with a short-lived token on every deploy. For a manual pull, run `docker login ghcr.io` with a GitHub token that has `read:packages`.

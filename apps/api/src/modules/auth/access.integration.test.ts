@@ -137,6 +137,9 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
       'PUT /api/business': ['management'],
       '/api/restaurant/plans': ['restaurant'],
       'POST /api/restaurant/assign': ['restaurant'],
+      '/api/appointments': ['appointments'],
+      'PUT /api/appointments/page': ['appointments'],
+      '/api/book/:slug': 'open',
     };
     for (const [url, access] of Object.entries(expected))
       expect(accessOf(url), url).toEqual(access);
@@ -145,7 +148,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     for (const segment of Object.keys(ROUTE_ACCESS)) expect(used.has(segment), segment).toBe(true);
   });
 
-  it('marks only health, login, the reset request and the password links as public', async () => {
+  it('marks only health, login, the password links and the booking pages as public', async () => {
     const publicRoutes: string[] = [];
     for (const route of harness.app.routeAccess) {
       if (route.method === 'HEAD') continue;
@@ -157,10 +160,16 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     }
     expect(publicRoutes.sort()).toEqual([
       'GET /api/auth/password-token/:token',
+      'GET /api/book/:slug',
+      'GET /api/book/:slug/appointments/:token',
+      'GET /api/book/:slug/appointments/:token/calendar.ics',
+      'GET /api/book/:slug/times',
       'GET /api/health',
       'POST /api/auth/login',
       'POST /api/auth/password-reset-request',
       'POST /api/auth/password-token/:token',
+      'POST /api/book/:slug/appointments',
+      'POST /api/book/:slug/appointments/:token/cancel',
     ]);
   });
 
@@ -169,6 +178,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     personal: ['/note-cards', '/lists', '/events', '/accounts', '/expenses/summary'],
     management: ['/stock/products', '/tickets', '/cash/current'],
     restaurant: ['/restaurant/plans', '/restaurant/settings'],
+    appointments: ['/appointments/settings', '/appointments/page'],
   };
   const probe = Object.entries(probes).flatMap(([service, urls]) =>
     urls.map((url) => [service as ServiceId, url] as const),

@@ -69,7 +69,8 @@ type SampleUser = Omit<
  * Plain users with data of their own, to try the administration area and the services: each sees
  * only what was granted. Every state the admin screens show has one: ana (Personal only, with a
  * pending password reset request, so the admin gets the notice on entering), luis
- * (business services), carmen (a full profile with an internal note, the one to edit), marta
+ * (business services), carmen (a full profile with an internal note, the one to edit), sara (a hair
+ * salon: only Citas), marta
  * (disabled) and jorge (a temporary password to change). The password of each is the username.
  * Their collections start empty and get the default catalog on the first sign-in; the seeder fills
  * the restaurant of those who have that service.
@@ -130,6 +131,17 @@ export const SAMPLE_USERS: SampleUser[] = [
       country: 'España',
     },
     notes: 'Encargada de sala los fines de semana. Pidió acceso a Gestión para el inventario.',
+  },
+  {
+    username: 'sara',
+    dataPrefix: 'sara_',
+    createdDaysAgo: 12,
+    lastLoginDaysAgo: 0,
+    role: 'user',
+    services: ['appointments'],
+    displayName: 'Sara Blanco',
+    email: 'sara@example.com',
+    phone: '+34 600 999 000',
   },
   {
     username: 'marta',

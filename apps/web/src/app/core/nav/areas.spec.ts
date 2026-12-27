@@ -95,9 +95,9 @@ describe('visibleAreas', () => {
   const urls = (areas: ReturnType<typeof visibleAreas>, id: string) =>
     areas.find((area) => area.id === id)?.sections.map((section) => section.url);
 
-  it('an admin sees the four areas with every section', () => {
+  it('an admin sees the five areas with every section', () => {
     const areas = visibleAreas(admin);
-    expect(ids(areas)).toEqual(['personal', 'gestion', 'restauracion', 'admin']);
+    expect(ids(areas)).toEqual(['personal', 'gestion', 'restauracion', 'citas', 'admin']);
     expect(urls(areas, 'personal')).toEqual(['/notas', '/listas', '/calendario', '/gastos']);
     expect(urls(areas, 'admin')).toEqual(['/admin/usuarios', '/admin/actividad']);
   });
@@ -107,6 +107,7 @@ describe('visibleAreas', () => {
       'personal',
       'gestion',
       'restauracion',
+      'citas',
     ]);
   });
 

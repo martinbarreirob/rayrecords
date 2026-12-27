@@ -107,7 +107,7 @@ describe('UserPage services (tester)', () => {
     await editAccess(fixture);
     expect(checked(fixture)).toEqual(['management', 'restaurant']);
     role(fixture, 'Administrador');
-    expect(checked(fixture)).toEqual(['personal', 'management', 'restaurant']);
+    expect(checked(fixture)).toEqual(['personal', 'management', 'restaurant', 'appointments']);
     role(fixture, 'Usuario');
     expect(checked(fixture)).toEqual(['management', 'restaurant']);
     expect(el(fixture).querySelector<HTMLButtonElement>('.save-access')!.disabled).toBe(true);

@@ -87,6 +87,11 @@ const UI_ICONS = [
   'clock',
   'armchair',
   'arrows-move',
+  // Appointments: the agenda and its public page.
+  'ban',
+  'calendar-plus',
+  'mail',
+  'map-pin',
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));

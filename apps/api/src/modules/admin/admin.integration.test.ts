@@ -172,7 +172,12 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
     it('lets an admin be created without services (an admin has them all)', async () => {
       const created = await create({ username: 'otra-admin', role: 'admin', services: [] });
       expect(created.status).toBe(201);
-      expect(created.body.user.services).toEqual(['personal', 'management', 'restaurant']);
+      expect(created.body.user.services).toEqual([
+        'personal',
+        'management',
+        'restaurant',
+        'appointments',
+      ]);
     });
   });
 
@@ -185,7 +190,12 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
       expect(byName.root.activeSessions).toBeGreaterThanOrEqual(1);
       expect(byName.root).not.toHaveProperty('notes');
       // The primary account keeps every service (it has no list).
-      expect(byName.martin.services).toEqual(['personal', 'management', 'restaurant']);
+      expect(byName.martin.services).toEqual([
+        'personal',
+        'management',
+        'restaurant',
+        'appointments',
+      ]);
 
       const admins = await root.call('GET', '/admin/users?role=admin');
       expect(admins.body.map((u: { username: string }) => u.username).sort()).toEqual([

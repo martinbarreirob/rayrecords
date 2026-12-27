@@ -1,0 +1,256 @@
+@use '../../core/ui/breakpoints' as bp;
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+
+  .chip {
+    min-height: 28px;
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+}
+
+.agenda {
+  --gutter: 3.5rem;
+  --columns: 1;
+
+  border: 1px solid var(--line);
+  border-radius: var(--radius-container);
+  background: var(--surface);
+  // Clips the corners without becoming a scroller, so the heads can stick to the page.
+  overflow: clip;
+
+  &.week {
+    --columns: 7;
+  }
+}
+
+.heads,
+.grid {
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--columns), minmax(0, 1fr));
+}
+
+.heads {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border-left: 1px solid var(--line-soft);
+}
+
+.day-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+button.day-name {
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.today .day-name {
+  font-weight: 700;
+}
+
+.note {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grid {
+  position: relative;
+}
+
+.gutter {
+  position: relative;
+}
+
+.mark {
+  position: absolute;
+  right: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.column {
+  position: relative;
+  min-width: 0;
+  border-left: 1px solid var(--line-soft);
+  // Closed time is the shade; the opening hours lie over it.
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.open {
+  position: absolute;
+  inset-inline: 0;
+  background: var(--surface);
+}
+
+.line {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.now {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  border-top: 2px solid var(--danger);
+  pointer-events: none;
+}
+
+.item {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 3px var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    z-index: 2;
+    background: var(--row-hover);
+  }
+
+  &.pending {
+    border-style: dashed;
+    background: var(--hue-amber-soft);
+  }
+
+  &.done {
+    border-color: var(--line);
+    color: var(--muted);
+  }
+
+  &.no_show {
+    background: var(--hue-rose-soft);
+  }
+
+  &.cancelled {
+    border-style: dashed;
+    color: var(--muted);
+
+    .name {
+      text-decoration: line-through;
+    }
+  }
+
+  &.block {
+    border-color: var(--line);
+    background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--surface) 6px 12px);
+  }
+
+  &.short {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: 0;
+
+    // One line: the client first, the time with what is left.
+    .who {
+      flex: none;
+      max-width: 80%;
+    }
+  }
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-weight: 600;
+
+  app-icon {
+    flex: none;
+    color: var(--danger);
+  }
+}
+
+.name,
+.what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.what {
+  min-width: 0;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--hue-blue);
+
+  &.pending {
+    background: var(--hue-amber);
+  }
+
+  &.done {
+    background: var(--hue-green);
+  }
+
+  &.no_show {
+    background: var(--hue-rose);
+  }
+
+  &.cancelled {
+    background: var(--line-strong);
+  }
+}
+
+@include bp.below(tablet) {
+  .agenda {
+    --gutter: 3rem;
+  }
+
+  .toolbar .chip {
+    min-height: var(--touch-target);
+  }
+}

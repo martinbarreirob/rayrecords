@@ -429,6 +429,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         c.users.deleteOne({ _id: doc._id }),
         c.sessions.deleteMany({ userId: doc._id }),
         c.passwordTokens.deleteMany({ userId: doc._id }),
+        c.bookingPages.deleteMany({ userId: doc._id }),
       ]);
       const dropped = await dropUserData(app.db.db, doc.dataPrefix);
       app.db.forgetUser(doc.dataPrefix);

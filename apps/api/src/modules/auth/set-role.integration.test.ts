@@ -1,3 +1,4 @@
+import { SERVICE_IDS } from '@rayrecords/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../test/harness';
 import { setUserRole } from './users';
@@ -23,6 +24,7 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
       'personal',
       'management',
       'restaurant',
+      'appointments',
     ]);
     expect((await find('rolf'))?.role).toBe('admin');
 
@@ -31,6 +33,7 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
       'personal',
       'management',
       'restaurant',
+      'appointments',
     ]);
     const after = await find('rolf');
     expect(after).toMatchObject({ role: 'user', passwordHash: before!.passwordHash });
@@ -68,7 +71,9 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
     );
 
     // Promoting is fine: an admin has every service whatever is stored.
-    await expect(setUserRole(database.collections, 'empty', 'admin')).resolves.toHaveLength(3);
+    await expect(setUserRole(database.collections, 'empty', 'admin')).resolves.toHaveLength(
+      SERVICE_IDS.length,
+    );
   });
 
   it('sets the services in the same step, stored as the API stores them', async () => {

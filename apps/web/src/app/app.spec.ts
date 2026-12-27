@@ -401,6 +401,15 @@ describe('App', () => {
       expect(links).toEqual(['Notas', 'Listas', 'Calendario', 'Gastos']);
     });
 
+    it('a booking page shows no header, and keeps a user of any service', async () => {
+      const router = TestBed.inject(Router);
+      router.resetConfig([{ path: '**', children: [] }]);
+      await router.navigateByUrl('/@peluqueria-lua');
+      const el = await renderAs({ services: ['appointments'] });
+      expect(el.querySelector('header')).toBeNull();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
     it('management and restaurant are separate areas, each of its own service', async () => {
       const el = await renderAs({ services: ['restaurant'] });
       const tabs = [...el.querySelectorAll('header .areas a .tab-text:not(.short)')].map((a) =>
@@ -415,7 +424,7 @@ describe('App', () => {
       const tabs = [...el.querySelectorAll('header .areas a .tab-text:not(.short)')].map((a) =>
         a.textContent?.trim(),
       );
-      expect(tabs).toEqual(['Personal', 'Gestión', 'Restauración', 'Administración']);
+      expect(tabs).toEqual(['Personal', 'Gestión', 'Restauración', 'Citas', 'Administración']);
     });
 
     it('the user menu shows the name and email, «Mi cuenta» and, for admins, «Administración»', async () => {

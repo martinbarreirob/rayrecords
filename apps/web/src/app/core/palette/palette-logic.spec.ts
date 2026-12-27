@@ -1,4 +1,12 @@
-import type { Item, List, NoteCard, Product, Ticket, Transaction } from '@rayrecords/shared';
+import {
+  SERVICE_IDS,
+  type Item,
+  type List,
+  type NoteCard,
+  type Product,
+  type Ticket,
+  type Transaction,
+} from '@rayrecords/shared';
 import {
   captureResult,
   PALETTE_FILTERS,
@@ -502,7 +510,7 @@ describe('keyboard navigation', () => {
     expect(cycleFilter('lists', 1)).toBe('notes');
     expect(cycleFilter('expenses', 1)).toBe('management');
     expect(cycleFilter('management', 1)).toBe('restaurant');
-    expect(cycleFilter('restaurant', 1)).toBe('commands');
+    expect(cycleFilter('restaurant', 1)).toBe('appointments');
     expect(cycleFilter('commands', 1)).toBe('all');
     expect(cycleFilter('all', -1)).toBe('commands');
   });
@@ -523,7 +531,7 @@ describe('paletteFilters', () => {
     paletteFilters(services).map((option) => option.id);
 
   it('shows every chip with every service, in the fixed order', () => {
-    expect(paletteFilters(['personal', 'management', 'restaurant'])).toEqual(PALETTE_FILTERS);
+    expect(paletteFilters([...SERVICE_IDS])).toEqual(PALETTE_FILTERS);
     expect(PALETTE_FILTERS.map((option) => option.label)).toEqual([
       'Todo',
       'Listas',
@@ -531,6 +539,7 @@ describe('paletteFilters', () => {
       'Gastos',
       'Gestión',
       'Restauración',
+      'Citas',
       'Comandos',
     ]);
   });

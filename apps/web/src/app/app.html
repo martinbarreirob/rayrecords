@@ -1,4 +1,4 @@
-@if (auth.user(); as user) {
+@if (shellUser(); as user) {
   @if (user.impersonation) {
     <app-impersonation-bar />
   }

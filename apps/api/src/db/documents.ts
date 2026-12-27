@@ -1,5 +1,7 @@
 import type { Binary, ObjectId } from 'mongodb';
 import type {
+  Appointment,
+  AppointmentSettings,
   Account,
   Address,
   AuditAction,
@@ -418,6 +420,50 @@ export type RestaurantPlanDoc = Omit<Plan, 'id' | 'updatedAt'> & {
 
 /** The restaurant settings: a single document per user. */
 export type RestaurantSettingsDoc = RestaurantSettings & { _id: 'settings'; updatedAt: Date };
+
+/** The settings of the appointments: a single document per user. */
+export type AppointmentSettingsDoc = AppointmentSettings & { _id: 'settings'; updatedAt: Date };
+
+/**
+ * An appointment or a blocked stretch of the agenda. `date` and `time` are the wall clock of the
+ * business, like those of a reservation.
+ */
+export type AppointmentDoc = Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'> & {
+  _id: ObjectId;
+  /** Whose agenda it is in; one professional for now (`DEFAULT_STAFF_ID`). */
+  staffId: string;
+  /**
+   * The steps of the agenda it takes (`holdKeys`), under a unique index: two overlapping bookings
+   * can never both be stored. Missing (never empty) when it takes none: cancelled, or put by hand
+   * wholly over another one.
+   */
+  holds?: string[];
+  /** `phoneKey` of the phone, to count what one client has booked. */
+  phoneKey?: string;
+  /**
+   * The private link of the client, 256 random bits. Kept as it is, not hashed: each email needs
+   * the link again, and it opens nothing but this very document.
+   */
+  token?: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** The public booking page of a user: shared data, found by its address without a session. */
+export interface BookingPageDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  /** The current address first, then the earlier ones, which still open the page. */
+  slugs?: string[];
+  enabled: boolean;
+  name: string;
+  intro: string;
+  address: string;
+  phone: string;
+  email: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 /**
  * A reservation. `date` and `time` stay as `YYYY-MM-DD` and `HH:mm` of the restaurant (they are a

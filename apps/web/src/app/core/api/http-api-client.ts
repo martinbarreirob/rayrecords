@@ -115,6 +115,19 @@ import type {
   UpdateReservationInput,
   ExportPreview,
   ExportRequest,
+  Appointment,
+  AppointmentSettings,
+  AppointmentStatus,
+  AppointmentsQuery,
+  BookingPage,
+  CreateAppointment,
+  FreeDay,
+  FreeTimesQuery,
+  PublicAppointment,
+  PublicBooking,
+  PublicBookingPage,
+  PublicBookingResult,
+  UpdateAppointment,
 } from '@rayrecords/shared';
 import { map, type Observable } from 'rxjs';
 import {
@@ -151,6 +164,11 @@ function exportParams(request: ExportRequest): HttpParams {
  * Implementation against the real API. Types come from `@rayrecords/shared`; the server validates
  * with the same schemas, so the client does not need to load Zod.
  */
+/** The API address of a client's own appointment; `/calendar.ics` after it is its calendar file. */
+export function bookedUrl(slug: string, token: string): string {
+  return `/api/book/${encodeURIComponent(slug)}/appointments/${encodeURIComponent(token)}`;
+}
+
 @Injectable()
 export class HttpApiClient extends ApiClient {
   private readonly http = inject(HttpClient);
@@ -749,6 +767,67 @@ export class HttpApiClient extends ApiClient {
 
   override layoutSuggestion(input: LayoutSuggestionInput): Observable<LayoutSuggestionDto> {
     return this.http.post<LayoutSuggestionDto>('/api/restaurant/layout-suggestion', input);
+  }
+
+  override appointmentSettings(): Observable<AppointmentSettings> {
+    return this.http.get<AppointmentSettings>('/api/appointments/settings');
+  }
+
+  override saveAppointmentSettings(input: AppointmentSettings): Observable<AppointmentSettings> {
+    return this.http.put<AppointmentSettings>('/api/appointments/settings', input);
+  }
+
+  override appointmentsPage(): Observable<BookingPage> {
+    return this.http.get<BookingPage>('/api/appointments/page');
+  }
+
+  override saveAppointmentsPage(input: BookingPage): Observable<BookingPage> {
+    return this.http.put<BookingPage>('/api/appointments/page', input);
+  }
+
+  override appointments(query: AppointmentsQuery): Observable<Appointment[]> {
+    return this.http.get<Appointment[]>('/api/appointments', { params: { ...query } });
+  }
+
+  override createAppointment(input: CreateAppointment): Observable<Appointment> {
+    return this.http.post<Appointment>('/api/appointments', input);
+  }
+
+  override updateAppointment(id: string, input: UpdateAppointment): Observable<Appointment> {
+    return this.http.patch<Appointment>(`/api/appointments/${id}`, input);
+  }
+
+  override setAppointmentStatus(id: string, status: AppointmentStatus): Observable<Appointment> {
+    return this.http.post<Appointment>(`/api/appointments/${id}/status`, { status });
+  }
+
+  override deleteAppointmentBlock(id: string): Observable<void> {
+    return this.http.delete<null>(`/api/appointments/${id}`).pipe(map(() => undefined));
+  }
+
+  override bookingPage(slug: string): Observable<PublicBookingPage> {
+    return this.http.get<PublicBookingPage>(`/api/book/${encodeURIComponent(slug)}`);
+  }
+
+  override freeTimes(slug: string, query: FreeTimesQuery): Observable<FreeDay[]> {
+    return this.http.get<FreeDay[]>(`/api/book/${encodeURIComponent(slug)}/times`, {
+      params: { ...query },
+    });
+  }
+
+  override book(slug: string, input: PublicBooking): Observable<PublicBookingResult> {
+    return this.http.post<PublicBookingResult>(
+      `/api/book/${encodeURIComponent(slug)}/appointments`,
+      input,
+    );
+  }
+
+  override bookedAppointment(slug: string, token: string): Observable<PublicAppointment> {
+    return this.http.get<PublicAppointment>(bookedUrl(slug, token));
+  }
+
+  override cancelBooked(slug: string, token: string): Observable<PublicAppointment> {
+    return this.http.post<PublicAppointment>(`${bookedUrl(slug, token)}/cancel`, {});
   }
 
   override exportPreview(request: ExportRequest): Observable<ExportPreview> {

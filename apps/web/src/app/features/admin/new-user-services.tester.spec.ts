@@ -37,7 +37,9 @@ describe('UsersPage new user services (tester)', () => {
   const box = (service: string) =>
     dialog().querySelector<HTMLInputElement>(`#new-user-service-${service}`)!;
   const checked = () =>
-    ['personal', 'management', 'restaurant'].filter((service) => box(service).checked);
+    ['personal', 'management', 'restaurant', 'appointments'].filter(
+      (service) => box(service).checked,
+    );
   function typeIn(selector: string, text: string, fixture: ComponentFixture<UsersPage>): void {
     const input = dialog().querySelector<HTMLInputElement>(selector)!;
     input.value = text;
@@ -88,7 +90,7 @@ describe('UsersPage new user services (tester)', () => {
     expect(checked()).toEqual(['personal', 'restaurant']);
 
     role('Administrador', fixture);
-    expect(checked()).toEqual(['personal', 'management', 'restaurant']);
+    expect(checked()).toEqual(['personal', 'management', 'restaurant', 'appointments']);
     expect([box('personal'), box('management'), box('restaurant')].every((b) => b.disabled)).toBe(
       true,
     );
@@ -113,7 +115,7 @@ describe('UsersPage new user services (tester)', () => {
     expect(api.createUser).toHaveBeenCalledWith(
       expect.objectContaining({
         role: 'admin',
-        services: ['personal', 'management', 'restaurant'],
+        services: ['personal', 'management', 'restaurant', 'appointments'],
       }),
     );
   });
