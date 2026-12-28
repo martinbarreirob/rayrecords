@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { sessionView, type LoginInput, type User } from '@rayrecords/shared';
 import { catchError, finalize, map, of, share, tap, type Observable } from 'rxjs';
 import { ApiClient } from '../api/api-client';
-import { hasAccess, type SectionAccess } from '../nav/areas';
+import { canVisit, hasAccess, type SectionAccess } from '../nav/areas';
 import { NoticeService } from '../ui/notice.service';
 import { PageReload } from './page-reload';
 import { SessionSync } from './session-sync';
@@ -23,10 +23,19 @@ export class AuthStore {
   /** While an admin views the app as this user: who they are, the mode and until when. */
   readonly impersonation = computed(() => this.user()?.impersonation ?? null);
 
-  /** Whether the signed-in user may use `access` (a service, or the administration). */
-  can(access: SectionAccess): boolean {
+  /** Whether the signed-in user may use one of `access` (a section, a service, the administration). */
+  can(...access: readonly SectionAccess[]): boolean {
     const user = this.user();
-    return !!user && hasAccess(user, access);
+    return !!user && access.some((one) => hasAccess(user, one));
+  }
+
+  /**
+   * `url` when the signed-in user may open it, else `null`, which leaves a `routerLink` as plain
+   * text: `[routerLink]="auth.link('/gestion/stock')"`.
+   */
+  link(url: string): string | null {
+    const user = this.user();
+    return user && canVisit(user, url) ? url : null;
   }
 
   /** Is there a session? Once the user is known it does not ask the server again. */

@@ -6,6 +6,9 @@ import {
   type Product,
   type Ticket,
   type Transaction,
+  sectionsOf,
+  expandSections,
+  type SectionId,
 } from '@rayrecords/shared';
 import {
   captureResult,
@@ -72,7 +75,6 @@ function card(text: string, overrides: Partial<NoteCard> = {}): NoteCard {
     x: 0,
     y: 0,
     w: 240,
-    z: 0,
     groupId: null,
     doneAt: null,
     createdAt: NOW,
@@ -182,7 +184,9 @@ describe('searchCommands', () => {
   });
 
   it('only offers what the services allow: no capture without the personal service', () => {
-    const labels = searchCommands('', { ...context, services: ['management'] }).map((r) => r.label);
+    const labels = searchCommands('', { ...context, sections: sectionsOf('management') }).map(
+      (r) => r.label,
+    );
     expect(labels).toContain('Buscar en el stock');
     expect(labels).toContain('Mi cuenta');
     expect(labels).not.toContain('Escribir una nota o tarea');
@@ -193,7 +197,9 @@ describe('searchCommands', () => {
   });
 
   it('the personal service offers capture, the empty card and every personal section', () => {
-    const labels = searchCommands('', { ...context, services: ['personal'] }).map((r) => r.label);
+    const labels = searchCommands('', { ...context, sections: sectionsOf('personal') }).map(
+      (r) => r.label,
+    );
     for (const label of [
       'Escribir una nota o tarea',
       'Nueva tarjeta vacía',
@@ -206,6 +212,22 @@ describe('searchCommands', () => {
     }
     expect(labels).not.toContain('Buscar en el stock');
     expect(labels).not.toContain('Nueva reserva');
+  });
+
+  it('a section alone offers its own commands', () => {
+    const labels = (...sections: SectionId[]) =>
+      searchCommands('', { ...context, sections }).map((r) => r.label);
+    const seller = labels('management.sales');
+    expect(seller).toContain('Buscar en el stock');
+    expect(seller).toContain('Ir a Ventas');
+    expect(seller).not.toContain('Ir a Stock');
+    expect(seller).not.toContain('Nuevo producto');
+    expect(labels('management.stock')).not.toContain('Buscar en el stock');
+    // Notes or tasks: either is a place to write, only the notes have the empty card.
+    expect(labels('personal.notes')).toContain('Nueva tarjeta vacía');
+    expect(labels('personal.lists')).toContain('Escribir una nota o tarea');
+    expect(labels('personal.lists')).not.toContain('Nueva tarjeta vacía');
+    expect(labels('personal.expenses')).not.toContain('Escribir una nota o tarea');
   });
 
   it('the administration commands are for admins only', () => {
@@ -323,7 +345,7 @@ describe('management results', () => {
     const results = searchProducts('cafe', products);
 
     expect(results.map((r) => r.label)).toEqual(['Café molido', 'Pilas', 'Filtro']);
-    expect(results.every((r) => r.kind === 'product' && r.area === 'management')).toBe(true);
+    expect(results.every((r) => r.kind === 'product' && r.area === 'gestion')).toBe(true);
     expect(searchProducts('zzz', products)).toEqual([]);
   });
 
@@ -379,8 +401,8 @@ describe('management results', () => {
     const context = { themeLabel: 'Claro', username: 'martin' };
     const area = (label: string) =>
       searchCommands(label, context).find((r) => r.label === label)?.area;
-    expect(area('Nuevo producto')).toBe('management');
-    expect(area('Buscar en el stock')).toBe('management');
+    expect(area('Nuevo producto')).toBe('gestion');
+    expect(area('Buscar en el stock')).toBe('gestion');
     expect(area('Ir a Notas')).toBeUndefined();
   });
 
@@ -392,10 +414,10 @@ describe('management results', () => {
       ...searchCommands('', context),
       fake('note', 'Café'),
     ];
-    const rows = flattenGroups(groupResults(results, 'management'));
+    const rows = flattenGroups(groupResults(results, 'gestion'));
 
     expect(rows.length).toBeGreaterThan(2);
-    expect(rows.every((r) => r.area === 'management')).toBe(true);
+    expect(rows.every((r) => r.area === 'gestion')).toBe(true);
     expect(rows.map((r) => r.kind)).toContain('product');
     expect(rows.map((r) => r.kind)).toContain('ticket');
     expect(rows.map((r) => r.label)).toContain('Nuevo producto');
@@ -508,30 +530,37 @@ describe('keyboard navigation', () => {
   it('cycleFilter walks Todo, Listas, Notas, Gastos, Gestión, Restauración, Comandos both ways', () => {
     expect(cycleFilter('all', 1)).toBe('lists');
     expect(cycleFilter('lists', 1)).toBe('notes');
-    expect(cycleFilter('expenses', 1)).toBe('management');
-    expect(cycleFilter('management', 1)).toBe('restaurant');
-    expect(cycleFilter('restaurant', 1)).toBe('appointments');
+    expect(cycleFilter('expenses', 1)).toBe('gestion');
+    expect(cycleFilter('gestion', 1)).toBe('restauracion');
+    expect(cycleFilter('restauracion', 1)).toBe('citas');
     expect(cycleFilter('commands', 1)).toBe('all');
     expect(cycleFilter('all', -1)).toBe('commands');
   });
 
   it('cycleFilter only walks the chips shown', () => {
-    const restaurantOnly = paletteFilters(['restaurant']);
-    expect(cycleFilter('all', 1, restaurantOnly)).toBe('restaurant');
-    expect(cycleFilter('restaurant', 1, restaurantOnly)).toBe('commands');
+    const restaurantOnly = paletteFilters({
+      role: 'user',
+      sections: sectionsOf('restaurant'),
+    });
+    expect(cycleFilter('all', 1, restaurantOnly)).toBe('restauracion');
+    expect(cycleFilter('restauracion', 1, restaurantOnly)).toBe('commands');
     expect(cycleFilter('commands', 1, restaurantOnly)).toBe('all');
     expect(cycleFilter('all', -1, restaurantOnly)).toBe('commands');
     // A filter that is not shown starts from "Todo".
-    expect(cycleFilter('lists', 1, restaurantOnly)).toBe('restaurant');
+    expect(cycleFilter('lists', 1, restaurantOnly)).toBe('restauracion');
   });
 });
 
 describe('paletteFilters', () => {
-  const ids = (services: Parameters<typeof paletteFilters>[0]) =>
-    paletteFilters(services).map((option) => option.id);
+  const user = (access: readonly string[]) => ({
+    role: 'user' as const,
+    sections: expandSections(access),
+  });
+  const ids = (access: readonly string[]) =>
+    paletteFilters(user(access)).map((option) => option.id);
 
   it('shows every chip with every service, in the fixed order', () => {
-    expect(paletteFilters([...SERVICE_IDS])).toEqual(PALETTE_FILTERS);
+    expect(paletteFilters(user(SERVICE_IDS))).toEqual(PALETTE_FILTERS);
     expect(PALETTE_FILTERS.map((option) => option.label)).toEqual([
       'Todo',
       'Listas',
@@ -546,17 +575,24 @@ describe('paletteFilters', () => {
 
   it('follows the services: personal chips, «Gestión» and «Restauración» each need theirs', () => {
     expect(ids(['personal'])).toEqual(['all', 'lists', 'notes', 'expenses', 'commands']);
-    expect(ids(['management'])).toEqual(['all', 'management', 'commands']);
-    expect(ids(['restaurant'])).toEqual(['all', 'restaurant', 'commands']);
+    expect(ids(['management'])).toEqual(['all', 'gestion', 'commands']);
+    expect(ids(['restaurant'])).toEqual(['all', 'restauracion', 'commands']);
     expect(ids(['personal', 'restaurant'])).toEqual([
       'all',
       'lists',
       'notes',
       'expenses',
-      'restaurant',
+      'restauracion',
+      'commands',
+    ]);
+    expect(ids(['personal.notes', 'management.cash'])).toEqual([
+      'all',
+      'notes',
+      'gestion',
       'commands',
     ]);
     expect(ids([])).toEqual(['all', 'commands']);
+    expect(paletteFilters(null).map((option) => option.id)).toEqual(['all', 'commands']);
   });
 });
 
@@ -633,11 +669,11 @@ describe('restaurant commands', () => {
   it('"nueva reserva" opens the reservation dialog and carries the restaurant area', () => {
     const first = searchCommands('nueva reserva', context)[0];
     expect(first?.action).toEqual({ type: 'go', url: '/restauracion/reservas?nueva=1' });
-    expect(first?.area).toBe('restaurant');
+    expect(first?.area).toBe('restauracion');
     expect(
       searchCommands('restauracion', context)
         .filter((r) => r.action.type === 'go' && r.action.url.startsWith('/restauracion'))
-        .every((r) => r.area === 'restaurant'),
+        .every((r) => r.area === 'restauracion'),
     ).toBe(true);
   });
 
@@ -647,27 +683,30 @@ describe('restaurant commands', () => {
       ...searchCommands('', context),
       fake('note', 'Café'),
     ];
-    const restaurant = flattenGroups(groupResults(results, 'restaurant'));
+    const restaurant = flattenGroups(groupResults(results, 'restauracion'));
     expect(restaurant.map((r) => r.label)).toEqual(
       expect.arrayContaining(['Ir a Reservas', 'Nueva reserva']),
     );
-    expect(restaurant.every((r) => r.area === 'restaurant')).toBe(true);
+    expect(restaurant.every((r) => r.area === 'restauracion')).toBe(true);
 
-    const management = flattenGroups(groupResults(results, 'management')).map((r) => r.label);
+    const management = flattenGroups(groupResults(results, 'gestion')).map((r) => r.label);
     expect(management).toContain('Nuevo producto');
     expect(management).not.toContain('Nueva reserva');
     expect(management).not.toContain('Ir a Reservas');
   });
 
   it('is not offered without the restaurant service, management included', () => {
-    for (const services of [['personal'], ['management']] as const) {
-      const labels = searchCommands('reserva', { ...context, services }).map((r) => r.label);
+    for (const service of ['personal', 'management'] as const) {
+      const labels = searchCommands('reserva', { ...context, sections: sectionsOf(service) }).map(
+        (r) => r.label,
+      );
       expect(labels).not.toContain('Nueva reserva');
       expect(labels).not.toContain('Ir a Reservas');
     }
-    const labels = searchCommands('reserva', { ...context, services: ['restaurant'] }).map(
-      (r) => r.label,
-    );
+    const labels = searchCommands('reserva', {
+      ...context,
+      sections: sectionsOf('restaurant'),
+    }).map((r) => r.label);
     expect(labels).toContain('Nueva reserva');
     expect(labels).toContain('Ir a Reservas');
   });

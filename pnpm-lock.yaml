@@ -117,9 +117,6 @@ importers:
       '@tiptap/starter-kit':
         specifier: 3.33.1
         version: 3.33.1
-      primeicons:
-        specifier: ^8.0.2
-        version: 8.0.2
       primeng:
         specifier: 22.1.4
         version: 22.1.4(289165e9611dedf622bc3f40827f8cfe)
@@ -3088,9 +3085,6 @@ packages:
     resolution: {integrity: sha512-skGHTH1Yb9QvaTC4hWnRTzEYtCpApF0UMBPz+t/0ZPzP8ihefo/btKd+QA7pUE0fEwA1SbS/NmhyEcstdXOIdA==}
     engines: {node: '>=14'}
     hasBin: true
-
-  primeicons@8.0.2:
-    resolution: {integrity: sha512-o3UQey3nXMEQRAudVYZZWswz6mmnWpPnksYb7wIu4rEEVfdS3pLnxnmSJx5gKBRMer1MxnhJZG5QRDxVVJFNkA==}
 
   primeng@22.1.4:
     resolution: {integrity: sha512-sUCNTOvHpUeG/TjRYBdsViVuKOJjoDNA8MCPT1FxSoxLNzRFXF0cAAffZor3d2i4GD6CB32nxbVyQhGBQO24Sw==}
@@ -6670,8 +6664,6 @@ snapshots:
       source-map-js: 1.2.2
 
   prettier@3.9.10: {}
-
-  primeicons@8.0.2: {}
 
   primeng@22.1.4(289165e9611dedf622bc3f40827f8cfe):
     dependencies:

@@ -7,7 +7,7 @@
 }
 
 // The shell is as tall as the window and its <main> is the only thing that scrolls: the document
-// never does, so no scrollbar can ever run alongside the two header rows.
+// never does.
 html {
   overflow: hidden;
   -webkit-text-size-adjust: 100%;
@@ -19,7 +19,8 @@ body {
   color: var(--text);
   font-family: var(--font);
   font-size: var(--text-base);
-  line-height: 1.5;
+  line-height: 20px;
+  letter-spacing: -0.008em;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -47,7 +48,7 @@ body {
 ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: var(--radius-pill);
-  background-color: var(--line-strong);
+  background-color: var(--faint);
   background-clip: content-box;
 
   &:hover,
@@ -71,19 +72,21 @@ p {
 }
 
 h1 {
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
 }
 
 h2 {
   font-size: var(--text-lg);
   font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 24px;
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
 
   &:hover {
@@ -100,7 +103,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -119,11 +122,12 @@ textarea {
   white-space: nowrap;
 }
 
-/* Page container: narrow width. Little room above, right under the section tabs. */
+/* Page container. */
 .page {
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--space-4) var(--page-gutter) var(--page-pad-bottom);
+  padding: var(--page-gutter) var(--page-gutter-end, var(--page-gutter)) var(--page-pad-bottom)
+    var(--page-gutter);
 }
 
 .muted {
@@ -152,8 +156,33 @@ textarea {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* A group of fields: no box of its own, and its name reads as the label of a field. */
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* What helps with a field or a card, in small. */
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 18px;
 }
 
 /* One line of text that ends in an ellipsis when it does not fit. */

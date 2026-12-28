@@ -1,3 +1,5 @@
+@use './surface';
+
 // A dialog drawn by the app itself (the command palette, the element inspector): a dimmed layer
 // over the page and a panel on it. Each dialog adds its own level, alignment, padding and size.
 //
@@ -15,11 +17,9 @@
 }
 
 @mixin panel($width) {
+  @include surface.dialog;
+
   display: flex;
   flex-direction: column;
   width: min(#{$width}, 100%);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
 }

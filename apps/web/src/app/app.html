@@ -1,176 +1,19 @@
-@if (shellUser(); as user) {
-  @if (user.impersonation) {
-    <app-impersonation-bar />
+@if (shellUser()?.impersonation) {
+  <app-impersonation-bar />
+}
+
+<div class="shell">
+  @if (shellUser()) {
+    <app-side-bar [url]="url()" [(drawer)]="drawer" />
   }
-  <header class="topbar">
-    <div class="primary">
-      <div class="topbar-inner">
-        <!-- Left: the brand and the first level, the area (each tab returns to its last section). -->
-        <div class="start">
-          <a class="brand" routerLink="/" aria-label="RayRecords">
-            <img class="logo" src="logo.svg" alt="" width="28" height="28" />
-            <span class="brand-name">RayRecords</span>
-          </a>
-          @if (!locked()) {
-            <div
-              class="areas"
-              role="group"
-              aria-label="Espacio"
-              [class.crowded]="areas().length > 3"
-            >
-              @for (area of areas(); track area.id) {
-                <a
-                  [routerLink]="areaTarget(area.id)"
-                  [class.active]="currentArea() === area.id"
-                  [attr.aria-current]="currentArea() === area.id ? 'true' : null"
-                  [attr.aria-label]="area.shortLabel ? area.label : null"
-                  ><span
-                    class="tab-text"
-                    [class.long]="area.shortLabel"
-                    [attr.data-text]="area.label"
-                    >{{ area.label }}</span
-                  >
-                  @if (area.shortLabel; as short) {
-                    <span class="tab-text short" aria-hidden="true" [attr.data-text]="short">{{
-                      short
-                    }}</span>
-                  }
-                </a>
-              }
-            </div>
-          }
-        </div>
 
-        <!-- Right: the search and, at the far end, the user with their menu. -->
-        <div class="end">
-          @if (!locked()) {
-            <button type="button" class="palette-trigger" (click)="palette.show()">
-              <app-icon name="search" />
-              <span class="palette-label">Buscar o ejecutar…</span>
-              <span class="kbd">Ctrl K</span>
-              <span class="sr-only">Abrir la paleta de comandos</span>
-            </button>
-          }
+  <!-- The only part that scrolls. -->
+  <main #content [id]="scrollerId" [attr.inert]="drawer() ? '' : null">
+    <router-outlet />
+  </main>
+</div>
 
-          <div class="user-menu">
-            <button
-              type="button"
-              class="user-button"
-              aria-haspopup="true"
-              aria-controls="user-menu-list"
-              [attr.aria-expanded]="menuOpen()"
-              [attr.aria-label]="'Menú de ' + shownName(user)"
-              [title]="shownName(user)"
-              (click)="menuOpen.set(!menuOpen())"
-            >
-              <span class="avatar" aria-hidden="true">{{ initial(shownName(user)) }}</span>
-            </button>
-            <div class="actions" id="user-menu-list" [class.open]="menuOpen()">
-              <div class="account">
-                <span class="avatar lg" aria-hidden="true">{{ initial(shownName(user)) }}</span>
-                <span class="account-text">
-                  <span class="who">{{ shownName(user) }}</span>
-                  <span class="app-name">{{ user.email || '@' + user.username }}</span>
-                </span>
-              </div>
-              @if (business().logo; as logo) {
-                <!-- The account's business logo lives here; the bar always shows the app's brand. -->
-                <img class="business-logo" [src]="logo" [alt]="business().name || 'Logo'" />
-              }
-
-              @if (user.impersonation) {
-                <div class="menu-section">
-                  <button
-                    type="button"
-                    class="menu-item stop-impersonation"
-                    (click)="stopImpersonation()"
-                  >
-                    <app-icon name="arrow-back-up" />
-                    <span class="label">Volver a mi cuenta</span>
-                  </button>
-                </div>
-              } @else if (!locked()) {
-                <div class="menu-section">
-                  <button type="button" class="menu-item account-link" (click)="go('/cuenta')">
-                    <app-icon name="user" />
-                    <span class="label">Mi cuenta</span>
-                  </button>
-                  @if (user.role === 'admin') {
-                    <button
-                      type="button"
-                      class="menu-item admin-link"
-                      (click)="go('/admin/usuarios')"
-                    >
-                      <app-icon name="users" />
-                      <span class="label">Administración</span>
-                    </button>
-                  }
-                </div>
-              }
-
-              <div class="menu-section">
-                <span class="menu-label" id="theme-label">Tema</span>
-                <div class="theme-choice" role="group" aria-labelledby="theme-label">
-                  @for (choice of themeChoices; track choice.id) {
-                    <button
-                      type="button"
-                      [attr.aria-pressed]="theme.preference() === choice.id"
-                      [title]="choice.label"
-                      (click)="setTheme(choice.id)"
-                    >
-                      <app-icon [name]="choice.icon" />
-                      <span>{{ choice.label }}</span>
-                    </button>
-                  }
-                </div>
-                <button
-                  type="button"
-                  class="menu-item contrast-switch"
-                  role="switch"
-                  [attr.aria-checked]="theme.contrast()"
-                  (click)="toggleContrast()"
-                >
-                  <app-icon name="contrast" />
-                  <span class="label">Alto contraste</span>
-                  <span class="switch" aria-hidden="true"></span>
-                </button>
-              </div>
-
-              <div class="menu-section">
-                @if (user.role === 'admin' && !locked()) {
-                  <button type="button" class="menu-item inspect" (click)="inspect()">
-                    <app-icon name="pointer" />
-                    <span class="label">Seleccionar un elemento</span>
-                  </button>
-                }
-                <button
-                  type="button"
-                  class="menu-item logout"
-                  [attr.aria-label]="'Salir (' + user.username + ')'"
-                  (click)="logout()"
-                >
-                  <app-icon name="logout" />
-                  <span class="label">Cerrar sesión</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Second level: the sections of the current area. -->
-    <div class="secondary" [hidden]="locked()">
-      <nav class="secondary-inner" aria-label="Secciones">
-        @for (section of sections(); track section.url) {
-          <a [routerLink]="section.url" routerLinkActive="active"
-            ><span class="tab-text" [attr.data-text]="section.label">{{ section.label }}</span></a
-          >
-        }
-      </nav>
-    </div>
-  </header>
-
+@if (shellUser(); as user) {
   @if (!locked()) {
     <app-command-palette />
   }
@@ -202,8 +45,3 @@
     }
   </app-toast>
 }
-
-<!-- The only part that scrolls: the two header rows above stay put. -->
-<main #content [id]="scrollerId">
-  <router-outlet />
-</main>

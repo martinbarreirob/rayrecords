@@ -10,10 +10,12 @@ import { RouterLink } from '@angular/router';
   selector: 'app-page-header',
   imports: [RouterLink],
   styles: `
-    /* The same compact gap down to the toolbar or content on every screen. */
+    /* The same gap down to the toolbar or content on every screen. */
     :host {
+      --control-height: var(--control-height-lg);
+
       display: block;
-      margin-bottom: var(--space-3);
+      margin-bottom: 20px;
     }
 
     .page-header {
@@ -32,10 +34,6 @@ import { RouterLink } from '@angular/router';
       gap: 0 var(--space-3);
     }
 
-    h1 {
-      font-size: var(--text-xl);
-    }
-
     .title-link {
       padding: 0;
       border: 0;
@@ -45,31 +43,40 @@ import { RouterLink } from '@angular/router';
       cursor: pointer;
 
       &:hover {
-        color: var(--accent);
+        color: var(--accent-text);
       }
     }
 
     .page-eyebrow {
       color: var(--muted);
-      font-size: var(--text-sm);
+      font-size: var(--text-base);
     }
 
     /* The screen this one hangs from, as in Listas / name of the list. */
     .crumb {
       color: var(--muted);
-      font-size: var(--text-base);
+      font-size: var(--text-lg);
     }
 
     .crumb a {
-      color: var(--muted);
+      color: inherit;
     }
 
     .page-actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--space-3);
+      gap: var(--space-2);
       min-width: 0;
+      /* On the right also when they do not fit beside the title and take a row of their own. */
+      margin-left: auto;
+    }
+
+    /* A tablet leaves the line out too, so the tools fit beside the title with their names. */
+    @media (width <= 1023px) {
+      .title-block.compact .page-eyebrow {
+        display: none;
+      }
     }
 
     /*
@@ -77,20 +84,30 @@ import { RouterLink } from '@angular/router';
      * (a screen may add a second row with display: contents on .page-actions' children).
      */
     @media (width <= 767px) {
+      :host {
+        --control-height: var(--touch-target);
+
+        margin-bottom: var(--space-3);
+      }
+
+      h1 {
+        font-size: var(--text-xl);
+      }
+
       /* No fixed height: with no visible title and no actions the header takes no room at all. */
       .page-header {
         gap: var(--space-2) var(--space-3);
         min-height: 0;
       }
 
-      :host(:has(.page-actions:empty)) {
+      :host(:has(.page-actions:empty):has(.title-block.compact:not(.with-crumb))) {
         margin-bottom: 0;
       }
 
       /*
-       * The section tabs of the shell already name the screen, so the h1 stays only for screen
+       * The top bar of the shell already names the screen, so the h1 stays only for screen
        * readers (and the eyebrow too when hideEyebrowOnMobile is set). A sub-screen (with a crumb)
-       * keeps its title: the tab names only the parent.
+       * keeps its title: the bar names only the parent.
        */
       .title-block:not(.with-crumb) h1,
       .title-block.compact:not(.with-crumb),
@@ -120,7 +137,6 @@ import { RouterLink } from '@angular/router';
         flex: none;
         flex-wrap: nowrap;
         gap: var(--space-2);
-        margin-left: auto;
       }
 
       /* The projected actions become items of the header row, so the screen can order them. */
@@ -171,7 +187,7 @@ export class PageHeader {
   readonly eyebrow = input('');
   /**
    * The screen this one belongs to, shown before the title as a link back ("Tickets / Formato de
-   * ticket"). With it the title stays visible on a phone too: the area tab names the parent only.
+   * ticket"). With it the title stays visible on a phone too: the bar names the parent only.
    */
   readonly crumb = input('');
   readonly crumbLink = input('');
@@ -182,6 +198,6 @@ export class PageHeader {
   readonly split = input(false);
   /** On a phone, the actions take the full row width (a child with flex: 1 then fills what is left). */
   readonly stretchActions = input(false);
-  /** On a phone the eyebrow is hidden too when it only repeats the area tab (for example "Gestión"). */
+  /** On a phone the eyebrow is hidden too when it only repeats the bar (for example "Gestión"). */
   readonly hideEyebrowOnMobile = input(false);
 }

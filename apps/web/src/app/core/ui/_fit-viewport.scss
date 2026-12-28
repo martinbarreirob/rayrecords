@@ -31,6 +31,13 @@
   overscroll-behavior: contain;
 }
 
+// The grid of a list and what is beside it, down to the foot of the window: each pane scrolls its own
+// content. Needs `appFitViewport` on the grid and `padding-bottom: var(--space-4)` on the screen. The
+// floor is only for a window too short to hold the head and the foot of a pane.
+@mixin panes {
+  height: max(20rem, calc(100dvh - var(--fit-top, 0px) - var(--space-4)));
+}
+
 // A box that takes the room left in a fitted screen and scrolls its own content.
 @mixin scroll-region {
   flex: 1 1 0;

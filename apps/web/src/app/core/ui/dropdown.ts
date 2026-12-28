@@ -2,6 +2,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  afterNextRender,
   booleanAttribute,
   effect,
   inject,
@@ -14,19 +15,25 @@ import {
 import { Icon } from './icon';
 
 /** Space between the button and its menu, and between the menu and the edge of the window. */
-const GAP = 4;
+const GAP = 6;
 const EDGE = 8;
 /** The least a menu shrinks to in a window with no room for it, and the most it grows to. */
 const MIN_HEIGHT = 120;
 const MAX_HEIGHT = 420;
+/** The lists that a field of the menu opens at the end of the page. */
+const FIELD_LISTS = '.p-overlay, .p-select-overlay, .p-datepicker-panel';
 
 /**
  * A button that opens a small floating menu under it (above it when there is no room). Project
  * what the button shows with `trigger` and the menu content with `panel`; an element of the menu
  * with a `data-pick` attribute closes it when pressed. The menu is moved to the end of the page
  * so no container (a panel, a dialog) can clip or cover it. Esc, a click outside or a pick closes it.
- * With `block` it is a form field: as wide as its container, bordered as an input, the value on the
+ * With `block` it is a form field: as wide as its container, painted as an input, the value on the
  * left and a mark on the right, and a menu at least as wide as the button.
+ * With `popup="dialog"` it holds fields and not options: it takes the focus and as much height as
+ * there is.
+ * With `anchor` it has no button: it opens by itself beside that element of the page, and the owner
+ * takes it away on `closed`.
  */
 @Component({
   selector: 'app-dropdown',
@@ -37,6 +44,7 @@ const MAX_HEIGHT = 420;
   },
   styles: `
     @use './breakpoints' as bp;
+    @use './surface';
 
     :host {
       display: inline-flex;
@@ -53,20 +61,20 @@ const MAX_HEIGHT = 420;
       gap: var(--space-2);
       min-height: var(--control-height);
       max-width: 100%;
-      padding: 0 var(--space-3);
+      padding: 0 var(--space-4);
       justify-content: center;
       border: 0;
       border-radius: var(--radius-control);
       background: transparent;
       color: inherit;
       font: inherit;
-      font-size: var(--text-sm);
+      font-size: var(--text-base);
       cursor: pointer;
 
-      /* No border: the button reads as the property itself, with a clear hover. */
+      /* No fill: the button reads as the property itself, with a clear hover. */
       &:hover,
       &[aria-expanded='true'] {
-        background: var(--row-hover);
+        background: var(--control);
       }
 
       &.compact {
@@ -78,18 +86,12 @@ const MAX_HEIGHT = 420;
       justify-content: space-between;
       width: 100%;
       min-width: 0;
-      border: 1px solid var(--line);
-      background: var(--surface);
+      background: var(--control);
       text-align: left;
 
       &:hover,
       &[aria-expanded='true'] {
-        background: var(--row-hover);
-      }
-
-      &:focus-visible {
-        outline: none;
-        border-color: var(--accent);
+        background: var(--control-hover);
       }
     }
 
@@ -99,17 +101,27 @@ const MAX_HEIGHT = 420;
     }
 
     .panel {
+      @include surface.menu;
+
       position: fixed;
       z-index: var(--z-menu);
       box-sizing: border-box;
       min-width: 200px;
       max-width: calc(100vw - 16px);
-      padding: var(--space-1);
       overflow: auto;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
-      box-shadow: var(--shadow-lg);
+      outline: none;
+      --from-y: -6px;
+      animation: rise-in var(--motion) var(--ease);
+
+      /* Under the lists its fields open. */
+      &.dialog {
+        z-index: var(--z-popover);
+      }
+
+      /* Next to what it writes, which stays in sight. */
+      &.beside {
+        box-shadow: var(--float-shadow);
+      }
     }
 
     @include bp.below(tablet) {
@@ -119,25 +131,32 @@ const MAX_HEIGHT = 420;
     }
   `,
   template: `
-    <button
-      #trigger
-      type="button"
-      [class]="buttonClass() || 'trigger'"
-      [class.compact]="compact()"
-      aria-haspopup="true"
-      [attr.aria-label]="label() || null"
-      [attr.aria-expanded]="open()"
-      (click)="toggle()"
-    >
-      <ng-content select="[trigger]" />
-      @if (block()) {
-        <app-icon class="mark" name="chevron-down" />
-      }
-    </button>
+    @if (!anchor()) {
+      <button
+        #trigger
+        type="button"
+        [class]="buttonClass() || 'trigger'"
+        [class.compact]="compact()"
+        [attr.aria-haspopup]="popup()"
+        [attr.aria-label]="label() || null"
+        [attr.aria-expanded]="open()"
+        (click)="toggle()"
+      >
+        <ng-content select="[trigger]" />
+        @if (block()) {
+          <app-icon class="mark" name="chevron-down" />
+        }
+      </button>
+    }
     @if (open()) {
       <div
         #panel
         class="panel"
+        [class.dialog]="popup() === 'dialog'"
+        [class.beside]="anchor() !== null"
+        [attr.role]="popup() === 'dialog' ? 'dialog' : null"
+        [attr.aria-label]="popupLabel() || null"
+        [attr.tabindex]="popup() === 'dialog' ? -1 : null"
         [style.visibility]="position() ? null : 'hidden'"
         [style.top.px]="position()?.top"
         [style.bottom.px]="position()?.bottom"
@@ -158,7 +177,7 @@ export class Dropdown {
   readonly label = input('');
   /** Less padding, for a button that only holds an icon or a swatch. */
   readonly compact = input(false);
-  /** A form field: full width, bordered, with a menu as wide as the button. */
+  /** A form field: full width, with a menu as wide as the button. */
   readonly block = input(false, { transform: booleanAttribute });
 
   /**
@@ -169,8 +188,17 @@ export class Dropdown {
   /** Which edge of the button the menu lines up with: its start, or its end (a button at the right). */
   readonly align = input<'start' | 'end'>('start');
 
+  /** What opens: a menu of options, or a small dialog with fields. */
+  readonly popup = input<'menu' | 'dialog'>('menu');
+  /** Accessible name of that dialog. */
+  readonly popupLabel = input('');
+
+  /** What to open beside, in place of a button of its own. */
+  readonly anchor = input<HTMLElement | null>(null);
+
   /** Emitted when the menu opens (its content may want to read something first). */
   readonly opened = output<void>();
+  readonly closed = output<void>();
 
   protected readonly open = signal(false);
   /** Where the menu goes, once it has been drawn and measured; until then it is not shown. */
@@ -187,12 +215,18 @@ export class Dropdown {
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   constructor() {
+    afterNextRender(() => {
+      if (this.anchor()) this.show();
+    });
     // The menu lives at the end of the body, out of the way of any clipping container.
     effect((onCleanup) => {
       const panel = this.panel()?.nativeElement;
       if (!panel) return;
       if (panel.parentElement !== document.body) document.body.append(panel);
-      untracked(() => this.place(panel));
+      untracked(() => {
+        this.place(panel);
+        if (this.popup() === 'dialog') setTimeout(() => panel.focus({ preventScroll: true }));
+      });
       // Options that arrive with the menu open change its size: it is placed again.
       if (typeof ResizeObserver !== 'function') return;
       const observer = new ResizeObserver(() => this.place(panel));
@@ -203,7 +237,13 @@ export class Dropdown {
     effect((onCleanup) => {
       if (!this.open()) return;
       const close = () => this.close();
-      const escape = (event: KeyboardEvent) => event.key === 'Escape' && close();
+      const escape = (event: KeyboardEvent) => {
+        // One a field of the menu took for itself (its own list was open) is not for the menu.
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        const inside = this.panel()?.nativeElement.contains(document.activeElement);
+        close();
+        if (inside) this.focus();
+      };
       document.addEventListener('pointerdown', this.outside);
       document.addEventListener('keydown', escape);
       window.addEventListener('resize', close);
@@ -222,8 +262,7 @@ export class Dropdown {
       this.close();
       return;
     }
-    const button = this.trigger()!.nativeElement;
-    this.minWidth.set(this.block() ? button.offsetWidth : null);
+    this.minWidth.set(this.block() ? this.trigger()!.nativeElement.offsetWidth : null);
     this.open.set(true);
     this.opened.emit();
   }
@@ -233,12 +272,15 @@ export class Dropdown {
    * there, never past the edges of the window. A menu taller than its room scrolls inside it.
    */
   private place(panel: HTMLElement): void {
-    const rect = this.trigger()!.nativeElement.getBoundingClientRect();
+    const anchor = this.anchor();
+    const rect = (anchor ?? this.trigger()!.nativeElement).getBoundingClientRect();
+    if (anchor && this.placeBeside(panel, rect)) return;
     const below = window.innerHeight - rect.bottom - GAP - EDGE;
     const above = rect.top - GAP - EDGE;
     // What its content asks for, whatever height it was given before, up to the most a menu takes.
     const frame = panel.offsetHeight - panel.clientHeight;
-    const most = Math.min(MAX_HEIGHT, window.innerHeight * 0.6);
+    const most =
+      this.popup() === 'dialog' ? Infinity : Math.min(MAX_HEIGHT, window.innerHeight * 0.6);
     const wanted = Math.min(panel.scrollHeight + frame, most);
     const up = wanted > below && above > below;
     this.position.set({
@@ -256,6 +298,23 @@ export class Dropdown {
     });
   }
 
+  /** Beside an anchor, on the side with room, level with its top; `false` when there is none. */
+  private placeBeside(panel: HTMLElement, rect: DOMRect): boolean {
+    const right = rect.right + GAP;
+    const left = rect.left - GAP - panel.offsetWidth;
+    const fitsRight = right + panel.offsetWidth + EDGE <= window.innerWidth;
+    if (!fitsRight && left < EDGE) return false;
+    const height = window.innerHeight - 2 * EDGE;
+    const wanted = Math.min(panel.scrollHeight, height);
+    this.position.set({
+      top: Math.max(EDGE, Math.min(rect.top, window.innerHeight - wanted - EDGE)),
+      bottom: null,
+      left: fitsRight ? right : left,
+      height,
+    });
+    return true;
+  }
+
   /** Opens the menu from outside (a keyboard shortcut); already open, it stays. */
   show(): void {
     if (!this.open()) this.toggle();
@@ -267,8 +326,10 @@ export class Dropdown {
   }
 
   close(): void {
+    if (!this.open()) return;
     this.open.set(false);
     this.position.set(null);
+    this.closed.emit();
   }
 
   protected escape(event: Event): void {
@@ -281,6 +342,10 @@ export class Dropdown {
   private readonly outside = (event: Event): void => {
     const target = event.target as Node;
     if (this.host.nativeElement.contains(target) || this.panel()?.nativeElement.contains(target)) {
+      return;
+    }
+    // The list of a field of the menu (a select, a calendar) is drawn at the end of the page too.
+    if (target instanceof Element && target.closest(FIELD_LISTS)) {
       return;
     }
     this.close();

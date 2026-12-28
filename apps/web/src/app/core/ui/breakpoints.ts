@@ -3,7 +3,6 @@
  * numbers as the style files, for code that has to ask the window with `matchMedia`.
  */
 export const BREAKPOINTS = { tablet: 768, laptop: 1024, desktop: 1440 } as const;
-export type Breakpoint = keyof typeof BREAKPOINTS;
 
 /** A window at or under this height is a short one. */
 export const SHORT_HEIGHT = 760;

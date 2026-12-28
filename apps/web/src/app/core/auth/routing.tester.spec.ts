@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
-import type { ServiceId, User } from '@rayrecords/shared';
+import { type ServiceId, type User, expandSections } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { ApiClient } from '../api/api-client';
@@ -20,6 +20,7 @@ describe('app routes and access (tester)', () => {
       contrast: false,
       role: 'user',
       services,
+      sections: expandSections(services),
       mustChangePassword: false,
       ...overrides,
     };

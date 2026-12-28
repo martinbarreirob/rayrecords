@@ -85,3 +85,34 @@ export function formatDate(iso: string | undefined | null): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? '—' : dateOnly.format(date);
 }
+
+const longDate = new Intl.DateTimeFormat('es-ES', {
+  timeZone: DEFAULT_TIME_ZONE,
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** An instant as "9 de diciembre de 2026" in the app's time zone. */
+export function formatLongDate(iso: string | Date): string {
+  return longDate.format(new Date(iso));
+}
+
+/** «1 cita», «3 citas». */
+export function countLabel(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** "3 usuarios", or "2 de 5 usuarios" while a search or a filter leaves some out. */
+export function shownLabel(shown: number, total: number, one: string, many: string): string {
+  const all = countLabel(total, one, many);
+  return shown === total ? all : `${shown} de ${all}`;
+}
+
+/** «desde 35,00 €»; nothing when the price is not shown. */
+export function servicePrice(service: { priceCents: number | null; fromPrice: boolean }): string {
+  if (service.priceCents === null) return '';
+  return `${service.fromPrice ? 'desde ' : ''}${formatCents(service.priceCents)}`;
+}
+
+export const telHref = (phone: string): string => `tel:${phone.replace(/[^\d+]/g, '')}`;

@@ -1,0 +1,315 @@
+@use '../ui/breakpoints' as bp;
+@use '../ui/surface';
+
+// The strip is absolute inside the shell, and the bar of a phone takes its own row there.
+:host {
+  display: contents;
+}
+
+.dock {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  // Over the bars and notices that the screens float at the level of --z-nav.
+  z-index: calc(var(--z-nav) + 2);
+  padding: var(--bar-gap);
+}
+
+// Everything that changes between rest and open follows one number, `--rest` (1 and 0), and three
+// times. Opening waits a moment, so crossing the bar does nothing, and the names fade in while it
+// grows; on the way out the names leave first. The icons keep their place: only the right edge
+// of the bar moves.
+.bar {
+  --rest: 1;
+  --bar-time: 0.4s var(--ease) 0.16s;
+  --name-time: 0.14s ease-in 0.12s;
+  --extra-time: var(--name-time);
+
+  display: flex;
+  flex-direction: column;
+  width: var(--bar-width);
+  height: 100%;
+  transition:
+    width var(--bar-time),
+    box-shadow var(--bar-time);
+  @include surface.card(var(--space-3));
+
+  // Half of the bar at rest, so its ends are round.
+  border-radius: calc(var(--bar-width) / 2);
+  // `clip`, not `hidden`: a focused button out of sight must not scroll the bar sideways.
+  overflow: clip;
+
+  &.open {
+    --rest: 0;
+    --bar-time: 0.46s var(--ease) 0.1s;
+    --name-time: 0.28s ease-out 0.22s;
+    --extra-time: 0.24s ease-out 0.32s;
+
+    width: var(--bar-open-width);
+    // Open over the page, it floats; pinned, the page has made room for it.
+    box-shadow: var(--float-shadow);
+  }
+}
+
+:host(.pinned) .bar {
+  box-shadow: none;
+}
+
+.name {
+  opacity: calc(1 - var(--rest));
+  transform: translateX(calc(var(--rest) * -8px));
+  transition:
+    opacity var(--name-time),
+    transform var(--bar-time);
+}
+
+// What sits at the right edge: the pin, the shortcut and the name of the area.
+.extra {
+  margin-left: auto;
+  opacity: calc(1 - var(--rest));
+  transition:
+    opacity var(--extra-time),
+    background-color var(--motion-fast);
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-bottom: var(--space-2);
+  overflow: clip;
+}
+
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: none;
+  }
+
+  .logo {
+    margin: 0 6px 0 4px;
+  }
+}
+
+.logo {
+  flex: none;
+  width: 36px;
+  height: 36px;
+
+  // The disc of the logo is nearly as dark as the bar: lighter, it stays a disc. The ray is white.
+  :host-context([data-theme='dark']) & {
+    filter: brightness(1.5);
+  }
+}
+
+.pin {
+  margin-right: 4px;
+
+  &:not([aria-pressed='true']) {
+    color: var(--muted);
+  }
+}
+
+.sections {
+  // The scrollbar would take the room of the icons: the faded edge tells there is more.
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: var(--space-2) 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding: var(--space-6) 0;
+  scrollbar-width: none;
+}
+
+.group + .group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+// A row is as wide as the bar; what shows of it is `::before`: a circle around the icon that
+// stretches to both edges as the bar opens.
+.entry {
+  --height: 32px;
+  --shape: 32px;
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 100%;
+  height: var(--height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-base);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: clip;
+
+  .few & {
+    --height: 40px;
+    --shape: 36px;
+  }
+
+  &.palette-trigger {
+    --height: 36px;
+    --shape: 36px;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: calc((var(--height) - var(--shape)) / 2);
+    right: calc(var(--rest) * (44px - var(--shape)) / 2);
+    left: calc(var(--rest) * (44px - var(--shape)) / 2);
+    z-index: -1;
+    height: var(--shape);
+    border-radius: var(--radius-pill);
+    transition:
+      right var(--bar-time),
+      left var(--bar-time);
+  }
+
+  > app-icon {
+    margin: 0 14px 0 12px;
+    font-size: 20px;
+  }
+
+  > .kbd {
+    margin-right: var(--space-2);
+    background: var(--control-hover);
+  }
+
+  > .area {
+    padding-right: var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  &:hover {
+    color: var(--text);
+
+    &::before {
+      background: var(--control);
+    }
+  }
+
+  &.palette-trigger::before {
+    background: var(--control);
+  }
+
+  &.palette-trigger:hover::before {
+    background: var(--control-hover);
+  }
+
+  &[aria-current] {
+    color: var(--on-accent);
+
+    &::before {
+      background: var(--accent);
+    }
+  }
+}
+
+.entry,
+.brand {
+  &:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
+  }
+}
+
+.user {
+  margin-top: auto;
+}
+
+// ---- Phone --------------------------------------------------------------------------------------
+
+// In the colour of the page, and with no level of its own: the sheets and dialogs of the screens
+// dim it with the rest.
+.topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) var(--page-gutter) 0;
+
+  .title {
+    flex: 1;
+    min-width: 0;
+    margin-left: var(--space-1);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+}
+
+// The whole screen: only its cross, Escape or a screen close it.
+.drawer {
+  position: fixed;
+  right: 0;
+  z-index: var(--z-overlay);
+  padding: 0;
+  transition: transform var(--motion-slow) var(--ease);
+
+  &.out {
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform var(--motion-slow) var(--ease),
+      visibility 0s var(--motion-slow);
+  }
+
+  // The logo is where the button that opened it was.
+  .bar {
+    width: 100%;
+    padding: env(safe-area-inset-top, 0px) var(--page-gutter)
+      max(var(--space-3), env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+    transition: none;
+  }
+
+  .head {
+    height: var(--topbar-height);
+  }
+
+  .head > .btn {
+    margin-left: auto;
+  }
+
+  .entry {
+    --height: var(--touch-target);
+    --shape: var(--touch-target);
+  }
+}
+
+@media print {
+  .dock,
+  .topbar {
+    display: none;
+  }
+}

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
-import type { ServiceId, User } from '@rayrecords/shared';
+import { type ServiceId, type User, expandSections } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { ApiClient } from '../api/api-client';
@@ -21,6 +21,7 @@ describe('services and routes (tester)', () => {
       contrast: false,
       role: 'user',
       services,
+      sections: expandSections(services),
       mustChangePassword: false,
     };
   }
@@ -82,9 +83,11 @@ describe('services and routes (tester)', () => {
 
   it('a user with no service ends on the account from any address, without looping', async () => {
     const router = setup(user([]));
-    for (const url of ['/', '/notas', '/gestion/caja', '/restauracion/plano', '/no-existe']) {
+    for (const url of ['/', '/notas', '/gestion/caja', '/restauracion/plano']) {
       expect(await land(router, url), url).toBe('/cuenta');
     }
+    // Any other name can be the page of a business, open to everybody.
+    expect(await land(router, '/barberia-pepe')).toBe('/barberia-pepe');
   });
 
   it('the "go" shortcuts and the section walk follow the services', () => {

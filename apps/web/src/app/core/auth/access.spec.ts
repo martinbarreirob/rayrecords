@@ -6,7 +6,7 @@ import {
   type ActivatedRouteSnapshot,
   type RouterStateSnapshot,
 } from '@angular/router';
-import { SERVICE_IDS, type ServiceId, type User } from '@rayrecords/shared';
+import { SERVICE_IDS, type ServiceId, type User, expandSections } from '@rayrecords/shared';
 import { firstValueFrom, isObservable, of, throwError, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../api/api-client';
@@ -25,6 +25,7 @@ function user(overrides: Partial<User> = {}): User {
     services: ['personal'],
     mustChangePassword: false,
     ...overrides,
+    sections: overrides.sections ?? expandSections(overrides.services ?? ['personal']),
   };
 }
 
@@ -63,7 +64,14 @@ describe('authChildGuard and the services', () => {
   it('sends a user without it to their first section, with a notice', async () => {
     const { notices } = setup({}, user());
     expect(await outcome(authChildGuard, '/restauracion/reservas')).toBe('/notas');
-    expect(notices.current()?.text).toBe('No tienes acceso a ese servicio.');
+    expect(notices.current()?.text).toBe('No tienes acceso a esa sección.');
+  });
+
+  it('lets through only the sections of a service the user has', async () => {
+    const { notices } = setup({}, user({ sections: ['management.sales', 'management.cash'] }));
+    expect(await outcome(authChildGuard, '/gestion/ventas')).toBe(true);
+    expect(await outcome(authChildGuard, '/gestion/stock')).toBe('/gestion/ventas');
+    expect(notices.current()?.text).toBe('No tienes acceso a esa sección.');
   });
 
   it('a user with no service lands on their account', async () => {
@@ -88,6 +96,12 @@ describe('authChildGuard and the administration', () => {
   it('lets an admin in', async () => {
     setup({}, user({ role: 'admin', services: [...SERVICE_IDS] }));
     expect(await outcome(authChildGuard, '/admin/usuarios')).toBe(true);
+  });
+
+  it('an admin with nothing else lands on the administration', async () => {
+    setup({}, user({ role: 'admin', sections: [] }));
+    expect(await outcome(homeGuard)).toBe('/admin/usuarios');
+    expect(await outcome(authChildGuard, '/notas')).toBe('/admin/usuarios');
   });
 
   it('keeps a user with every service out', async () => {
@@ -180,7 +194,7 @@ describe('authInterceptor on 403', () => {
     // otherwise go unexplained.
     const me = vi.fn(() => of(user()));
     const { notices, navigateByUrl } = forbid('service_forbidden', { me }, '/notas');
-    expect(notices.current()?.text).toBe('No tienes acceso a este servicio.');
+    expect(notices.current()?.text).toBe('No tienes acceso a esta sección.');
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 

@@ -41,16 +41,8 @@ export const TOAST_MS = 8_000;
       border-radius: var(--radius-pill);
       background: var(--text);
       color: var(--bg);
-      box-shadow: var(--shadow-lg);
       font-size: var(--text-sm);
-      animation: toast-in 0.2s ease-out;
-    }
-
-    @keyframes toast-in {
-      from {
-        opacity: 0;
-        translate: 0 8px;
-      }
+      animation: rise-in var(--motion) var(--ease);
     }
 
     .check {
@@ -89,12 +81,6 @@ export const TOAST_MS = 8_000;
       &:focus-visible {
         outline: 2px solid var(--bg);
         outline-offset: 1px;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .toast {
-        animation: none;
       }
     }
 

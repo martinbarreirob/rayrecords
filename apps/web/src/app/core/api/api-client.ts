@@ -62,7 +62,6 @@ import type {
   Transaction,
   TransactionPage,
   TransactionQuery,
-  UpdateAccount,
   UpdateItem,
   UpdateList,
   UpdateManufacturer,
@@ -116,10 +115,16 @@ import type {
   ExportPreview,
   ExportRequest,
   Appointment,
+  AppointmentCharge,
+  AppointmentClient,
   AppointmentSettings,
+  AppointmentSettingsState,
   AppointmentStatus,
   AppointmentsQuery,
   BookingPage,
+  BookingPrivacy,
+  CloseDays,
+  ClosedDays,
   CreateAppointment,
   FreeDay,
   FreeTimesQuery,
@@ -148,8 +153,6 @@ export interface TicketsQuery {
   number?: readonly number[];
   /** Only the documents of a series (`R`: the rectifying invoices). */
   series?: TicketSeries;
-  /** The code of a gift ticket (`RG-…`). */
-  giftCode?: string;
   /** The tickets a cash close took in. */
   close?: number;
   /** Open (waiting for a close), closed or voided. */
@@ -222,7 +225,7 @@ export abstract class ApiClient {
   abstract createNoteGroup(input: CreateNoteGroup): Observable<NoteGroup>;
   abstract updateNoteGroup(id: string, input: UpdateNoteGroup): Observable<NoteGroup>;
   /** Dissolves the group and returns its cards, now loose. */
-  abstract deleteNoteGroup(id: string): Observable<NoteCard[]>;
+  abstract deleteNoteGroup(id: string, withNotes?: boolean): Observable<NoteCard[]>;
 
   abstract capture(text: string): Observable<CaptureResponse>;
 
@@ -237,7 +240,6 @@ export abstract class ApiClient {
 
   abstract accounts(): Observable<AccountSummary[]>;
   abstract createAccount(input: CreateAccount): Observable<AccountSummary>;
-  abstract updateAccount(id: string, input: UpdateAccount): Observable<AccountSummary>;
 
   abstract categories(): Observable<Category[]>;
   /** Without a `key` the server makes one from the name. */
@@ -302,6 +304,10 @@ export abstract class ApiClient {
    * a range). `from` and `to` are days (`YYYY-MM-DD`, both included) in the app's time zone.
    */
   abstract tickets(query?: TicketsQuery): Observable<Ticket[]>;
+  /** The ticket a customer brings: by its number (of each year) or its gift code (`RG-…`). */
+  abstract lookUpTickets(
+    by: { number: readonly number[] } | { giftCode: string },
+  ): Observable<Ticket[]>;
   /**
    * Makes a ticket out to a customer (an invoice was asked for) or removes them with `null`, makes
    * it a gift, or corrects how it was paid: the method, or a voucher forgotten at the till (409
@@ -445,7 +451,6 @@ export abstract class ApiClient {
   // Restaurant (management service): floor plans, settings, reservations and the planner.
   /** The plans, the default one first. */
   abstract restaurantPlans(): Observable<Plan[]>;
-  abstract restaurantPlan(id: string): Observable<Plan>;
   /** A new plan (the first one becomes the default); hard errors answer 400 `plan_invalid`. */
   abstract createRestaurantPlan(input: PlanInput): Observable<Plan>;
   /** Replaces the whole plan. */
@@ -473,10 +478,18 @@ export abstract class ApiClient {
   abstract layoutSuggestion(input: LayoutSuggestionInput): Observable<LayoutSuggestionDto>;
 
   // Appointments: the agenda, its settings and the public page of the business.
-  abstract appointmentSettings(): Observable<AppointmentSettings>;
-  /** Replaces the whole settings; 400 `settings_invalid` says which hours do not fit. */
-  abstract saveAppointmentSettings(input: AppointmentSettings): Observable<AppointmentSettings>;
+  abstract appointmentSettings(): Observable<AppointmentSettingsState>;
+  /**
+   * Changes only the parts sent, worked out from the settings of `version`: 409 `settings_changed`
+   * when they are no longer those; 400 `settings_invalid` says which hours do not fit.
+   */
+  abstract saveAppointmentSettings(
+    parts: Partial<AppointmentSettings>,
+    version: number,
+  ): Observable<AppointmentSettingsState>;
   abstract appointmentsPage(): Observable<BookingPage>;
+  /** Whether no other business has that address. */
+  abstract isBookingSlugFree(slug: string): Observable<boolean>;
   /** 409 `slug_taken` when another business has that address. */
   abstract saveAppointmentsPage(input: BookingPage): Observable<BookingPage>;
   abstract appointments(query: AppointmentsQuery): Observable<Appointment[]>;
@@ -484,11 +497,24 @@ export abstract class ApiClient {
   abstract createAppointment(input: CreateAppointment): Observable<Appointment>;
   abstract updateAppointment(id: string, input: UpdateAppointment): Observable<Appointment>;
   abstract setAppointmentStatus(id: string, status: AppointmentStatus): Observable<Appointment>;
+  /** Closes days and, if asked, cancels what was still to come on them. */
+  abstract closeDays(input: CloseDays): Observable<ClosedDays>;
   /** Only a block; an appointment is cancelled instead. */
   abstract deleteAppointmentBlock(id: string): Observable<void>;
+  /** What the till needs to charge it: 409 when it cannot, saying why. */
+  abstract appointmentCharge(id: string): Observable<AppointmentCharge>;
+  /** Whoever has booked, the latest first. */
+  abstract appointmentClients(): Observable<AppointmentClient[]>;
+  /** The appointments of a client, newest first. */
+  abstract appointmentClient(id: string): Observable<Appointment[]>;
+  /** The note as saved. */
+  abstract saveClientNote(id: string, note: string): Observable<string>;
+  /** Erases their data; 409 `has_appointments` while they have one to come. */
+  abstract eraseClient(id: string): Observable<void>;
 
   // The public booking page: no session.
   abstract bookingPage(slug: string): Observable<PublicBookingPage>;
+  abstract bookingPrivacy(slug: string): Observable<BookingPrivacy>;
   /** The days with free time for a service, and the times of each. */
   abstract freeTimes(slug: string, query: FreeTimesQuery): Observable<FreeDay[]>;
   /** 409 `time_taken` when someone else got there first. */

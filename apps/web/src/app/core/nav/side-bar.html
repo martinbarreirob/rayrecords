@@ -1,0 +1,129 @@
+<ng-template #brand>
+  <img class="logo" src="logo.svg" alt="" width="36" height="36" />
+  <span class="name">RayRecords</span>
+</ng-template>
+
+@if (phone()) {
+  <header class="topbar" [attr.inert]="drawer() ? '' : null">
+    @if (locked()) {
+      <a class="btn icon home" routerLink="/" aria-label="RayRecords">
+        <img class="logo" src="logo.svg" alt="" width="36" height="36" />
+      </a>
+    } @else {
+      <button
+        #menuButton
+        type="button"
+        class="btn icon home"
+        aria-label="Abrir el menú"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="drawer()"
+        (click)="drawer.set(true)"
+      >
+        <img class="logo" src="logo.svg" alt="" width="36" height="36" />
+      </button>
+    }
+    <span class="title truncate">{{ title() }}</span>
+    @if (!locked()) {
+      <button
+        type="button"
+        class="btn icon palette-trigger"
+        aria-label="Abrir la paleta de comandos"
+        (click)="search($event)"
+      >
+        <app-icon name="search" />
+      </button>
+    }
+    <app-user-menu compact [(open)]="menuOpen" />
+  </header>
+}
+
+<div class="dock" [class.drawer]="phone()" [class.out]="phone() && !drawer()">
+  <div
+    #bar
+    class="bar"
+    [class.open]="open()"
+    [class.few]="few()"
+    [attr.role]="phone() ? 'dialog' : null"
+    [attr.aria-modal]="phone() && drawer() ? 'true' : null"
+    [attr.aria-label]="phone() ? 'Menú' : null"
+    [attr.inert]="phone() && !drawer() ? '' : null"
+    (pointerenter)="onEnter($event)"
+    (pointerleave)="hovered.set(false)"
+    (focusin)="onFocusIn($event)"
+    (focusout)="onFocusOut($event)"
+  >
+    <div class="head">
+      @if (touch() && !phone() && !locked()) {
+        <button
+          type="button"
+          class="brand"
+          [attr.aria-label]="tapped() ? 'Cerrar el menú' : 'Abrir el menú'"
+          [attr.aria-expanded]="open()"
+          (click)="tapped.set(!tapped())"
+        >
+          <ng-container [ngTemplateOutlet]="brand" />
+        </button>
+      } @else {
+        <a class="brand" routerLink="/" aria-label="RayRecords" (click)="leave($event)">
+          <ng-container [ngTemplateOutlet]="brand" />
+        </a>
+      }
+      @if (phone()) {
+        <button
+          type="button"
+          class="btn icon"
+          aria-label="Cerrar el menú"
+          (click)="drawer.set(false)"
+        >
+          <app-icon name="x" />
+        </button>
+      } @else if (canPin()) {
+        <button
+          type="button"
+          class="btn icon sm pin extra"
+          aria-label="Fijar el menú"
+          [attr.aria-pressed]="pinned()"
+          (click)="togglePin()"
+        >
+          <app-icon name="pin" />
+        </button>
+      }
+    </div>
+
+    @if (!locked()) {
+      @if (!phone()) {
+        <button type="button" class="entry palette-trigger" (click)="search($event)">
+          <app-icon name="search" />
+          <span class="name" aria-hidden="true">Buscar…</span>
+          <span class="kbd extra">Ctrl K</span>
+          <span class="sr-only">Abrir la paleta de comandos</span>
+        </button>
+      }
+
+      <nav class="sections" aria-label="Pantallas" appScrollFade>
+        @for (area of areas(); track area.id) {
+          <div class="group" role="group" [attr.aria-label]="area.label">
+            @for (section of area.sections; track section.url; let first = $first) {
+              <a
+                class="entry"
+                [routerLink]="section.url"
+                [attr.aria-current]="current() === section.url ? 'page' : null"
+                (click)="leave($event)"
+              >
+                <app-icon [name]="section.icon" />
+                <span class="name">{{ section.label }}</span>
+                @if (first) {
+                  <span class="area extra" aria-hidden="true">{{ area.label }}</span>
+                }
+              </a>
+            }
+          </div>
+        }
+      </nav>
+    }
+
+    @if (!phone()) {
+      <app-user-menu class="user" [(open)]="menuOpen" />
+    }
+  </div>
+</div>

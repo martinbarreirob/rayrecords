@@ -1,3 +1,4 @@
+import { expandSections, sectionsOf } from '@rayrecords/shared';
 import * as goShortcuts from './go-shortcuts';
 import {
   adjacentSection,
@@ -169,8 +170,8 @@ describe('adjacentSection (Alt+← / Alt+→)', () => {
 });
 
 describe('service-aware shortcuts', () => {
-  const ana = { role: 'user' as const, services: ['personal'] as const };
-  const luis = { role: 'user' as const, services: ['management' as const, 'restaurant' as const] };
+  const ana = { role: 'user' as const, sections: sectionsOf('personal') };
+  const luis = { role: 'user' as const, sections: expandSections(['management', 'restaurant']) };
   const shift = (key: string): ShortcutKeyEvent => ({
     key,
     shiftKey: true,
@@ -180,7 +181,7 @@ describe('service-aware shortcuts', () => {
   });
 
   it('Shift + letter only answers for the services the user has', () => {
-    const user = { ...ana, services: [...ana.services] };
+    const user = { ...ana, sections: [...ana.sections] };
     expect(goShortcutTarget(shift('N'), user)).toBe('/notas');
     expect(goShortcutTarget(shift('L'), user)).toBe('/listas');
     expect(goShortcutTarget(shift('C'), user)).toBe('/calendario');
@@ -189,7 +190,7 @@ describe('service-aware shortcuts', () => {
   });
 
   it('Alt + arrows walk the personal sections with the personal service', () => {
-    const user = { ...ana, services: [...ana.services] };
+    const user = { ...ana, sections: [...ana.sections] };
     expect(adjacentSection('/notas', 1, user)).toBe('/listas');
     expect(adjacentSection('/calendario', -1, user)).toBe('/listas');
     expect(adjacentSection('/gastos', 1, user)).toBeNull();
@@ -202,7 +203,7 @@ describe('service-aware shortcuts', () => {
   });
 
   it('the administration has its own walk', () => {
-    const admin = { role: 'admin' as const, services: [] };
+    const admin = { role: 'admin' as const, sections: [] };
     expect(adjacentSection('/admin/usuarios', 1, admin)).toBe('/admin/actividad');
     expect(adjacentSection('/admin/actividad', 1, admin)).toBeNull();
     expect(adjacentSection('/cuenta', 1, admin)).toBeNull();

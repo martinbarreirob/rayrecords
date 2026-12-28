@@ -12,21 +12,15 @@ import type { IconName } from './tabler-icons.generated';
  *
  * With `iconOnMobile` the phone shows just a plus sign, for headers with little room. With
  * `fillOnMobile` the phone shows the plus sign and the text and the button takes all the width its
- * container leaves (alone in a header row, or next to a flexible sibling). `icon` swaps the plus
- * sign for another icon (a magnifier for a button that opens a search) and shows it on every
- * screen, left of the text.
+ * container leaves (alone in a header row, or next to a flexible sibling). `icon` shows an icon on
+ * every screen, left of the text: the plus sign, or another when the action is not "add" (a
+ * magnifier for a button that opens a search).
  */
 @Component({
   selector: 'app-add-button',
   host: { '[class.fill]': 'fillOnMobile()', '[class.with-icon]': '!!icon()' },
   imports: [Icon],
   styles: `
-    .kbd {
-      border-color: color-mix(in srgb, var(--on-accent) 40%, transparent);
-      background: transparent;
-      color: inherit;
-    }
-
     .glyph {
       display: none;
     }
@@ -39,12 +33,14 @@ import type { IconName } from './tabler-icons.generated';
       width: 100%;
     }
 
-    /* On a touch screen there is no keyboard to press it with. */
-    @media (width <= 767px) {
+    /* A touch screen has no keyboard to press it with, and a small window no room to say it. */
+    @media (width <= 1023px) {
       .kbd {
         display: none;
       }
+    }
 
+    @media (width <= 767px) {
       .btn {
         min-height: var(--touch-target);
       }
@@ -92,7 +88,7 @@ export class AddButton {
   readonly iconOnMobile = input(false);
   /** On a phone: plus sign plus text, stretched to the free width of the row. */
   readonly fillOnMobile = input(false);
-  /** An icon on every screen, left of the text, when the action is not "add" (no plus sign then). */
+  /** An icon on every screen, left of the text (without it the plus sign is only for a phone). */
   readonly icon = input<IconName>();
   /** Emitted by a click and by the keyboard shortcut. */
   readonly pressed = output();

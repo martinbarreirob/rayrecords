@@ -2,11 +2,18 @@
 // own and the app has a single source of colors. The preset (core/theme/primeng-preset.ts) only sets the
 // accent scale; the rest is mapped here. `:root[data-theme]` raises specificity to beat the variables
 // that PrimeNG injects later into `:root`.
+//
+// A variable set at :root is resolved there, so it cannot follow what a surface re-aims
+// (`--control`, `--rows`): those colours go in a rule of the component, further down. Those rules
+// carry the same prefix, because PrimeNG adds its own after ours.
+
+@use '../app/core/ui/surface';
 
 :root[data-theme] {
   --p-primary-color: var(--accent);
   --p-primary-contrast-color: var(--on-accent);
   --p-primary-hover-color: var(--accent-hover);
+  --p-primary-active-color: var(--accent-press);
   --p-text-color: var(--text);
   --p-text-muted-color: var(--muted);
   --p-text-hover-muted-color: var(--text);
@@ -15,36 +22,34 @@
   --p-content-hover-background: var(--surface-2);
   --p-content-hover-color: var(--text);
   --p-highlight-background: var(--accent-soft);
-  --p-highlight-color: var(--accent);
+  --p-highlight-color: var(--accent-text);
   --p-highlight-focus-background: var(--accent-soft);
-  --p-highlight-focus-color: var(--accent);
-  --p-form-field-background: var(--surface);
-  --p-form-field-border-color: var(--line);
-  --p-form-field-hover-border-color: var(--line-strong);
-  --p-form-field-focus-border-color: var(--accent);
+  --p-highlight-focus-color: var(--accent-text);
+  --p-form-field-border-color: transparent;
+  --p-form-field-hover-border-color: transparent;
+  --p-form-field-focus-border-color: transparent;
+  --p-form-field-invalid-border-color: var(--danger-solid);
   --p-form-field-color: var(--text);
   --p-form-field-placeholder-color: var(--muted);
   --p-form-field-border-radius: var(--radius-control);
-  --p-overlay-select-background: var(--surface);
-  --p-overlay-select-border-color: var(--line);
-  --p-overlay-popover-background: var(--surface);
-  --p-overlay-popover-border-color: var(--line);
-  --p-overlay-modal-background: var(--surface);
-  --p-overlay-modal-border-color: var(--line);
+  --p-form-field-shadow: none;
+  --p-form-field-font-size: var(--text-base);
+  --p-list-option-font-size: var(--text-base);
+  --p-typography-font-size: var(--text-base);
+  --p-overlay-popover-shadow: var(--menu-shadow);
+  --p-overlay-navigation-shadow: var(--menu-shadow);
   --p-mask-background: var(--overlay);
-  --p-focus-ring-color: var(--accent);
+  --p-focus-ring-width: 2px;
+  --p-focus-ring-style: solid;
+  --p-focus-ring-color: var(--accent-text);
+  --p-focus-ring-offset: 2px;
   --p-focus-ring-shadow: none;
   --p-form-field-focus-ring-shadow: none;
-  --p-list-option-selected-background: var(--accent-soft);
-  --p-list-option-selected-color: var(--accent);
-  --p-list-option-focus-background: var(--surface-2);
-  --p-navigation-item-focus-background: var(--surface-2);
 
-  // Checkboxes: visible border at rest (in dark it got lost against the surface) and accent when checked.
-  --p-checkbox-width: 18px;
-  --p-checkbox-height: 18px;
-  --p-checkbox-border-radius: 5px;
-  --p-checkbox-background: var(--surface);
+  --p-checkbox-width: 22px;
+  --p-checkbox-height: 22px;
+  --p-checkbox-border-radius: 7px;
+  --p-checkbox-background: transparent;
   --p-checkbox-border-color: var(--line-strong);
   --p-checkbox-hover-border-color: var(--muted);
   --p-checkbox-checked-background: var(--accent);
@@ -54,79 +59,228 @@
   --p-checkbox-icon-checked-color: var(--on-accent);
   --p-checkbox-icon-checked-hover-color: var(--on-accent);
 
-  // Dialogs: opaque surface, thin border and room in header, content and footer.
+  // The switch, as the native one (`input[role='switch']` in _components.scss).
+  --p-toggleswitch-width: 56px;
+  --p-toggleswitch-height: 28px;
+  --p-toggleswitch-gap: 2px;
+  --p-toggleswitch-border-width: 0;
+  --p-toggleswitch-background: var(--surface-4);
+  --p-toggleswitch-hover-background: var(--surface-4);
+  --p-toggleswitch-checked-background: var(--accent);
+  --p-toggleswitch-checked-hover-background: var(--accent-hover);
+  --p-toggleswitch-handle-background: var(--knob);
+  --p-toggleswitch-handle-hover-background: var(--knob);
+  --p-toggleswitch-handle-checked-background: var(--knob);
+  --p-toggleswitch-handle-checked-hover-background: var(--knob);
+
   --p-dialog-background: var(--surface);
   --p-dialog-color: var(--text);
-  --p-dialog-border-color: var(--line);
-  --p-dialog-border-radius: var(--radius-xl);
-  --p-dialog-shadow: var(--shadow-lg);
-  --p-dialog-header-padding: 1.25rem 1.5rem 0.75rem;
-  --p-dialog-title-font-size: 1.05rem;
-  --p-dialog-title-font-weight: 600;
-  --p-dialog-content-padding: 0.5rem 1.5rem 1.5rem;
-  --p-dialog-footer-padding: 1rem 1.5rem;
-  --p-dialog-footer-gap: 0.5rem;
+  --p-dialog-border-radius: var(--radius-dialog);
+  --p-dialog-shadow: none;
+  --p-dialog-header-padding: 24px 28px 8px;
+  --p-dialog-title-font-size: var(--text-xl);
+  --p-dialog-title-font-weight: 700;
+  --p-dialog-content-padding: 8px 28px 28px;
+  --p-dialog-footer-padding: 16px 28px 24px;
+  --p-dialog-footer-gap: var(--space-2);
 
-  // Dropdowns (p-select): same look as `.input`, and a rounded, light panel.
-  --p-select-background: var(--surface);
-  --p-select-border-color: var(--line);
-  --p-select-hover-border-color: var(--line-strong);
-  --p-select-focus-border-color: var(--accent);
   --p-select-color: var(--text);
   --p-select-placeholder-color: var(--muted);
   --p-select-border-radius: var(--radius-control);
-  --p-select-padding-x: 0.75rem;
+  --p-select-padding-x: var(--space-4);
   --p-select-padding-y: 0.45rem;
   --p-select-dropdown-color: var(--muted);
-  --p-select-dropdown-width: 2rem;
+  --p-select-dropdown-width: 2.5rem;
   --p-select-clear-icon-color: var(--muted);
   --p-select-shadow: none;
-  --p-select-overlay-background: var(--surface);
-  --p-select-overlay-border-color: var(--line);
-  --p-select-overlay-border-radius: var(--radius-lg);
-  --p-select-overlay-color: var(--text);
-  --p-select-overlay-shadow: var(--shadow-md);
-  --p-select-list-padding: 0.35rem;
-  --p-select-list-gap: 2px;
-  --p-select-option-padding: 0.5rem 0.65rem;
-  --p-select-option-border-radius: var(--radius-sm);
+  --p-select-list-padding: var(--menu-gap);
+  --p-select-list-gap: 0;
+  --p-select-option-padding: 0 var(--option-pad);
   --p-select-option-color: var(--text);
-  --p-select-option-focus-background: var(--surface-2);
   --p-select-option-focus-color: var(--text);
-  --p-select-option-selected-background: var(--accent-soft);
-  --p-select-option-selected-color: var(--accent);
-  --p-select-option-selected-focus-background: var(--accent-soft);
-  --p-select-option-selected-focus-color: var(--accent);
+  --p-select-option-selected-color: var(--text);
+  --p-select-option-selected-focus-color: var(--text);
+
+  --p-menu-list-padding: var(--menu-gap);
+  --p-menu-list-gap: 0;
+  --p-menu-item-padding: 0 var(--option-pad);
+  --p-menu-item-color: var(--text);
+  --p-menu-item-focus-color: var(--text);
+  --p-menu-item-icon-color: var(--muted);
+  --p-menu-item-icon-focus-color: var(--text);
+
+  // Round page numbers, centred under the list.
+  --p-paginator-background: transparent;
+  --p-paginator-padding: 0;
+  --p-paginator-gap: var(--space-1);
+  --p-paginator-nav-button-width: var(--control-height-sm);
+  --p-paginator-nav-button-height: var(--control-height-sm);
+  --p-paginator-nav-button-hover-background: var(--page-control);
+  --p-paginator-nav-button-selected-background: var(--accent);
+  --p-paginator-nav-button-selected-color: var(--on-accent);
 }
 
-.p-dialog {
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-lg);
+/* Buttons of a confirmation and the close of a dialog: the looks of `.btn`. */
+:root[data-theme] .p-button {
+  min-height: var(--control-height);
+  padding: 0 var(--menu-pad);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-base);
+  font-weight: 600;
 
-  .p-dialog-footer {
-    border-top: 1px solid var(--line-soft);
+  &:not(:disabled):hover {
+    border: 0;
+    background: var(--accent-hover);
+    color: var(--on-accent);
+  }
+
+  &.p-button-danger {
+    background: var(--danger-fill);
+    color: var(--on-accent);
+
+    &:not(:disabled):hover {
+      background: color-mix(in srgb, #000 12%, var(--danger-fill));
+      color: var(--on-accent);
+    }
+  }
+
+  &:is(.p-button-secondary, .p-button-outlined, .p-button-text) {
+    background: var(--control);
+    color: var(--text);
+    font-weight: 500;
+
+    &:not(:disabled):hover {
+      background: var(--control-hover);
+      color: var(--text);
+    }
+  }
+
+  &.p-button-icon-only {
+    width: var(--control-height);
+    padding: 0;
+  }
+}
+
+:root[data-theme] .p-dialog {
+  @include surface.on-card;
+
+  border: 0;
+
+  .p-dialog-title {
+    letter-spacing: -0.014em;
+    line-height: 28px;
+  }
+
+  // The close button is only its X, lined up with the content; the disc shows on hover.
+  .p-dialog-header-actions {
+    margin-right: -10px;
   }
 
   .p-dialog-header-actions .p-button {
-    color: var(--muted);
+    --control-height: var(--control-height-sm);
+
+    height: var(--control-height);
+
+    &:not(:hover) {
+      background: transparent;
+    }
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .p-dialog-footer {
+    border-top: 1px solid var(--line);
+  }
+
+  // The actions of the foot stand one step above the controls of the form.
+  .p-dialog-footer :is(.btn, .p-button):not(.icon, .sm) {
+    min-height: var(--control-height-lg);
+    padding-inline: 22px;
   }
 }
 
-.p-select {
-  min-height: var(--control-height);
-  font-size: var(--text-base);
-  transition:
-    border-color 0.12s,
-    box-shadow 0.12s;
+@media (width <= 767px) {
+  :root[data-theme] {
+    --p-dialog-header-padding: 20px 20px 8px;
+    --p-dialog-content-padding: 8px 20px 20px;
+    --p-dialog-footer-padding: 12px 20px 16px;
+  }
 
-  &.p-focus,
-  &:not(.p-disabled):focus-within {
-    border-color: var(--accent);
+  // Buttons that do not fit go on to another row, never out of the dialog.
+  :root[data-theme] .p-dialog-footer {
+    flex-wrap: wrap;
+
+    :is(.btn, .p-button):not(.icon, .sm) {
+      padding-inline: 18px;
+    }
+  }
+
+  // A dialog with a form or a long list takes the whole screen; its content scrolls inside.
+  :root[data-theme] .p-dialog.fill-phone {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+}
+
+/* A short question: no lines, the text under its title. */
+:root[data-theme] .p-confirmdialog {
+  .p-dialog-footer {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .p-confirmdialog-message {
+    max-width: 420px;
+    color: var(--muted);
+    font-size: var(--text-base);
+    line-height: 22px;
+  }
+}
+
+/* Fields: same look as `.input`. */
+:root[data-theme] :is(.p-select, .p-inputtext) {
+  min-height: var(--control-height);
+  border: 0;
+  background: var(--control);
+  font-size: var(--text-base);
+  transition: background-color var(--motion-fast);
+
+  &:hover:not(.p-disabled, :disabled) {
+    background: var(--control-hover);
+  }
+}
+
+:root[data-theme] .p-inputtext {
+  padding: 0 var(--space-4);
+
+  &:enabled:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 0;
+  }
+}
+
+:root[data-theme] .p-select {
+  align-items: center;
+
+  &:not(.p-disabled):has(:focus-visible) {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 0;
   }
 
   &.w-full {
     width: 100%;
   }
+}
+
+:root[data-theme] .p-select-label {
+  outline: none;
 }
 
 /*
@@ -138,18 +292,37 @@
 }
 
 .p-select-label :is(app-category-badge, app-supplier-avatar) {
-  margin-block: -2px;
+  margin-block: -4px;
 }
 
 /* With a badge first, its left gap matches the one above and below it, so it sits centered. */
-.p-select-label:has(app-category-badge, app-supplier-avatar) {
+:root[data-theme] .p-select-label:has(app-category-badge, app-supplier-avatar) {
   padding-left: var(--space-2);
 }
 
-.p-select-overlay {
+/* The knob of a switch is a capsule, as in the native one. */
+:root[data-theme] .p-toggleswitch-handle {
+  width: 34px;
+  height: 24px;
+  margin-block-start: -12px;
+  border-radius: var(--radius-pill);
+}
+
+:root[data-theme] .p-toggleswitch-checked .p-toggleswitch-handle {
+  inset-inline-start: 20px;
+}
+
+/* Floating panels: the list of a select and a menu are the same piece. */
+:root[data-theme] :is(.p-select-overlay, .p-menu) {
+  @include surface.menu;
+
+  overflow: hidden;
+}
+
+:root[data-theme] .p-select-overlay {
   display: flex;
   flex-direction: column;
-  margin-top: 4px;
+  margin-top: 6px;
 
   // The "create one" entry is given as the header of the select, which PrimeNG draws over the
   // search box: it goes under it, as the first thing of the list.
@@ -159,21 +332,30 @@
 
   > .p-select-list-container {
     order: 2;
+    // PrimeNG writes its own height on the element, which cuts a list of four.
+    max-height: var(--menu-max-height) !important;
+  }
+
+  .p-select-header {
+    padding: var(--space-3);
   }
 }
 
 /* The entry of a dropdown that creates a new option (a category, a manufacturer) from it. */
 .select-create {
+  @include surface.option;
+
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  margin: 0.35rem 0.35rem 0;
-  padding: 0.5rem 0.65rem;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
+  min-height: var(--menu-row-height);
+  margin: var(--menu-gap) var(--menu-gap) 0;
+
+  @include surface.group(bottom);
+
+  padding: 0 var(--option-pad);
+  color: var(--accent-text);
   font-size: var(--text-base);
   font-weight: 500;
   text-align: left;
@@ -181,43 +363,121 @@
 
   &:hover,
   &:focus-visible {
-    background: var(--surface-2);
+    @include surface.option-on;
   }
 
   app-icon {
-    color: var(--muted);
+    font-size: 18px;
   }
 }
 
-.p-select-option {
-  font-size: var(--text-base);
+/* Over every state of PrimeNG, which writes the whole background in each. */
+:root[data-theme] .p-select-overlay.p-select-overlay {
+  .p-select-option {
+    @include surface.option;
+
+    min-height: var(--menu-row-height);
+    font-size: var(--text-base);
+
+    &:has(app-category-badge, app-supplier-avatar) {
+      padding-left: 8px;
+    }
+
+    &.p-focus,
+    &:not(.p-disabled):hover {
+      @include surface.option-on;
+    }
+  }
+
+  .select-create ~ .p-select-list-container .p-select-list {
+    padding-top: 0;
+  }
 }
 
-.p-select-option-selected::after {
-  content: '✓';
-  margin-left: auto;
-  font-size: 12px;
+:root[data-theme] .p-select-option-selected {
+  font-weight: 600;
+
+  &::after {
+    content: '';
+    flex: none;
+    width: 13px;
+    height: 7px;
+    margin: -4px 2px 0 auto;
+    border: solid var(--accent-text);
+    border-width: 0 0 2.2px 2.2px;
+    border-radius: 1px;
+    transform: rotate(-45deg);
+  }
 }
 
-/* Table: flat and quiet. Very soft lines between rows, discreet header and no grid. */
+/* The label first and its icon at the end of the row, as in `.dd-opt`. */
+:root[data-theme] .p-menu {
+  min-width: 200px;
+
+  // Menu options are links to nothing: no underline (the global link style adds one on hover).
+  a,
+  a:hover {
+    text-decoration: none;
+  }
+
+  .p-menu-item.p-menu-item > .p-menu-item-content {
+    @include surface.option;
+  }
+
+  .p-menu-item.p-menu-item:is(.p-focus, :hover):not(.p-disabled) > .p-menu-item-content {
+    @include surface.option-on;
+  }
+
+  .p-menu-separator {
+    display: none;
+  }
+
+  .p-menu-item-link {
+    gap: var(--space-3);
+    min-height: var(--menu-row-height);
+  }
+
+  .p-menu-item-icon {
+    order: 1;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    font-size: 16px;
+  }
+
+  // A destructive option (`styleClass: 'menu-danger'` in the item) keeps its colour in every state.
+  .menu-danger {
+    @include surface.option-danger;
+
+    &:not(:first-child) {
+      @include surface.group;
+    }
+
+    .p-menu-item-content :is(.p-menu-item-label, .p-menu-item-icon.p-menu-item-icon) {
+      color: var(--menu-danger);
+    }
+  }
+}
+
+/* Tables of PrimeNG: the look of `.table`, a group of rows with the labels over it. */
 :root[data-theme] {
   // Derived variables (`body-cell-border-color`, ...) resolve at :root, so they must be set here one by
   // one: changing only `--p-datatable-border-color` on `.p-datatable` does not reach them.
-  --p-datatable-border-color: var(--line-soft);
-  --p-datatable-body-cell-border-color: var(--line-soft);
-  --p-datatable-header-cell-border-color: var(--line-soft);
-  --p-datatable-footer-cell-border-color: var(--line-soft);
-  --p-datatable-header-cell-background: var(--surface-2);
-  --p-datatable-header-cell-hover-background: var(--surface-2);
-  --p-datatable-header-cell-selected-background: var(--surface-2);
+  --p-datatable-border-color: var(--line);
+  --p-datatable-body-cell-border-color: var(--line);
+  --p-datatable-header-cell-border-color: transparent;
+  --p-datatable-footer-cell-border-color: transparent;
+  --p-datatable-header-cell-background: transparent;
+  --p-datatable-header-cell-hover-background: transparent;
+  --p-datatable-header-cell-selected-background: transparent;
   --p-datatable-header-cell-color: var(--muted);
   --p-datatable-header-cell-hover-color: var(--text);
-  --p-datatable-header-cell-padding: 0.6rem 0.875rem;
-  --p-datatable-body-cell-padding: 0.6rem 0.875rem;
-  --p-datatable-footer-cell-padding: 0.6rem 0.875rem;
-  --p-datatable-footer-cell-background: var(--surface);
-  --p-datatable-row-background: var(--surface);
-  --p-datatable-row-hover-background: var(--row-hover);
+  --p-datatable-header-cell-selected-color: var(--text);
+  --p-datatable-header-cell-padding: 0 10px 4px;
+  --p-datatable-body-cell-padding: 4px 10px;
+  --p-datatable-footer-cell-padding: 4px 10px;
+  --p-datatable-footer-cell-background: transparent;
   --p-datatable-row-selected-background: var(--accent-soft);
   --p-datatable-row-selected-color: var(--text);
   --p-datatable-column-title-font-weight: 500;
@@ -225,26 +485,83 @@
   --p-datatable-sort-icon-hover-color: var(--text);
 }
 
-.p-datatable {
+:root[data-theme] .p-datatable {
+  --cell-height: var(--row-height);
+
   font-size: var(--text-base);
 
+  .p-datatable-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
   .p-datatable-thead > tr > th {
-    border-width: 0 0 1px;
-    border-style: solid;
-    border-color: var(--line-soft);
-    font-size: var(--text-xs);
+    height: var(--table-head-height);
+    border: 0;
+    font-size: var(--text-sm);
     font-weight: 500;
     vertical-align: middle;
     white-space: nowrap;
   }
 
   .p-datatable-tbody > tr > td {
-    border-bottom: 1px solid var(--line-soft);
     vertical-align: middle;
   }
 
-  .p-datatable-tbody > tr:last-child > td {
-    border-bottom-color: transparent;
+  :is(.p-datatable-tbody, .p-datatable-tfoot) > tr > td {
+    @include surface.row-pads;
+    @include surface.cell(var(--space-4));
+  }
+
+  .p-datatable-tbody > tr:first-child > td,
+  .p-datatable-row-selected + tr > td {
+    @include surface.no-rule;
+  }
+
+  .p-datatable-tbody > tr.p-datatable-row-selected > td {
+    background: var(--accent-soft);
+  }
+
+  @media (hover: hover) {
+    .p-datatable-tbody > tr:not(.p-datatable-row-selected):hover > td {
+      background: var(--rows-hover);
+    }
+
+    .p-datatable-tbody > tr:hover + tr > td {
+      @include surface.no-rule;
+    }
+  }
+
+  tr > :is(th, td):first-child {
+    padding-left: var(--space-4);
+  }
+
+  tr > :is(th, td):last-child {
+    padding-right: var(--space-4);
+  }
+
+  .p-datatable-tbody > tr:first-child > td {
+    --pad-top: var(--rows-pad);
+
+    &:first-child {
+      border-top-left-radius: var(--rows-radius);
+    }
+
+    &:last-child {
+      border-top-right-radius: var(--rows-radius);
+    }
+  }
+
+  :is(.p-datatable-tbody, .p-datatable-tfoot) > tr:last-child > td {
+    --pad-bottom: var(--rows-pad);
+
+    &:first-child {
+      border-bottom-left-radius: var(--rows-radius);
+    }
+
+    &:last-child {
+      border-bottom-right-radius: var(--rows-radius);
+    }
   }
 
   // Sort icons: small, next to the title and centered on their line.
@@ -252,20 +569,28 @@
     cursor: pointer;
   }
 
+  .p-datatable-tbody {
+    @include surface.on-rows;
+  }
+
   .p-sortable-column-icon,
   .p-datatable-sort-icon {
-    width: 0.7rem;
-    height: 0.7rem;
+    width: 0.75rem;
+    height: 0.75rem;
     margin-left: 0.35rem;
     vertical-align: -0.1em;
     color: var(--muted);
     opacity: 0.7;
   }
 
-  .p-datatable-sortable-column[aria-sort='ascending'] .p-sortable-column-icon,
-  .p-datatable-sortable-column[aria-sort='descending'] .p-sortable-column-icon {
-    color: var(--accent);
-    opacity: 1;
+  .p-datatable-sortable-column:is([aria-sort='ascending'], [aria-sort='descending']) {
+    color: var(--text);
+    font-weight: 600;
+
+    :is(.p-sortable-column-icon, .p-datatable-sort-icon) {
+      color: var(--accent-text);
+      opacity: 1;
+    }
   }
 
   .p-datatable-tbody > tr > td.num,
@@ -273,36 +598,4 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-}
-
-/* A destructive option of a menu (add `styleClass: 'menu-danger'` to the item). */
-.p-menu .menu-danger {
-  /* The theme greys the label and icon of the hovered or focused option: a destructive one keeps its
-     colour in every state, with a soft red background instead. */
-  --p-menu-item-color: var(--danger);
-  --p-menu-item-icon-color: var(--danger);
-  --p-menu-item-focus-color: var(--danger);
-  --p-menu-item-icon-focus-color: var(--danger);
-  --p-menu-item-focus-background: var(--danger-soft);
-}
-
-.p-menu .menu-danger .p-menu-item-label,
-.p-menu .menu-danger .p-menu-item-icon {
-  color: var(--danger);
-}
-
-/* Menu options are links to nothing: no underline (the global link style adds one on hover). */
-.p-menu a,
-.p-menu a:hover {
-  text-decoration: none;
-}
-
-.p-menu .p-menu-item-link {
-  gap: var(--space-2);
-}
-
-.p-menu .p-menu-item-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
 }

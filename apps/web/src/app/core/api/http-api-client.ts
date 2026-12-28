@@ -62,7 +62,6 @@ import type {
   Transaction,
   TransactionPage,
   TransactionQuery,
-  UpdateAccount,
   UpdateItem,
   UpdateList,
   UpdateManufacturer,
@@ -116,10 +115,16 @@ import type {
   ExportPreview,
   ExportRequest,
   Appointment,
+  AppointmentCharge,
+  AppointmentClient,
   AppointmentSettings,
+  AppointmentSettingsState,
   AppointmentStatus,
   AppointmentsQuery,
   BookingPage,
+  BookingPrivacy,
+  CloseDays,
+  ClosedDays,
   CreateAppointment,
   FreeDay,
   FreeTimesQuery,
@@ -285,8 +290,10 @@ export class HttpApiClient extends ApiClient {
     return this.http.patch<NoteGroup>(`/api/note-groups/${id}`, input);
   }
 
-  override deleteNoteGroup(id: string): Observable<NoteCard[]> {
-    return this.http.delete<NoteCard[]>(`/api/note-groups/${id}`);
+  override deleteNoteGroup(id: string, withNotes = false): Observable<NoteCard[]> {
+    return this.http.delete<NoteCard[]>(`/api/note-groups/${id}`, {
+      params: withNotes ? { notes: true } : {},
+    });
   }
 
   override capture(text: string): Observable<CaptureResponse> {
@@ -319,10 +326,6 @@ export class HttpApiClient extends ApiClient {
 
   override createAccount(input: CreateAccount): Observable<AccountSummary> {
     return this.http.post<AccountSummary>('/api/accounts', input);
-  }
-
-  override updateAccount(id: string, input: UpdateAccount): Observable<AccountSummary> {
-    return this.http.patch<AccountSummary>(`/api/accounts/${id}`, input);
   }
 
   override categories(): Observable<Category[]> {
@@ -460,6 +463,12 @@ export class HttpApiClient extends ApiClient {
 
   override tickets(query: TicketsQuery = {}): Observable<Ticket[]> {
     return this.http.get<Ticket[]>('/api/tickets', { params: toParams(query) });
+  }
+
+  override lookUpTickets(
+    by: { number: readonly number[] } | { giftCode: string },
+  ): Observable<Ticket[]> {
+    return this.http.get<Ticket[]>('/api/tickets/lookup', { params: toParams(by) });
   }
 
   override updateTicket(id: string, input: UpdateTicket): Observable<Ticket> {
@@ -696,10 +705,6 @@ export class HttpApiClient extends ApiClient {
     return this.http.get<Plan[]>('/api/restaurant/plans');
   }
 
-  override restaurantPlan(id: string): Observable<Plan> {
-    return this.http.get<Plan>(`/api/restaurant/plans/${id}`);
-  }
-
   override createRestaurantPlan(input: PlanInput): Observable<Plan> {
     return this.http.post<Plan>('/api/restaurant/plans', input);
   }
@@ -769,16 +774,28 @@ export class HttpApiClient extends ApiClient {
     return this.http.post<LayoutSuggestionDto>('/api/restaurant/layout-suggestion', input);
   }
 
-  override appointmentSettings(): Observable<AppointmentSettings> {
-    return this.http.get<AppointmentSettings>('/api/appointments/settings');
+  override appointmentSettings(): Observable<AppointmentSettingsState> {
+    return this.http.get<AppointmentSettingsState>('/api/appointments/settings');
   }
 
-  override saveAppointmentSettings(input: AppointmentSettings): Observable<AppointmentSettings> {
-    return this.http.put<AppointmentSettings>('/api/appointments/settings', input);
+  override saveAppointmentSettings(
+    parts: Partial<AppointmentSettings>,
+    version: number,
+  ): Observable<AppointmentSettingsState> {
+    return this.http.patch<AppointmentSettingsState>('/api/appointments/settings', {
+      ...parts,
+      version,
+    });
   }
 
   override appointmentsPage(): Observable<BookingPage> {
     return this.http.get<BookingPage>('/api/appointments/page');
+  }
+
+  override isBookingSlugFree(slug: string): Observable<boolean> {
+    return this.http
+      .get<{ free: boolean }>('/api/appointments/page/free', { params: { slug } })
+      .pipe(map(({ free }) => free));
   }
 
   override saveAppointmentsPage(input: BookingPage): Observable<BookingPage> {
@@ -801,8 +818,38 @@ export class HttpApiClient extends ApiClient {
     return this.http.post<Appointment>(`/api/appointments/${id}/status`, { status });
   }
 
+  override closeDays(input: CloseDays): Observable<ClosedDays> {
+    return this.http.post<ClosedDays>('/api/appointments/close-days', input);
+  }
+
   override deleteAppointmentBlock(id: string): Observable<void> {
     return this.http.delete<null>(`/api/appointments/${id}`).pipe(map(() => undefined));
+  }
+
+  override appointmentCharge(id: string): Observable<AppointmentCharge> {
+    return this.http.get<AppointmentCharge>(`/api/appointments/${id}/charge`);
+  }
+
+  override appointmentClients(): Observable<AppointmentClient[]> {
+    return this.http.get<AppointmentClient[]>('/api/appointments/clients');
+  }
+
+  override appointmentClient(id: string): Observable<Appointment[]> {
+    return this.http.get<Appointment[]>(`/api/appointments/clients/${id}`);
+  }
+
+  override saveClientNote(id: string, note: string): Observable<string> {
+    return this.http
+      .put<{ note: string }>(`/api/appointments/clients/${id}/note`, { note })
+      .pipe(map((saved) => saved.note));
+  }
+
+  override eraseClient(id: string): Observable<void> {
+    return this.http.delete<null>(`/api/appointments/clients/${id}`).pipe(map(() => undefined));
+  }
+
+  override bookingPrivacy(slug: string): Observable<BookingPrivacy> {
+    return this.http.get<BookingPrivacy>(`/api/book/${encodeURIComponent(slug)}/privacy`);
   }
 
   override bookingPage(slug: string): Observable<PublicBookingPage> {

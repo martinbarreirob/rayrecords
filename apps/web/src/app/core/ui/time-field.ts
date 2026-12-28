@@ -51,10 +51,6 @@ const COMPLETE = /^(\d{1,2}[:.hH]\d{2}|\d{4})$/;
         font-size: max(16px, var(--text-base));
       }
     }
-
-    .rr-time-field input[aria-invalid='true'] {
-      border-color: var(--danger);
-    }
   `,
   template: `
     @if (native) {

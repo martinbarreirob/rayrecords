@@ -1,7 +1,12 @@
 /** Rows a page shows when the screen cannot be measured (a phone, where the page scrolls). */
 export const DEFAULT_PAGE_SIZE = 20;
 /** Fewest rows a page shows, so a small window still has a table worth looking at. */
-export const MIN_PAGE_SIZE = 10;
+export const MIN_PAGE_SIZE = 8;
+
+/** The air a table leaves over its first row and under its last one (`--rows-pad`), in pixels. */
+export function rowsPad(table: Element): number {
+  return parseFloat(getComputedStyle(table).getPropertyValue('--rows-pad')) || 0;
+}
 
 /**
  * How many whole rows fit in `available` pixels when each is `rowHeight` tall. Never less than

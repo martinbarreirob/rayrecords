@@ -1,0 +1,210 @@
+@use '../ui/surface';
+
+:host {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+// The last row of the bar: the avatar lines up with the icons, and the name shows and hides with
+// the names of the sections (`--rest` and the times come from the bar, see side-bar.scss).
+.user-button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--touch-target);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  overflow: clip;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--control);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
+  }
+
+  .name {
+    padding: 0 var(--space-3) 0 6px;
+    opacity: calc(1 - var(--rest, 0));
+    transform: translateX(calc(var(--rest, 0) * -8px));
+    transition:
+      opacity var(--name-time, 0s),
+      transform var(--bar-time, 0s);
+  }
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--control-hover);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+  // Trims the line box to the capital letter, so the initial sits in the optical middle.
+  text-box: trim-both cap alphabetic;
+
+  &.lg {
+    width: 48px;
+    height: 48px;
+    background: var(--control);
+    font-size: var(--text-base);
+  }
+}
+
+// Fixed, so the bar that clips its own names does not clip it: beside the open bar, from its foot up.
+.actions {
+  position: fixed;
+  bottom: var(--bar-gap);
+  left: calc(var(--bar-gap) + var(--bar-open-width) + var(--space-2));
+  z-index: var(--z-nav);
+  display: none;
+  flex-direction: column;
+  width: 360px;
+  max-height: calc(100dvh - 2 * var(--bar-gap));
+  padding: var(--menu-gap);
+  overflow: hidden auto;
+  @include surface.menu;
+
+  &.open {
+    display: flex;
+    animation: fade-in var(--motion) var(--ease);
+  }
+
+  // The account, what it can do, how the app looks, and the rest.
+  > :is(.account, .contrast-switch) + *,
+  > .theme {
+    @include surface.group;
+  }
+}
+
+:host(.compact) {
+  .user-button {
+    width: var(--touch-target);
+    padding: 0;
+  }
+
+  .avatar:not(.lg) {
+    width: 100%;
+    height: 100%;
+    background: var(--control);
+    font-size: var(--text-base);
+  }
+
+  .actions {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    bottom: auto;
+    left: auto;
+    width: min(360px, 100vw - 2 * var(--page-gutter));
+    max-height: calc(100dvh - var(--topbar-height) - 2 * var(--space-2));
+  }
+}
+
+.account {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--option-pad);
+}
+
+.account-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 20px;
+}
+
+.who {
+  font-weight: 600;
+}
+
+.app-name {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+// Logos come dark on their own white background, which they keep in the dark theme too.
+.business-logo {
+  flex: none;
+  max-width: 84px;
+  max-height: 40px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--knob);
+  object-fit: contain;
+}
+
+.menu-item {
+  @include surface.option;
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--menu-row-height);
+  padding: 0 var(--option-pad);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+
+  app-icon {
+    font-size: 20px;
+  }
+
+  &:hover {
+    @include surface.option-on;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
+  }
+}
+
+.theme {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--option-pad) var(--space-3);
+}
+
+.theme-label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+// Two equal segments, each with its icon over the name.
+.theme-choice {
+  border-radius: 20px;
+
+  button {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) 0;
+    border-radius: 16px;
+    font-size: var(--text-sm);
+  }
+
+  app-icon {
+    font-size: 18px;
+  }
+}

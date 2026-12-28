@@ -1,25 +1,20 @@
 /*
- * Delayed appearance of the loading skeletons (used with @use in the component .scss).
- * They start invisible and show after 150 ms: a fast load finishes first and nothing flickers.
- * No timers: the animation delay does it.
+ * On the box that holds loading skeletons. They show after 150 ms, so a fast load finishes first and
+ * nothing flickers; no timers, the animation delay does it. The box breathes as a whole: one thing
+ * that moves, whatever the number of blocks in it.
  */
 @mixin reveal {
-  opacity: 0;
-  animation: skeleton-reveal 0.2s ease-out 0.15s forwards;
+  animation:
+    fade-in var(--motion) var(--ease) 0.15s backwards,
+    pulse 1s ease-in-out 0.6s infinite alternate;
 }
 
 /* Previous content being reloaded: dimmed instead of disappearing. */
 @mixin refreshing {
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-fast);
 
   &.is-refreshing {
     opacity: 0.55;
     pointer-events: none;
-  }
-}
-
-@keyframes skeleton-reveal {
-  to {
-    opacity: 1;
   }
 }

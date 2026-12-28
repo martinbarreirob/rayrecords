@@ -38,7 +38,6 @@ import { prefersNativePickers } from './native-pickers';
         class="input"
         type="date"
         [attr.id]="inputId() ?? null"
-        [attr.aria-label]="ariaLabel() ?? null"
         [attr.min]="min() || null"
         [attr.max]="max() || null"
         [required]="required()"
@@ -54,7 +53,6 @@ import { prefersNativePickers } from './native-pickers';
           (ngModelChange)="pick($event)"
           [ngModelOptions]="{ standalone: true }"
           [inputId]="inputId()"
-          [ariaLabel]="ariaLabel()"
           [required]="required()"
           [disabled]="disabled()"
           [placeholder]="placeholder()"
@@ -87,7 +85,6 @@ export class DateField implements ControlValueAccessor {
   readonly value = model('');
   /** `id` of the input (to link a `label for`). */
   readonly inputId = input<string>();
-  readonly ariaLabel = input<string>();
   readonly required = input(false, { transform: booleanAttribute });
   /** Limits as `YYYY-MM-DD`. */
   readonly min = input('');

@@ -1,31 +1,14 @@
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import {
-  NavigationEnd,
-  RoutesRecognized,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { NavigationEnd, RoutesRecognized, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ApiClient } from './core/api/api-client';
 import { AuthStore } from './core/auth/auth.store';
 import { ImpersonationBar } from './core/auth/impersonation-bar';
 import { SessionSync } from './core/auth/session-sync';
 import { BusinessStore } from './core/business/business.store';
-import { InspectorService } from './core/inspector/inspector.service';
-import {
-  areaById,
-  areaOf,
-  canVisit,
-  firstAllowedUrl,
-  navDirection,
-  sectionOf,
-  visibleAreas,
-  type AreaId,
-  type NavDirection,
-} from './core/nav/areas';
+import { canVisit, firstAllowedUrl, navDirection, type NavDirection } from './core/nav/areas';
+import { SideBar } from './core/nav/side-bar';
 import { FORCED_PASSWORD_URL } from './core/auth/auth.guard';
 import { NoticeService, type NoticeAction } from './core/ui/notice.service';
 import { Toast } from './core/ui/toast';
@@ -36,14 +19,7 @@ import { PAGE_SCROLLER_ID } from './core/ui/page-scroll';
 import { shownName } from './core/user-name';
 import { ElementInspector } from './features/inspector/element-inspector';
 import { CommandPalette } from './features/palette/command-palette';
-import { Icon } from './core/ui/icon';
-import type { IconName } from './core/ui/tabler-icons.generated';
-import type { PasswordResetRequestInfo, ThemePreference } from '@rayrecords/shared';
-
-const THEME_CHOICES: readonly { id: ThemePreference; label: string; icon: IconName }[] = [
-  { id: 'light', label: 'Claro', icon: 'sun' },
-  { id: 'dark', label: 'Oscuro', icon: 'moon' },
-];
+import { isReservedSlug, type PasswordResetRequestInfo } from '@rayrecords/shared';
 
 /** A return to the window asks the server who the user is at most this often. */
 const REFRESH_ON_FOCUS_MS = 30_000;
@@ -81,17 +57,16 @@ export function resetRequestsNotice(
   };
 }
 
-/** App shell: top navigation, command palette (only with a session) and the active screen. */
+/** App shell: the side bar, the command palette (only with a session) and the active screen. */
 @Component({
   selector: 'app-root',
   imports: [
-    Icon,
     ImpersonationBar,
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
     CommandPalette,
     ElementInspector,
+    SideBar,
     Toast,
   ],
   host: { '(document:keydown)': 'onKeydown($event)', '(window:focus)': 'onWindowFocus()' },
@@ -99,67 +74,45 @@ export function resetRequestsNotice(
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly auth = inject(AuthStore);
+  private readonly auth = inject(AuthStore);
   private readonly businessStore = inject(BusinessStore);
-  protected readonly business = this.businessStore.business;
-  protected readonly palette = inject(PaletteService);
-  protected readonly theme = inject(ThemeService);
-  private readonly inspector = inject(InspectorService);
+  private readonly palette = inject(PaletteService);
   private readonly router = inject(Router);
   protected readonly notices = inject(NoticeService);
   private readonly api = inject(ApiClient);
   /** The admin already told about pending password requests in this visit (asked once per sign-in). */
   private resetRequestsCheckedFor: string | null = null;
 
-  /**
-   * Two levels: the top bar picks the area and the second bar lists that area's sections, both
-   * limited to what the user may open (their services; the administration, admins only).
-   */
-  protected readonly areas = computed(() => visibleAreas(this.auth.user()));
-  private readonly url = toSignal(
+  protected readonly url = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
       map(() => this.router.url),
     ),
     { initialValue: this.router.url },
   );
-  /** A booking page (`/@…`) is a business's, not the app's: no header, and nobody is moved off it. */
-  private readonly onBookingPage = computed(() => this.url().startsWith('/@'));
-  /** Who the header is for: nobody on a booking page, even with a session. */
-  protected readonly shellUser = computed(() => (this.onBookingPage() ? null : this.auth.user()));
-  protected readonly currentArea = computed(() => areaOf(this.url()));
-  protected readonly sections = computed(
-    () => this.areas().find((area) => area.id === this.currentArea())?.sections ?? [],
-  );
-  /** Last section visited in each area, so switching back returns to where you were. */
-  private readonly lastSection = signal<Record<AreaId, string>>({
-    personal: areaById('personal').home,
-    gestion: areaById('gestion').home,
-    restauracion: areaById('restauracion').home,
-    citas: areaById('citas').home,
-    admin: areaById('admin').home,
+  private readonly path = computed(() => this.url().split(/[?#]/)[0] ?? '');
+  /** A booking page (`/barberia-pepe`) is a business's, not the app's: no side bar, and nobody is moved off it. */
+  private readonly onBookingPage = computed(() => {
+    const first = this.path().split('/')[1];
+    return !!first && !isReservedSlug(first);
   });
-  /** While a password change is pending only that screen is reachable: no areas, no palette. */
+  /** Who the bar is for: nobody on a booking page, even with a session. */
+  protected readonly shellUser = computed(() => (this.onBookingPage() ? null : this.auth.user()));
+  /** While a password change is pending only that screen is reachable: no screens, no palette. */
   protected readonly locked = computed(() => this.auth.user()?.mustChangePassword ?? false);
   private lastRefresh = 0;
 
-  /** The user button, at the far right of the bar, opens a menu with the theme and logout. */
-  protected readonly menuOpen = signal(false);
+  /** The menu of a phone is open over the page. */
+  protected readonly drawer = signal(false);
 
-  /** Where the area tab goes: the last section seen there, or its home the first time. */
-  protected areaTarget(id: AreaId): string {
-    const user = this.auth.user();
-    const last = this.lastSection()[id];
-    if (user && canVisit(user, last)) return last;
-    return this.areas().find((area) => area.id === id)?.home ?? areaById(id).home;
-  }
-
-  /** The screens scroll inside `<main>`; the header above it never moves. */
+  /** The screens scroll inside `<main>`; the bar beside it never moves. */
   protected readonly scrollerId = PAGE_SCROLLER_ID;
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
-  private readonly path = computed(() => this.url().split(/[?#]/)[0] ?? '');
 
   constructor() {
+    // Paints the theme on every page, also where there is no user menu (login, booking pages).
+    inject(ThemeService);
+
     // Another tab changed the session, or the browser restored this page as it was: read it again.
     inject(SessionSync)
       .changed.pipe(takeUntilDestroyed())
@@ -191,14 +144,6 @@ export class App {
     effect(() => {
       if (this.auth.user()) this.businessStore.load();
       else this.businessStore.reset();
-    });
-
-    effect(() => {
-      const section = sectionOf(this.url());
-      if (section) {
-        const area = areaOf(section.url);
-        this.lastSection.update((last) => ({ ...last, [area]: section.url }));
-      }
     });
 
     // The user may change under the screen (an admin took a service away, or a password change is
@@ -236,42 +181,6 @@ export class App {
         error: () => undefined,
       });
     });
-
-    // A tap anywhere outside the user button and the menu closes it. The listener exists only while the
-    // menu is open, so ordinary clicks do not run any handler.
-    effect((onCleanup) => {
-      if (!this.menuOpen()) return;
-      const close = (event: MouseEvent) => {
-        if (!(event.target as Element | null)?.closest('.user-menu')) this.menuOpen.set(false);
-      };
-      document.addEventListener('click', close);
-      onCleanup(() => document.removeEventListener('click', close));
-    });
-  }
-
-  /** Light or dark; high contrast is a separate switch that works with both. */
-  protected readonly themeChoices = THEME_CHOICES;
-
-  /** The menu stays open: the change is seen at once and another can be tried. */
-  protected setTheme(preference: ThemePreference): void {
-    this.theme.set(preference);
-  }
-
-  protected toggleContrast(): void {
-    this.theme.setContrast(!this.theme.contrast());
-  }
-
-  protected readonly shownName = shownName;
-
-  /** The user's initial, as their avatar. */
-  protected initial(name: string): string {
-    return name.trim().charAt(0).toLocaleUpperCase('es') || '?';
-  }
-
-  /** Goes to a screen of the user menu, closing it. */
-  protected go(url: string): void {
-    this.menuOpen.set(false);
-    void this.router.navigateByUrl(url);
   }
 
   /**
@@ -296,40 +205,17 @@ export class App {
     });
   }
 
-  /** Back to the admin's own app from viewing it as another user. */
-  protected stopImpersonation(): void {
-    this.menuOpen.set(false);
-    // A failure is told by the store.
-    this.auth.stopImpersonation().subscribe({ error: () => undefined });
-  }
-
-  /** Starts picking an element (admins): the menu closes and the next press on the page picks. */
-  protected inspect(): void {
-    this.menuOpen.set(false);
-    this.inspector.picking.set(true);
-  }
-
-  protected logout(): void {
-    this.menuOpen.set(false);
-    // The store opens the login screen from scratch, also on a network error.
-    this.auth.logout().subscribe();
-  }
-
   /** Ctrl+K (Cmd+K on Mac) toggles the command palette from any screen. */
   protected onKeydown(event: KeyboardEvent): void {
     const user = this.auth.user();
     if (!user) return;
-    if (event.key === 'Escape' && this.menuOpen()) {
-      this.menuOpen.set(false);
-      return;
-    }
     if (this.locked()) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       this.palette.toggle();
       return;
     }
-    // Alt+Left / Alt+Right walk the sections in navbar order. They replace the browser back/forward,
+    // Alt+Left / Alt+Right walk the sections of an area in the order of the bar. They replace the browser back/forward,
     // which jumped through the history.
     const plainAlt = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
     if (plainAlt && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {

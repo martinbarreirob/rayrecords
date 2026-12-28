@@ -1,0 +1,47 @@
+/*
+ * How things come and go. Only opacity and transform, which cost nothing to a slow computer, with the
+ * times of the tokens: `animation: rise-in var(--motion) var(--ease)`. They are global, so a component
+ * names one and never writes its own. Someone who asks for less motion gets none (see `_base.scss`): a
+ * component says nothing about it either.
+ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Up into its place, or from the side or distance a component sets (`--from-x`, `--from-y`). */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--from-x, 0), var(--from-y, 6px));
+  }
+}
+
+/* A dialog or something as large. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* What is waiting for its data. */
+@keyframes pulse {
+  to {
+    opacity: 0.55;
+  }
+}

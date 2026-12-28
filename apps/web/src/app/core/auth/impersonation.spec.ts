@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHeaders, HttpRequest, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, type UrlTree } from '@angular/router';
-import { SESSION_VIEW_HEADER, sessionView, type User } from '@rayrecords/shared';
+import { SESSION_VIEW_HEADER, sessionView, type User, expandSections } from '@rayrecords/shared';
 import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../api/api-client';
@@ -21,6 +21,7 @@ const ADMIN: User = {
   contrast: false,
   role: 'admin',
   services: ['personal', 'management', 'restaurant'],
+  sections: expandSections(['personal', 'management', 'restaurant']),
   mustChangePassword: false,
 };
 
@@ -35,6 +36,7 @@ function viewing(allowWrites = false, minutesLeft = 60): User {
     contrast: false,
     role: 'user',
     services: ['personal'],
+    sections: expandSections(['personal']),
     mustChangePassword: false,
     impersonation: {
       by: { id: ADMIN.id, username: 'martin' },
