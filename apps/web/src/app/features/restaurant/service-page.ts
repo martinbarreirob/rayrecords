@@ -1,10 +1,10 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  ACTIVE_RESERVATION_STATUSES,
   DEFAULT_RESTAURANT_SETTINGS,
   DEFAULT_TIME_ZONE,
   RESERVATION_STATUS_LABELS,
-  addDays,
   tableSetKey,
   todayIn,
   type AssignResponse,
@@ -15,13 +15,15 @@ import {
 } from '@rayrecords/shared';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { IfCan } from '../../core/auth/if-can';
 import { apiErrorCode, apiErrorConflict, apiErrorMessage } from '../../core/api/errors';
-import { DateField } from '../../core/ui/date-field';
 import { Icon } from '../../core/ui/icon';
 import { PageHeader } from '../../core/ui/page-header';
 import { Toast } from '../../core/ui/toast';
+import { injectIsPhone } from '../../core/ui/viewport';
 import type { IconName } from '../../core/ui/tabler-icons.generated';
 import { AssignTableDialog } from './assign-table-dialog';
+import { DayPicker } from '../../core/ui/day-picker';
 import { PlanCanvas } from './plan-canvas';
 import { PlanNameDialog } from './plan-name-dialog';
 import { ReservationDialog } from './reservation-dialog';
@@ -61,22 +63,22 @@ interface AssignProblem {
   forceable: boolean;
 }
 
-const ACTIVE = new Set(['pending', 'confirmed', 'seated']);
-
 /**
  * «Servicio»: a day's service on the floor plan. The tables take the colour of their state at the
  * moment chosen with the slider (libre, reservada, ocupada, por liberar) with the party on them, and
  * a timeline under the plan shows each table's reservations over the service. A table is given by
  * hand (it gets locked; a conflict is explained) with «Asignar mesa» on each reservation, «Asignar
- * aquí» once a table is picked, or by dragging the reservation onto a table or a timeline row. «Proponer asignación» shows what the planner would do as a diff
- * with «Aplicar»; «Sugerir distribución» shows how to move tables tonight, with the moved tables
- * ghosted, the figures before and after, and «Guardar como plano».
+ * aquí» once a table is picked, or by dragging the reservation onto a table or a timeline row.
+ * «Proponer asignación» shows what the planner would do as a diff with «Aplicar»; «Sugerir
+ * distribución» shows how to move tables tonight, with the moved tables ghosted, the figures before
+ * and after, and «Guardar como plano».
  */
 @Component({
   selector: 'app-service-page',
   imports: [
+    IfCan,
     AssignTableDialog,
-    DateField,
+    DayPicker,
     Icon,
     PageHeader,
     PlanCanvas,
@@ -92,6 +94,7 @@ const ACTIVE = new Set(['pending', 'confirmed', 'seated']);
 export class ServicePage {
   private readonly api = inject(ApiClient);
 
+  protected readonly phone = injectIsPhone();
   protected readonly today = todayIn(DEFAULT_TIME_ZONE);
   protected readonly date = signal(this.today);
   protected readonly settings = signal<RestaurantSettings>(DEFAULT_RESTAURANT_SETTINGS);
@@ -99,6 +102,7 @@ export class ServicePage {
   protected readonly reservations = signal<Reservation[]>([]);
   protected readonly serviceId = signal<string>('');
   protected readonly time = signal('21:00');
+  /** The plans are on their way: until they are here nobody knows whether there is one. */
   protected readonly loading = signal(true);
   protected readonly error = signal('');
 
@@ -122,7 +126,6 @@ export class ServicePage {
   protected readonly statusLabels = RESERVATION_STATUS_LABELS;
   protected readonly statusBadge = STATUS_BADGE;
   protected readonly proposalBadges = PROPOSAL_BADGES;
-  protected readonly needs = needsLabels;
   protected readonly legend = ['free', 'reserved', 'seated', 'releasing'] as const;
 
   protected readonly service = computed(
@@ -143,11 +146,12 @@ export class ServicePage {
     this.reservations().filter((r) => r.serviceId === this.service()?.id),
   );
   protected readonly active = computed(() =>
-    this.serviceReservations().filter((r) => ACTIVE.has(r.status)),
+    this.serviceReservations().filter((r) => ACTIVE_RESERVATION_STATUSES.includes(r.status)),
   );
   /**
    * The list: without a table first, then by time. With a table picked on the plan, that table's
-   * reservations and those still without a table (each offering «Asignar aquí»).
+   * reservations and those still without a table (each offering «Asignar aquí»). `detail` is what
+   * goes under the name.
    */
   protected readonly bookList = computed(() => {
     const table = this.selectedTable();
@@ -157,7 +161,15 @@ export class ServicePage {
         (a, b) =>
           Number(a.tableIds.length > 0) - Number(b.tableIds.length > 0) ||
           a.time.localeCompare(b.time),
-      );
+      )
+      .map((r) => ({
+        ...r,
+        detail: [
+          r.tableIds.length ? `Mesa ${this.tablesOf(r.tableIds)}` : 'Sin mesa',
+          ...(r.locked ? ['fijada'] : []),
+          ...needsLabels(r.needs),
+        ].join(' · '),
+      }));
   });
   protected readonly unassigned = computed(
     () => this.active().filter((r) => r.tableIds.length === 0).length,
@@ -208,6 +220,10 @@ export class ServicePage {
 
   /** The reservation whose table is being picked from a list («Asignar mesa»). */
   protected readonly assigning = signal<Reservation | null>(null);
+  /** Some dialog is open: the first time, they are made. */
+  protected readonly asking = computed(
+    () => this.dialogOpen() || !!this.assigning() || this.saveAsOpen(),
+  );
   protected readonly assignChoices = computed(() => {
     const r = this.assigning();
     const plan = this.plan();
@@ -234,6 +250,7 @@ export class ServicePage {
       ]);
       this.settings.set(settings);
       this.plan.set(plans.find((p) => p.isDefault) ?? plans[0] ?? null);
+      this.loading.set(false);
       const service =
         currentService(settings.services, nowTimeIn(DEFAULT_TIME_ZONE)) ?? settings.services[0];
       if (service) this.pickService(service.id);
@@ -243,7 +260,6 @@ export class ServicePage {
   }
 
   private async loadDay(date: string): Promise<void> {
-    this.loading.set(true);
     try {
       const list = await firstValueFrom(this.api.reservations({ date }));
       if (date !== this.date()) return;
@@ -251,8 +267,6 @@ export class ServicePage {
       this.error.set('');
     } catch (error) {
       this.error.set(apiErrorMessage(error, 'No se han podido cargar las reservas'));
-    } finally {
-      this.loading.set(false);
     }
   }
 
@@ -268,13 +282,7 @@ export class ServicePage {
     this.closePanel();
   }
 
-  protected shiftDay(days: number): void {
-    this.date.update((d) => addDays(d, days));
-    this.closePanel();
-  }
-
   protected setDate(value: string): void {
-    if (!value) return;
     this.date.set(value);
     this.closePanel();
   }

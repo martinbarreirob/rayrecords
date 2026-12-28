@@ -1,10 +1,10 @@
 import {
   DEFAULT_TIME_ZONE,
-  SERVICE_IDS,
+  SECTION_IDS,
   ticketAmountCents,
   ticketNumberLabel,
   ticketNumbersNamed,
-  type ServiceId,
+  type SectionId,
   type Item,
   type List,
   type NoteCard,
@@ -13,7 +13,16 @@ import {
   type Transaction,
 } from '@rayrecords/shared';
 import { formatCents } from '../format';
-import { MANAGEMENT_SECTIONS, RESTAURANT_SECTIONS, canVisit, type NavUser } from '../nav/areas';
+import {
+  AREAS,
+  CAPTURE_ACCESS,
+  canVisit,
+  hasAccess,
+  type AreaId,
+  type NavUser,
+  type SectionAccess,
+  ACCOUNT_URL,
+} from '../nav/areas';
 import { GO_TARGETS, shortcutLabel, type GoKey } from './go-shortcuts';
 
 /**
@@ -26,33 +35,32 @@ export type PaletteKind =
   'list' | 'item' | 'note' | 'expense' | 'product' | 'ticket' | 'command' | 'capture';
 
 /** Type filter chips (Tab and Shift+Tab cycle through the ones the user sees). */
-export type PaletteFilter =
-  'all' | 'lists' | 'notes' | 'expenses' | 'management' | 'restaurant' | 'commands';
+export type PaletteFilter = 'all' | 'lists' | 'notes' | 'expenses' | 'commands' | ChipArea;
 
 export interface PaletteFilterOption {
   id: PaletteFilter;
   label: string;
-  /** Shown only with this service; the others are always there. */
-  needs?: ServiceId;
+  /** Shown only with this section or service; the others are always there. */
+  needs?: SectionAccess;
 }
+
+/** The areas with a chip of their own: it keeps every result of the area, its commands included. */
+type ChipArea = Exclude<AreaId, 'personal' | 'admin'>;
+const CHIP_AREAS = AREAS.filter(({ id }) => id !== 'personal' && id !== 'admin');
 
 export const PALETTE_FILTERS: readonly PaletteFilterOption[] = [
   { id: 'all', label: 'Todo' },
-  { id: 'lists', label: 'Listas', needs: 'personal' },
-  { id: 'notes', label: 'Notas', needs: 'personal' },
-  { id: 'expenses', label: 'Gastos', needs: 'personal' },
-  { id: 'management', label: 'Gestión', needs: 'management' },
-  { id: 'restaurant', label: 'Restauración', needs: 'restaurant' },
+  { id: 'lists', label: 'Listas', needs: 'personal.lists' },
+  { id: 'notes', label: 'Notas', needs: 'personal.notes' },
+  { id: 'expenses', label: 'Gastos', needs: 'personal.expenses' },
+  ...CHIP_AREAS.map(({ id, label, access }) => ({ id: id as ChipArea, label, needs: access })),
   { id: 'commands', label: 'Comandos' },
 ];
 
-/** The chips a user with `services` sees, in their fixed order. */
-export function paletteFilters(services: readonly ServiceId[]): PaletteFilterOption[] {
-  return PALETTE_FILTERS.filter((option) => !option.needs || services.includes(option.needs));
+/** The chips `user` sees, in their fixed order. */
+export function paletteFilters(user: NavUser | null): PaletteFilterOption[] {
+  return PALETTE_FILTERS.filter(({ needs }) => !needs || (user && hasAccess(user, needs)));
 }
-
-/** The area a result belongs to: the "Gestión" and "Restauración" chips keep theirs. */
-export type PaletteArea = 'management' | 'restaurant';
 
 /** What a result does when chosen. Just data: the component runs it. */
 export type PaletteAction =
@@ -75,8 +83,8 @@ export interface PaletteResult {
   shortcut?: readonly string[];
   score: number;
   action: PaletteAction;
-  /** Set on the results of the management or restaurant area (that area's chip keeps them). */
-  area?: PaletteArea;
+  /** Set on the results of an area with a chip, which keeps them. */
+  area?: AreaId;
 }
 
 export type PaletteGroupId = 'lists' | 'cards' | 'notes' | 'products' | 'tickets' | 'commands';
@@ -218,8 +226,8 @@ export interface CommandContext {
   /** Label of the current theme ("Claro" or "Oscuro"). */
   themeLabel: string;
   username: string;
-  /** The user's services: commands of the others are not offered. Every one when missing. */
-  services?: readonly ServiceId[];
+  /** The user's sections: commands of the others are not offered. Every one when missing. */
+  sections?: readonly SectionId[];
   /** Admins also get the administration commands. */
   admin?: boolean;
 }
@@ -230,14 +238,66 @@ interface CommandDef {
   keywords: string;
   shortcut?: readonly string[];
   action: PaletteAction;
-  area?: PaletteArea;
+  area?: AreaId;
   hint?: (context: CommandContext) => string;
-  /**
-   * The address whose access the command needs, when it is not a «go» (writing a note needs the
-   * notes): offered only to who may visit it. A «go» command needs the address it opens.
-   */
-  requires?: string;
+  /** Offered only to who has one of these. A «go» command needs the address it opens instead. */
+  requires?: readonly SectionAccess[];
 }
+
+/** What the palette adds to an area with a chip: how its sections are found and what else it does. */
+interface AreaCommands {
+  keywords: string;
+  /** The name of a section away from its area, when alone it would not say whose it is. */
+  labelOf?: (label: string) => string;
+  more: readonly CommandDef[];
+}
+
+const AREA_COMMANDS: Record<ChipArea, AreaCommands> = {
+  gestion: {
+    keywords: 'gestion negocio tienda',
+    more: [
+      {
+        id: 'stock-search',
+        label: 'Buscar en el stock',
+        keywords: 'gestion producto productos inventario existencias referencia vender venta',
+        action: { type: 'stock-search' },
+        // The product chosen goes to the cart of Ventas.
+        requires: ['management.sales'],
+      },
+      {
+        id: 'new-product',
+        label: 'Nuevo producto',
+        keywords: 'gestion anadir crear producto stock inventario',
+        action: { type: 'go', url: '/gestion/stock?nuevo=1' },
+        hint: () => 'en el stock',
+      },
+    ],
+  },
+  restauracion: {
+    keywords: 'restauracion restaurante sala mesas comensales',
+    labelOf: (label) => (label === 'Ajustes' ? 'Ajustes de restauración' : label),
+    more: [
+      {
+        id: 'new-reservation',
+        label: 'Nueva reserva',
+        keywords: 'restauracion restaurante reservar mesa comensales anadir crear',
+        action: { type: 'go', url: '/restauracion/reservas?nueva=1' },
+      },
+    ],
+  },
+  citas: {
+    keywords: 'citas agenda peluqueria clientes reservas online',
+    labelOf: (label) => (label === 'Agenda' ? label : `${label} de citas`),
+    more: [
+      {
+        id: 'new-appointment',
+        label: 'Nueva cita',
+        keywords: 'citas agenda cliente reservar anadir crear',
+        action: { type: 'go', url: '/citas/agenda?nueva=1' },
+      },
+    ],
+  },
+};
 
 const COMMANDS: readonly CommandDef[] = [
   {
@@ -247,7 +307,7 @@ const COMMANDS: readonly CommandDef[] = [
     shortcut: ['/'],
     action: { type: 'start-capture' },
     hint: () => 'p. ej. compra: leche',
-    requires: '/notas',
+    requires: CAPTURE_ACCESS,
   },
   {
     id: 'new-note',
@@ -255,7 +315,7 @@ const COMMANDS: readonly CommandDef[] = [
     keywords: 'crear nota nueva apuntar tarjeta lienzo anadir en blanco',
     action: { type: 'new-note' },
     hint: () => 'en el lienzo de Notas',
-    requires: '/notas',
+    requires: ['personal.notes'],
   },
   ...(Object.entries(GO_TARGETS) as [GoKey, (typeof GO_TARGETS)[GoKey]][]).map(
     ([key, target]): CommandDef => ({
@@ -266,54 +326,23 @@ const COMMANDS: readonly CommandDef[] = [
       action: { type: 'go', url: target.url },
     }),
   ),
-  // Management: its sections (the personal ones above carry their Shift shortcut) and the stock.
-  ...MANAGEMENT_SECTIONS.map((section): CommandDef => ({
-    id: `go-gestion-${section.url.split('/').pop()}`,
-    label: `Ir a ${section.label}`,
-    keywords: `gestion negocio tienda ${section.label} abrir ir`,
-    hint: () => 'gestión',
-    area: 'management',
-    action: { type: 'go', url: section.url },
-  })),
-  {
-    id: 'stock-search',
-    label: 'Buscar en el stock',
-    keywords: 'gestion producto productos inventario existencias referencia vender venta',
-    action: { type: 'stock-search' },
-    area: 'management',
-    hint: () => 'gestión',
-    requires: '/gestion/stock',
-  },
-  {
-    id: 'new-product',
-    label: 'Nuevo producto',
-    keywords: 'gestion anadir crear producto stock inventario',
-    action: { type: 'go', url: '/gestion/stock?nuevo=1' },
-    area: 'management',
-    hint: () => 'en el stock',
-  },
-  // Restaurant (its own service and chip): its sections and a new reservation.
-  ...RESTAURANT_SECTIONS.map((section): CommandDef => ({
-    id: `go-restauracion-${section.url.split('/').pop()}`,
-    label: section.label === 'Ajustes' ? 'Ir a Ajustes de restauración' : `Ir a ${section.label}`,
-    keywords: `restauracion restaurante sala mesas comensales ${section.label} abrir ir`,
-    hint: () => 'restauración',
-    area: 'restaurant',
-    action: { type: 'go', url: section.url },
-  })),
-  {
-    id: 'new-reservation',
-    label: 'Nueva reserva',
-    keywords: 'restauracion restaurante reservar mesa comensales anadir crear',
-    action: { type: 'go', url: '/restauracion/reservas?nueva=1' },
-    area: 'restaurant',
-    hint: () => 'restauración',
-  },
+  // The sections of the other areas (the personal ones above carry their Shift shortcut).
+  ...CHIP_AREAS.flatMap((area): CommandDef[] => {
+    const { keywords, labelOf = (label) => label, more } = AREA_COMMANDS[area.id as ChipArea];
+    const sections = area.sections.map(({ label, url }): CommandDef => ({
+      id: `go-${area.id}-${url.split('/').pop()}`,
+      label: `Ir a ${labelOf(label)}`,
+      keywords: `${keywords} ${label} abrir ir`,
+      action: { type: 'go', url },
+    }));
+    const hint = () => area.label.toLowerCase();
+    return [...sections, ...more].map((command) => ({ hint, ...command, area: area.id }));
+  }),
   {
     id: 'account',
     label: 'Mi cuenta',
     keywords: 'perfil cuenta contrasena seguridad sesiones datos correo telefono',
-    action: { type: 'go', url: '/cuenta' },
+    action: { type: 'go', url: ACCOUNT_URL },
   },
   {
     id: 'admin-users',
@@ -350,11 +379,12 @@ export function searchCommands(query: string, context: CommandContext): PaletteR
   const results: PaletteResult[] = [];
   const user: NavUser = {
     role: context.admin ? 'admin' : 'user',
-    services: [...(context.services ?? SERVICE_IDS)],
+    sections: [...(context.sections ?? SECTION_IDS)],
   };
   for (const command of COMMANDS) {
-    const url = command.requires ?? (command.action.type === 'go' ? command.action.url : null);
-    if (url !== null && !canVisit(user, url)) continue;
+    const { action, requires } = command;
+    if (action.type === 'go' && !canVisit(user, action.url)) continue;
+    if (requires && !requires.some((access) => hasAccess(user, access))) continue;
     const score = scoreAny(query, [command.label, command.keywords]);
     if (score === 0) continue;
     results.push({
@@ -515,7 +545,7 @@ export function searchProducts(query: string, products: readonly Product[]): Pal
       hint: productHint(product),
       score,
       action: { type: 'go', url: `/gestion/stock?buscar=${encodeURIComponent(product.name)}` },
-      area: 'management',
+      area: 'gestion',
     });
   }
   return sortByScore(results);
@@ -554,7 +584,7 @@ export function searchTickets(query: string, tickets: readonly Ticket[]): Palett
       // An explicit "ticket 12" outranks a bare number, which might be anything.
       score: typed.explicit ? 100 : 40,
       action: { type: 'go', url: `/gestion/tickets?ticket=${ticket.id}` },
-      area: 'management',
+      area: 'gestion',
     });
   }
   return results;
@@ -570,29 +600,16 @@ export function sortByScore<T extends { score: number }>(results: readonly T[]):
 
 // --- Filtering and grouping ------------------------------------------------------------------------
 
-const FILTER_KINDS: Record<PaletteFilter, readonly PaletteKind[] | null> = {
-  all: null,
+/** The kinds of result each chip keeps; the chip of an area goes by the area instead. */
+const FILTER_KINDS: Partial<Record<PaletteFilter, readonly PaletteKind[]>> = {
   lists: ['list', 'item'],
   notes: ['note'],
   expenses: ['expense'],
-  management: ['product', 'ticket'],
-  // No searchable data of its own yet: the chip keeps the restaurant commands (see `keeps`).
-  restaurant: [],
   commands: ['command', 'capture'],
 };
 
 export function matchesFilter(kind: PaletteKind, filter: PaletteFilter): boolean {
-  const kinds = FILTER_KINDS[filter];
-  return kinds === null || kinds.includes(kind);
-}
-
-/**
- * Like `matchesFilter`, but an area chip ("Gestión", "Restauración") keeps every result of its area,
- * its commands included, and nothing else.
- */
-function keeps(result: PaletteResult, filter: PaletteFilter): boolean {
-  if (filter === 'management' || filter === 'restaurant') return result.area === filter;
-  return matchesFilter(result.kind, filter);
+  return filter === 'all' || !!FILTER_KINDS[filter]?.includes(kind);
 }
 
 function groupOf(kind: PaletteKind): PaletteGroupId {
@@ -654,7 +671,7 @@ export function groupResults(
 ): PaletteGroup[] {
   const buckets = new Map<PaletteGroupId, PaletteResult[]>();
   for (const result of results) {
-    if (!keeps(result, filter)) continue;
+    if (result.area !== filter && !matchesFilter(result.kind, filter)) continue;
     const id = groupOf(result.kind);
     const bucket = buckets.get(id) ?? [];
     bucket.push(result);

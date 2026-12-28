@@ -28,14 +28,14 @@ describe('parseAllLook', () => {
 });
 
 describe('all category entry', () => {
-  it('is locked, named "Todas" and white with a box by default', () => {
+  it('is locked, named "Todas" and black with a box by default', () => {
     const entry = allCategoryEntry(DEFAULT_ALL_LOOK);
     expect(entry).toMatchObject({
       id: ALL_CATEGORY_ID,
       name: 'Todas',
       locked: true,
       icon: 'box',
-      color: '#ffffff',
+      color: '#2b2b2b',
     });
   });
 

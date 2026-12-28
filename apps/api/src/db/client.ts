@@ -4,7 +4,11 @@ import { syncCatalog } from '../modules/expenses/catalog-sync';
 import { ensureIndexes } from './indexes';
 import type {
   AccountDoc,
+  AppointmentClientDoc,
+  AppointmentDoc,
+  AppointmentSettingsDoc,
   AuditEventDoc,
+  BookingPageDoc,
   CashCloseDoc,
   CashMovementDoc,
   CategoryDoc,
@@ -60,10 +64,14 @@ export function getCollections(db: Db, prefix = '') {
     restaurantPlans: data<RestaurantPlanDoc>('restaurant_plans'),
     restaurantSettings: data<RestaurantSettingsDoc>('restaurant_settings'),
     reservations: data<ReservationDoc>('reservations'),
+    appointments: data<AppointmentDoc>('appointments'),
+    appointmentClients: data<AppointmentClientDoc>('appointment_clients'),
+    appointmentSettings: data<AppointmentSettingsDoc>('appointment_settings'),
     users: db.collection<UserDoc>('users'),
     sessions: db.collection<SessionDoc>('sessions'),
     credentials: db.collection<CredentialDoc>('credentials'),
     passwordTokens: db.collection<PasswordTokenDoc>('password_tokens'),
+    bookingPages: db.collection<BookingPageDoc>('booking_pages'),
     auditEvents: db.collection<AuditEventDoc>('audit_events'),
   };
 }

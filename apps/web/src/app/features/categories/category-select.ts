@@ -26,6 +26,16 @@ export interface CategoryOption {
 @Component({
   selector: 'app-category-select',
   imports: [FormsModule, SelectModule, CategoryLabel, Icon, NgTemplateOutlet],
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+
+    p-select {
+      width: 100%;
+    }
+  `,
   template: `
     <p-select
       #select

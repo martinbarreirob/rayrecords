@@ -120,12 +120,16 @@ describe.skipIf(!h)('exchanges and gift tickets (integration)', () => {
     const product = await create('Busqueda', 9, 100);
     const lines = [{ productId: product.id, quantity: 1 }];
     const gift = (await call('POST', '/tickets', { lines, gift: true })).body as Ticket;
-    const byNumber = (await call('GET', `/tickets?number=${gift.number}`)).body as Ticket[];
+    const byNumber = (await call('GET', `/tickets/lookup?number=${gift.number}`)).body as Ticket[];
     expect(byNumber.map((t) => t.id)).toEqual([gift.id]);
-    const byCode = (await call('GET', `/tickets?giftCode=${gift.giftCode!.toLowerCase()}`))
+    const byCode = (await call('GET', `/tickets/lookup?giftCode=${gift.giftCode!.toLowerCase()}`))
       .body as Ticket[];
     expect(byCode.map((t) => t.id)).toEqual([gift.id]);
-    expect(((await call('GET', '/tickets?giftCode=RG-NOPE00')).body as Ticket[]).length).toBe(0);
+    for (const nothing of ['?giftCode=RG-NOPE00', '?number=999999', '']) {
+      expect((await call('GET', `/tickets/lookup${nothing}`)).body).toEqual([]);
+    }
+    // The list does not look codes up, and says so instead of answering with other tickets.
+    expect((await call('GET', `/tickets?giftCode=${gift.giftCode}`)).status).toBe(400);
   });
 
   it('makes a ticket a gift afterwards, keeping the code it already has', async () => {

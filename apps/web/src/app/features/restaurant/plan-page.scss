@@ -1,5 +1,6 @@
 @use '../../core/ui/breakpoints' as bp;
 @use '../../core/ui/fit-viewport';
+@use '../../core/ui/surface';
 
 // The editor fills the window under the header: the canvas takes the whole width and the tools,
 // the popover and the sheets float on it; only a sheet's body scrolls.
@@ -10,11 +11,11 @@
 .picker {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
 }
 
 :host ::ng-deep .plan-select {
   min-width: 14rem;
+  margin-right: var(--space-1);
 }
 
 // A fixed slot as wide as the longest state («Cambios sin guardar»): the header keeps its layout
@@ -52,14 +53,33 @@
   position: relative;
   min-height: 0;
   overflow: hidden;
+
+  // An open menu dims the whole screen, not only the plan.
+  &:has(.menu) {
+    z-index: var(--z-popover);
+    overflow: visible;
+
+    .toolbar {
+      z-index: 2;
+    }
+  }
 }
 
 .canvas {
   position: absolute;
   inset: 0;
+  overflow: hidden;
 }
 
-// Floating surfaces on the canvas share one look: a card lifted by a medium shadow.
+// What floats on the canvas dims nothing: the plan is worked on with it open.
+.toolbar,
+.sheet,
+.popover {
+  @include surface.menu($dims: false);
+
+  box-shadow: none;
+}
+
 .toolbar,
 .corner,
 .sheet,
@@ -73,22 +93,13 @@
   left: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 2px;
   padding: var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-
-  .btn.on {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
+  border-radius: calc(var(--control-height) / 2 + var(--space-1));
 }
 
 .sep {
   height: 1px;
-  margin: 2px 0;
+  margin: var(--space-1) var(--space-2);
   background: var(--line);
 }
 
@@ -97,101 +108,74 @@
 }
 
 .menu {
+  @include surface.menu;
+
   position: absolute;
   top: 0;
-  left: calc(100% + var(--space-2));
-  display: flex;
-  flex-direction: column;
-  min-width: 13rem;
-  padding: var(--space-1);
-  box-shadow: var(--shadow-md);
-}
+  left: calc(100% + var(--space-3));
+  padding: var(--menu-gap);
+  min-width: 15rem;
 
-.menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: var(--control-height);
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-sm);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    background: var(--surface-2);
+  .dd-opt {
+    justify-content: space-between;
+    white-space: nowrap;
   }
 
   .muted {
     margin: 0;
-    font-size: var(--text-xs);
   }
 }
 
 .corner {
+  --control: var(--menu);
+  --control-hover: var(--menu-hover);
+  --control-press: var(--menu-fill);
+
   top: var(--space-3);
   right: var(--space-3);
   display: flex;
-  gap: var(--space-1);
-}
+  gap: 6px;
 
-.pill {
-  gap: var(--space-1);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-sm);
-
-  &[aria-expanded='true'] {
-    border-color: var(--line-strong);
-    background: var(--accent-soft);
+  .btn[aria-expanded='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
-  &.warning {
-    border-color: var(--warning);
+  .btn.warning {
     background: var(--warning-soft);
     color: var(--warning);
   }
 
-  &.danger {
-    border-color: var(--danger);
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
-
+  // Its count, tight to the end of the pill and in its colour.
   .badge {
-    padding: 0 6px;
+    margin-right: -6px;
+    background: color-mix(in srgb, currentcolor 14%, transparent);
+    color: inherit;
   }
 }
 
 // Kept in step with SHEET_WIDTH_PX in plan-page.ts (the popover keeps clear of it).
 .sheet {
-  top: calc(var(--space-3) + 28px + var(--space-2));
+  --below-pills: calc(var(--space-3) + var(--control-height-sm) + var(--space-2));
+
+  top: var(--below-pills);
   right: var(--space-3);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   width: 22rem;
-  padding: 0;
-  max-height: calc(100% - 2 * var(--space-3) - 28px - var(--space-2));
-  box-shadow: var(--shadow-md);
+  // As far from the zoom buttons of the other corner as from the pills over it.
+  max-height: calc(100% - 2 * var(--below-pills));
 }
 
 .sheet-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--line-soft);
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--card-pad);
 
   h2 {
     flex: 1 1 auto;
-    margin: 0;
-    font-size: var(--text-base);
   }
 }
 
@@ -199,7 +183,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-1) var(--card-pad) var(--card-pad);
 }
 
 // The popover next to the selection; its pointer (a turned square) meets the selection at --caret.
@@ -207,51 +191,52 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  width: 18rem;
-  padding: 0;
-  box-shadow: var(--shadow-md);
+  width: 20rem;
   user-select: text;
 
   &::before {
     content: '';
     position: absolute;
-    width: 10px;
-    height: 10px;
-    border: 1px solid var(--line);
-    background: var(--surface);
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: inherit;
     transform: rotate(45deg);
   }
 
   // The body scrolls, not the card, so the pointer outside its edge is not clipped.
   .popover-body {
+    position: relative;
     min-height: 0;
     padding: var(--space-3) var(--space-4) var(--space-4);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
+  &[data-side='right']::before,
+  &[data-side='left']::before {
+    top: calc(var(--caret, 24px) - 7px);
+  }
+
+  &[data-side='below']::before,
+  &[data-side='above']::before {
+    left: calc(var(--caret, 24px) - 7px);
+  }
+
   &[data-side='right']::before {
-    top: calc(var(--caret, 24px) - 5px);
-    left: -6px;
-    border-width: 0 0 1px 1px;
+    left: -5px;
   }
 
   &[data-side='left']::before {
-    top: calc(var(--caret, 24px) - 5px);
-    right: -6px;
-    border-width: 1px 1px 0 0;
+    right: -5px;
   }
 
   &[data-side='below']::before {
-    top: -6px;
-    left: calc(var(--caret, 24px) - 5px);
-    border-width: 1px 0 0 1px;
+    top: -5px;
   }
 
   &[data-side='above']::before {
-    bottom: -6px;
-    left: calc(var(--caret, 24px) - 5px);
-    border-width: 0 1px 1px 0;
+    bottom: -5px;
   }
 }
 
@@ -262,16 +247,13 @@
 
 .hint {
   margin: var(--space-3) 0 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
 }
 
-.issues,
-.combos {
+.issues {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
+  gap: 6px;
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -281,39 +263,47 @@
   align-items: flex-start;
   gap: var(--space-2);
   width: 100%;
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
   background: var(--warning-soft);
-  color: inherit;
+  color: var(--warning);
   font: inherit;
-  font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
 
   app-icon {
-    margin-top: 2px;
-    color: var(--warning);
+    flex: none;
+    margin-top: 1px;
+    font-size: 18px;
   }
 
   &.error {
     background: var(--danger-soft);
+    color: var(--danger);
+  }
 
-    app-icon {
-      color: var(--danger);
-    }
+  &:hover span {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 
-.combos li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+.combos {
+  @include surface.rule-between;
 
-  &.off {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+  }
+
+  .off :is(strong, .combo-covers) {
     opacity: 0.6;
   }
 }
@@ -321,17 +311,24 @@
 .combo-head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+
+  .badge {
+    margin-left: auto;
+  }
 }
 
 .combo-covers {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-sm);
 
   .input {
     width: 4.5rem;
+  }
+
+  .muted {
+    margin: 0;
   }
 }
 
@@ -351,6 +348,7 @@
 
   :host ::ng-deep .plan-select {
     min-width: 0;
+    margin: 0;
     width: 100%;
   }
 

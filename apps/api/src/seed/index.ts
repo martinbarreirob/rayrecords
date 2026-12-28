@@ -2,6 +2,7 @@ import { loadConfig } from '../config';
 import { connectDatabase } from '../db/client';
 import { ensureIndexes } from '../db/indexes';
 import { buildActivity } from './activity';
+import { seedAppointments, seedBookingPage } from './appointments';
 import { formatSeedCounts, seedData, seedRestaurant } from './data';
 import { SAMPLE_USERS, seedUser } from './user';
 
@@ -46,6 +47,16 @@ async function main() {
       withRestaurant.push(sample.username);
     }
 
+    // The hair salon: the agenda came with the data above, and one sample user has only that.
+    const owner = (await c.users.findOne({ username }))!;
+    await seedBookingPage(c, owner._id, 'peluqueria-demo', now);
+    for (const sample of SAMPLE_USERS) {
+      if (sample.username === username || !sample.services?.includes('appointments')) continue;
+      const { _id } = (await c.users.findOne({ username: sample.username }))!;
+      await seedAppointments(await database.forUser(sample.dataPrefix), now);
+      await seedBookingPage(c, _id, `peluqueria-${sample.username}`, now);
+    }
+
     // The account history the activity screens show.
     const users = await c.users.find({}, { projection: { username: 1 } }).toArray();
     const admin = users.find((user) => user.username === username)!;
@@ -62,6 +73,7 @@ async function main() {
         formatSeedCounts(counts),
         `  users:         ${username} (admin) + ${sample}; password = username`,
         `  restaurant of: ${withRestaurant.join(', ') || 'nobody else'}`,
+        `  booking page:  /peluqueria-demo`,
         `  activity:      ${activity.length} audit events`,
       ].join('\n'),
     );

@@ -1,0 +1,196 @@
+<div class="booking">
+  @switch (state()) {
+    @case ('loading') {
+      <p class="muted" role="status">Cargando…</p>
+    }
+    @case ('missing') {
+      <h1>No encontramos esta página</h1>
+      <p>Comprueba que la dirección está bien escrita o pídesela de nuevo al negocio.</p>
+      @if (signedIn()) {
+        <a class="btn" routerLink="/">Volver a la aplicación</a>
+      }
+    }
+    @case ('failed') {
+      <h1>No se ha podido abrir</h1>
+      <p>Revisa tu conexión y vuelve a cargar la página.</p>
+    }
+    @case ('ready') {
+      @let business = page()!;
+      <app-business-head [business]="business" />
+
+      @if (business.demo) {
+        <p class="alert warning">
+          Es una página de demostración: no escribas datos reales. No se envía ningún email.
+        </p>
+      }
+
+      @if (!business.accepting || business.services.length === 0) {
+        <p class="alert info">
+          Ahora mismo no se puede reservar online.
+          {{ business.phone ? 'Llama por teléfono para pedir cita.' : '' }}
+        </p>
+      } @else {
+        @if (service(); as chosen) {
+          <section class="card picked" aria-label="Servicio elegido">
+            <div>
+              <strong>{{ chosen.name }}</strong>
+              <span class="muted"
+                >{{ duration(chosen.minutes)
+                }}{{ price(chosen) ? ' · ' + price(chosen) : '' }}</span
+              >
+            </div>
+            @if (business.services.length > 1) {
+              <button type="button" class="btn" (click)="changeService()">Cambiar</button>
+            }
+          </section>
+
+          <section aria-labelledby="when-title">
+            <h2 id="when-title">¿Cuándo te viene bien?</h2>
+            <div class="card" [attr.aria-busy]="loadingDays()">
+              <app-month-calendar
+                [month]="month()"
+                [from]="business.from"
+                [to]="business.to"
+                [free]="free()"
+                [value]="date()"
+                (picked)="pickDay($event)"
+                (monthChange)="turnMonth($event)"
+              />
+              <p class="muted status" role="status">
+                @if (loadingDays()) {
+                  Buscando horas libres…
+                } @else if (days().length === 0) {
+                  No quedan horas libres este mes.
+                }
+              </p>
+              @if (date() && !loadingDays()) {
+                <h3 id="times-title">{{ dayTitle(date()) }}</h3>
+                @if (times().length > 0) {
+                  <div class="times" role="group" aria-labelledby="times-title">
+                    @for (t of times(); track t) {
+                      <button
+                        type="button"
+                        class="btn num"
+                        [class.primary]="t === time()"
+                        [attr.aria-pressed]="t === time()"
+                        (click)="pickTime(t)"
+                      >
+                        {{ t }}
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <p class="muted">Ese día ya no quedan horas: elige otro.</p>
+                }
+              }
+            </div>
+          </section>
+
+          @if (error()) {
+            <p class="alert" role="alert">{{ error() }}</p>
+          }
+
+          @if (time()) {
+            <section aria-labelledby="who-title">
+              <h2 id="who-title">Tus datos</h2>
+              <form class="card" novalidate (submit)="submit($event)">
+                <label class="field">
+                  <span>Nombre</span>
+                  <input
+                    id="booking-name"
+                    class="input"
+                    name="name"
+                    autocomplete="name"
+                    maxlength="80"
+                    aria-describedby="booking-name-problem"
+                    [attr.aria-invalid]="tried() && nameProblem() !== ''"
+                    [value]="name()"
+                    (input)="name.set($any($event.target).value)"
+                  />
+                  <span id="booking-name-problem" class="problem">{{
+                    tried() ? nameProblem() : ''
+                  }}</span>
+                </label>
+                <label class="field">
+                  <span>Teléfono</span>
+                  <input
+                    id="booking-phone"
+                    class="input"
+                    type="tel"
+                    name="tel"
+                    autocomplete="tel"
+                    maxlength="32"
+                    aria-describedby="booking-phone-problem"
+                    [attr.aria-invalid]="tried() && phoneProblem() !== ''"
+                    [value]="phone()"
+                    (input)="phone.set($any($event.target).value)"
+                  />
+                  <span id="booking-phone-problem" class="problem">{{
+                    tried() ? phoneProblem() : ''
+                  }}</span>
+                </label>
+                <label class="field">
+                  <span>Email (te enviamos ahí la cita y el enlace para cancelarla)</span>
+                  <input
+                    id="booking-email"
+                    class="input"
+                    type="email"
+                    name="email"
+                    autocomplete="email"
+                    maxlength="254"
+                    aria-describedby="booking-email-problem"
+                    [attr.aria-invalid]="tried() && emailProblem() !== ''"
+                    [value]="email()"
+                    (input)="email.set($any($event.target).value)"
+                  />
+                  <span id="booking-email-problem" class="problem">{{
+                    tried() ? emailProblem() : ''
+                  }}</span>
+                </label>
+                <!-- Out of sight and of the keyboard: only a robot fills it in. -->
+                <label class="trap" aria-hidden="true"
+                  >Web
+                  <input
+                    name="website"
+                    tabindex="-1"
+                    autocomplete="off"
+                    [value]="website()"
+                    (input)="website.set($any($event.target).value)"
+                  />
+                </label>
+                <p class="summary">
+                  <strong>{{ chosen.name }}</strong
+                  ><br />{{ dayTitle(date()) }} a las {{ time() }}
+                </p>
+                <button type="submit" class="btn primary main-action" [disabled]="sending()">
+                  {{
+                    sending()
+                      ? 'Reservando…'
+                      : business.autoConfirm
+                        ? 'Reservar cita'
+                        : 'Pedir cita'
+                  }}
+                </button>
+                @if (!business.autoConfirm) {
+                  <p class="muted">
+                    Te guardamos la hora y te avisamos por email cuando la confirmemos.
+                  </p>
+                }
+                <p class="muted">
+                  {{ business.name }} usará estos datos solo para gestionar tu cita.
+                  <a [routerLink]="privacyPath()">Qué se hace con tus datos</a>
+                </p>
+              </form>
+            </section>
+          }
+        } @else {
+          <section aria-labelledby="service-title">
+            <h2 id="service-title">¿Qué necesitas?</h2>
+            <app-service-offers [services]="business.services" (picked)="pickService($event)" />
+          </section>
+        }
+      }
+    }
+  }
+  <p class="foot">Reservas con RayRecords</p>
+</div>

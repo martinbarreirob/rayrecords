@@ -1,6 +1,12 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import { EVENTS_LIST_SLUG, type CalendarEvent, type List, type ListTile } from '@rayrecords/shared';
+import {
+  EVENTS_LIST_NAME,
+  EVENTS_LIST_SLUG,
+  type CalendarEvent,
+  type List,
+  type ListTile as Tile,
+} from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ApiClient } from '../../core/api/api-client';
@@ -8,20 +14,31 @@ import { apiErrorMessage } from '../../core/api/errors';
 import { RefreshBus } from '../../core/refresh';
 import { AddButton } from '../../core/ui/add-button';
 import { PageHeader } from '../../core/ui/page-header';
+import { TileGrid } from '../../core/ui/tile-grid/tile-grid';
 import { formatNoteDate } from '../notes/note-board.logic';
 import { ListCreate } from './list-create';
-import { ListMosaic } from './list-mosaic';
+import { EventsTile, ListTile } from './list-tile';
 import { itemsCountText } from './lists-logic';
 import { ListsSkeleton } from './lists-skeleton';
 import { deleteWarning } from './settings-logic';
 import { ListsStore } from './lists.store';
-import { resolveTiles } from './tile-layout';
-import { tileIcon } from './tile-logic';
+import { LIST_MAX_SPAN, TILE_ROW, resolveTiles, tileIcon } from './tile-logic';
 import { Icon } from '../../core/ui/icon';
+import { dangerQuestion, question } from '../../core/ui/confirmations';
 
 @Component({
   selector: 'app-lists-page',
-  imports: [Icon, AddButton, PageHeader, ConfirmDialog, ListsSkeleton, ListCreate, ListMosaic],
+  imports: [
+    Icon,
+    AddButton,
+    PageHeader,
+    ConfirmDialog,
+    ListsSkeleton,
+    ListCreate,
+    TileGrid,
+    ListTile,
+    EventsTile,
+  ],
   providers: [ConfirmationService],
   styleUrl: './lists-page.scss',
   template: `
@@ -74,7 +91,7 @@ import { Icon } from '../../core/ui/icon';
         }
 
         @if (error(); as message) {
-          <p class="alert create" role="alert">{{ message }}</p>
+          <p class="alert" role="alert">{{ message }}</p>
         }
 
         @if (store.failed()) {
@@ -113,7 +130,7 @@ import { Icon } from '../../core/ui/icon';
                         </button>
                         <button
                           type="button"
-                          class="btn ghost sm remove"
+                          class="btn ghost danger sm remove"
                           [attr.aria-label]="'Eliminar ' + list.name"
                           (click)="askRemove(list)"
                         >
@@ -132,15 +149,35 @@ import { Icon } from '../../core/ui/icon';
               <p class="empty">Todavía no hay listas. Crea la primera con «Nueva lista».</p>
             }
             @if (tiles(); as arrangement) {
-              <app-list-mosaic
-                [lists]="lists"
-                [items]="store.items()"
-                [events]="events()"
+              <app-tile-grid
+                label="Listas"
                 [tiles]="arrangement"
+                [names]="names()"
+                [max]="maxSpan"
+                [rowHeight]="rowHeight"
                 [editing]="arranging()"
                 (tilesChange)="saveLayout($event)"
-                (archive)="archive($event)"
-              />
+              >
+                <ng-template let-tile>
+                  @if (byId().get(tile.id); as list) {
+                    <app-list-tile
+                      [list]="list"
+                      [items]="store.items()[list.id]"
+                      [w]="tile.w"
+                      [h]="tile.h"
+                      [editing]="arranging()"
+                      (archive)="archive(list)"
+                    />
+                  } @else {
+                    <app-events-tile
+                      [events]="events()"
+                      [w]="tile.w"
+                      [h]="tile.h"
+                      [editing]="arranging()"
+                    />
+                  }
+                </ng-template>
+              </app-tile-grid>
             } @else {
               <app-lists-skeleton variant="mosaic" message="Cargando listas…" />
             }
@@ -172,6 +209,8 @@ export class ListsPage {
   /** The archived lists are on screen instead of the active ones. */
   protected readonly showArchived = signal(false);
   protected readonly iconOf = tileIcon;
+  protected readonly maxSpan = LIST_MAX_SPAN;
+  protected readonly rowHeight = TILE_ROW;
   /** The tiles are being moved and resized. */
   protected readonly arranging = signal(false);
   /**
@@ -189,6 +228,14 @@ export class ListsPage {
       EVENTS_LIST_SLUG,
     );
   });
+
+  protected readonly byId = computed(
+    () => new Map(this.store.lists()?.map((list) => [list.id, list])),
+  );
+  protected readonly names = computed(() => ({
+    ...Object.fromEntries(this.store.lists()?.map((list) => [list.id, list.name]) ?? []),
+    [EVENTS_LIST_SLUG]: EVENTS_LIST_NAME,
+  }));
 
   constructor() {
     // The lists may have changed somewhere else since they were loaded: coming back asks again, and
@@ -241,7 +288,7 @@ export class ListsPage {
   }
 
   /** The arrangement changed: it is saved on the account. */
-  protected saveLayout(tiles: ListTile[]): void {
+  protected saveLayout(tiles: Tile[]): void {
     this.error.set('');
     this.store.saveLayout(tiles);
   }
@@ -253,18 +300,17 @@ export class ListsPage {
 
   /** Archiving removes the list from the screen (and its alias from quick capture): confirmation is asked. */
   protected archive(list: List): void {
-    this.confirmation.confirm({
-      header: 'Archivar lista',
-      message: `¿Archivar «${list.name}»? Dejará de aparecer en las listas; podrás recuperarla desde «Archivadas».`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Archivar',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () =>
-        this.store.archive(list).subscribe({
-          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-        }),
-    });
+    this.confirmation.confirm(
+      question({
+        header: 'Archivar lista',
+        message: `¿Archivar «${list.name}»? Dejará de aparecer en las listas; podrás recuperarla desde «Archivadas».`,
+        acceptLabel: 'Archivar',
+        accept: () =>
+          this.store.archive(list).subscribe({
+            error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+          }),
+      }),
+    );
   }
 
   /** An archived list comes back to the active ones. */
@@ -278,18 +324,16 @@ export class ListsPage {
   /** Deleting is for good: the confirmation says how many items go with the list. */
   protected askRemove(list: List): void {
     const count = this.store.counts()[list.id];
-    this.confirmation.confirm({
-      header: 'Eliminar lista',
-      message: `¿Eliminar «${list.name}»? ${deleteWarning(count ?? null)}`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Eliminar',
-      rejectLabel: 'Cancelar',
-      acceptButtonProps: { severity: 'danger' },
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () =>
-        this.store.remove(list).subscribe({
-          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-        }),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Eliminar lista',
+        message: `¿Eliminar «${list.name}»? ${deleteWarning(count ?? null)}`,
+        acceptLabel: 'Eliminar',
+        accept: () =>
+          this.store.remove(list).subscribe({
+            error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+          }),
+      }),
+    );
   }
 }

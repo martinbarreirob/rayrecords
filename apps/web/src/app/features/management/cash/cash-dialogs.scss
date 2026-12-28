@@ -1,30 +1,21 @@
 @use '../../../core/ui/breakpoints' as bp;
+@use '../../../core/ui/surface';
 
 /*
  * The dialogs of the till: cash movements, the count of the drawer, the close, its reopening and
  * the correction of its count. The notes and coins themselves are app-cash-count-grid.
  */
 
-.num {
-  font-variant-numeric: tabular-nums;
-}
-
 .hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
-
   &.danger {
     color: var(--danger);
   }
 }
 
-.alert {
-  margin: 0;
-}
-
 /* Entradas y salidas */
 .moves {
+  @include surface.rule-between;
+
   display: grid;
   margin: 0 0 var(--space-4);
   padding: 0;
@@ -35,19 +26,18 @@
     grid-template-columns: 44px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--line-soft);
+    min-height: var(--row-height);
+    padding: var(--space-1) 0;
   }
 
   .muted {
-    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
 
   .note {
     display: block;
     color: var(--muted);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
   }
 
   .amt {
@@ -59,18 +49,28 @@
       color: var(--success);
     }
   }
+
+  /* Its cross ends where the row does. */
+  .btn {
+    margin-right: -10px;
+  }
 }
 
 .none {
-  margin: 0 0 var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
-/* One row: the kind, why, how much and the button. */
+/* The kind, and under it why, how much and the button. */
 .add {
   display: grid;
-  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 0.8fr) auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) auto;
   align-items: end;
   gap: var(--space-3);
+
+  .segmented {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 
   .alert,
   .hint {
@@ -85,7 +85,6 @@
 
 /* What the drawer should hold, alone and in large, before the count (the global `.sum-list`). */
 .sum-list .single {
-  font-size: var(--text-base);
   font-weight: 600;
 
   dt {
@@ -95,7 +94,7 @@
 
 /* How the expected figure is worked out, next to its label in the count. */
 .sum-hint {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
 /* The float the period started from, between the count and what it should add up to. */
@@ -106,6 +105,11 @@
 /* The footer of the count: «Poner a cero» on the left, away from the two that close it. */
 .zero {
   margin-right: auto;
+
+  /* The three do not fit in a phone: it takes a row of its own over them. */
+  @include bp.below(tablet) {
+    flex: 1 1 100%;
+  }
 }
 
 /* Cerrar caja */
@@ -114,10 +118,13 @@
   gap: var(--space-4);
 }
 
+/* The grid already leaves the gap under it. */
+.close-body > app-cash-count-grid {
+  margin-bottom: calc(-1 * var(--space-4));
+}
+
 .lead {
-  margin: 0;
   color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 .with-action {
@@ -133,44 +140,38 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: var(--space-3);
-
-  .field > label {
-    color: var(--muted);
-  }
 }
 
 .big,
 .bank {
-  min-height: var(--touch-target);
+  min-height: var(--control-height-lg);
   font-size: var(--text-xl);
   font-weight: 600;
   text-align: right;
 }
 
+/* Worked out, not typed: the figure alone, on the line of the field beside it. */
 .bank {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
+  padding-inline: var(--space-4);
 }
 
 .presets {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin-top: var(--space-1);
 }
 
 @include bp.below(tablet) {
   .add {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
 
     .segmented,
     .btn {
       grid-column: 1 / -1;
+      justify-self: stretch;
     }
   }
 
@@ -190,28 +191,22 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
-  font-size: var(--text-sm);
   font-weight: 600;
 
   .muted {
-    color: var(--muted);
     font-weight: 400;
   }
 }
 
 .close-tickets-list {
-  max-height: 220px;
+  @include surface.inset(0);
+  @include surface.rule-between(50px, var(--space-4));
+
+  max-height: 230px;
   margin: 0;
-  padding: 0;
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
   list-style: none;
   overscroll-behavior: contain;
-
-  li + li {
-    border-top: 1px solid var(--line-soft);
-  }
 
   /* The tick, then the ticket's cells (app-cash-ticket-cells, which greys one left out). */
   label {
@@ -219,23 +214,17 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--text-sm);
+    min-height: var(--control-height);
+    padding: var(--space-2) var(--space-4);
     cursor: pointer;
-  }
-
-  li.out {
-    background: var(--row-hover);
   }
 }
 
-/* The global .link, as a quiet aside next to a label: small and grey until hovered. */
+/* The global .link, as a quiet aside next to a label. */
 .link {
-  margin-left: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+}
 
-  &:hover {
-    color: var(--text);
-  }
+.sum-list .link {
+  margin-left: var(--space-2);
 }

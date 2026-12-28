@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  LOGO_MAX_STORED_BYTES,
-  MAX_GIFT_DAYS,
-  MAX_VOUCHER_DAYS,
-  RECEIPT_TEXT_MAX,
-} from '../receipt';
+import { LOGO_MAX_STORED_BYTES, MAX_GIFT_DAYS, MAX_VOUCHER_DAYS, RECEIPT_TEXT_MAX } from '../shop';
 
 /** A logo as an inline PNG; the base64 of the largest allowed file is the longest it can be. */
 const LOGO_DATA_URL_MAX =

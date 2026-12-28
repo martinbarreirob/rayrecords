@@ -5,11 +5,11 @@ import {
   EMAIL_RE,
   PHONE_MAX_LENGTH,
   PHONE_MIN_LENGTH,
-  PHONE_RE,
   checkPasswordRules,
   type Address,
   type PasswordContext,
   type PasswordRuleCheck,
+  isPhone,
 } from '@rayrecords/shared';
 
 /*
@@ -70,13 +70,6 @@ export function contactDraftOf(source: ContactSource | null | undefined): Contac
     province: address?.province ?? '',
     country: address?.country ?? '',
   };
-}
-
-/** A phone of the allowed length and characters, as the API checks it. */
-function validPhone(phone: string): boolean {
-  return (
-    phone.length >= PHONE_MIN_LENGTH && phone.length <= PHONE_MAX_LENGTH && PHONE_RE.test(phone)
-  );
 }
 
 /** The four parts an address cannot go without, with the name the error uses. */
@@ -149,7 +142,7 @@ export function contactChanges(source: ContactSource | null, draft: ContactDraft
   if (email && !EMAIL_RE.test(email)) {
     return { changes, error: { field: 'email', message: 'El correo no parece válido.' } };
   }
-  if (phone && !validPhone(phone)) {
+  if (phone && !isPhone(phone)) {
     return {
       changes,
       error: {

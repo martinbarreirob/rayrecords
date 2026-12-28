@@ -1,4 +1,4 @@
-import { Component, input, model, signal } from '@angular/core';
+import { Component, ElementRef, input, model, signal, viewChild } from '@angular/core';
 import { Icon } from '../../core/ui/icon';
 import type { PasswordCheck } from './account-logic';
 
@@ -20,7 +20,7 @@ import type { PasswordCheck } from './account-logic';
     }
 
     .pass .input {
-      padding-right: var(--touch-target);
+      padding-right: var(--control-height);
     }
 
     .reveal {
@@ -30,10 +30,10 @@ import type { PasswordCheck } from './account-logic';
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: var(--touch-target);
+      width: var(--control-height);
       height: 100%;
       border: 0;
-      border-radius: var(--radius-sm);
+      border-radius: 50%;
       background: transparent;
       color: var(--muted);
       cursor: pointer;
@@ -41,12 +41,6 @@ import type { PasswordCheck } from './account-logic';
 
     .reveal:hover {
       color: var(--text);
-    }
-
-    @media (width <= 767px) {
-      .input {
-        min-height: var(--touch-target);
-      }
     }
   `,
   template: `
@@ -62,6 +56,8 @@ import type { PasswordCheck } from './account-logic';
           [attr.autocomplete]="autocomplete()"
           autocapitalize="none"
           spellcheck="false"
+          required
+          [attr.enterkeyhint]="enterKeyHint() || null"
           [attr.aria-invalid]="invalid() ? 'true' : null"
           [attr.aria-describedby]="describedBy() || null"
           [value]="value()"
@@ -86,9 +82,13 @@ export class PasswordInput {
   readonly name = input('password');
   /** `current-password` for the one in use, `new-password` for a new one. */
   readonly autocomplete = input('new-password');
+  /** What the Enter key of a phone's keyboard says. */
+  readonly enterKeyHint = input('');
   readonly invalid = input(false);
   readonly describedBy = input('');
   readonly value = model('');
+  /** The box itself, for whoever has to focus it or read what a password manager put in it. */
+  readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   protected readonly shown = signal(false);
 }

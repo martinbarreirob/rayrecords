@@ -9,6 +9,12 @@ import { ScrollFade } from './scroll-fade';
 })
 class Host {}
 
+@Component({
+  imports: [ScrollFade],
+  template: '<div appScrollFade="x"></div>',
+})
+class RowHost {}
+
 describe('ScrollFade', () => {
   /** jsdom has no layout: the scroll metrics are set by hand. */
   function setup(scrollHeight: number, clientHeight: number) {
@@ -52,5 +58,21 @@ describe('ScrollFade', () => {
     const { scrollTo, edges } = setup(900, 300);
     scrollTo(599);
     expect(edges()).toEqual({ top: true, bottom: false });
+  });
+
+  it('fades the sides of a row that scrolls sideways', () => {
+    const fixture = TestBed.createComponent(RowHost);
+    fixture.detectChanges();
+    const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('div')!;
+    Object.defineProperty(row, 'scrollWidth', { value: 900 });
+    Object.defineProperty(row, 'clientWidth', { value: 300 });
+    const at = (left: number) => {
+      row.scrollLeft = left;
+      row.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      return row.className;
+    };
+    expect(at(0)).toBe('scroll-fade-x fade-end');
+    expect(at(600)).toBe('scroll-fade-x fade-start');
   });
 });

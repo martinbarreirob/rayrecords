@@ -15,7 +15,7 @@ import { AuthStore } from './auth.store';
  *   `/api/auth/` are excluded: a 401 there is a normal answer.
  * - 403 `password_change_required`: the user is marked; the shell opens the change screen.
  * - 403 `service_forbidden` / `admin_only`: the user is read again (an admin may have taken a
- *   service away); if the screen on view is no longer theirs, the shell goes to the first one that
+ *   section away); if the screen on view is no longer theirs, the shell goes to the first one that
  *   is and says so; if it still is, the refused action gets a notice here. A session gone meanwhile
  *   goes to login.
  * - 403 `impersonation_read_only` / `impersonation_forbidden`: an admin viewing the app as another
@@ -63,7 +63,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             // The screen is still theirs (the shell only speaks when it is not): the refused action
             // must not fail in silence.
             else if (canVisit(user, router.url)) {
-              notices.show('No tienes acceso a este servicio.', 'lock');
+              notices.show('No tienes acceso a esta sección.', 'lock');
             }
           });
         }

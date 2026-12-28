@@ -1,3 +1,4 @@
+import { moveItem } from '../../core/move-item';
 import {
   CdkDrag,
   CdkDragHandle,
@@ -11,7 +12,6 @@ import { ColumnStyle } from './column-style';
 import {
   kindLabel,
   kindPatch,
-  moveItem,
   patchRow,
   withOption,
   withoutOption,
@@ -30,6 +30,9 @@ import {
   selector: 'app-column-editor',
   imports: [Icon, ColumnStyle, CdkDropList, CdkDrag, CdkDragHandle, CdkDragPlaceholder],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+    @use '../../core/ui/surface';
+
     :host {
       display: block;
     }
@@ -40,15 +43,17 @@ import {
       gap: var(--space-2);
     }
 
+    /* On the page a card, in a dialog a block of it. */
     .row {
+      @include surface.on-rows;
+
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-2);
-      padding: var(--space-2) var(--space-3);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
+      padding: var(--space-2);
+      border-radius: var(--radius-container);
+      background: var(--rows);
     }
 
     .row .name {
@@ -57,7 +62,7 @@ import {
     }
 
     .row.cdk-drag-preview {
-      box-shadow: var(--shadow-lg);
+      box-shadow: 0 0 0 2px var(--accent);
     }
 
     .row.cdk-drag-placeholder {
@@ -65,7 +70,7 @@ import {
     }
 
     .rows.cdk-drop-list-dragging .row:not(.cdk-drag-placeholder) {
-      transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+      transition: transform var(--motion-slow) var(--ease);
     }
 
     .grip {
@@ -84,46 +89,62 @@ import {
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-2);
-      padding-left: 44px;
+      padding: 0 var(--space-2) var(--space-1) 52px;
     }
 
     .options .hint {
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
 
     .option {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 2px 4px 2px 10px;
+      gap: 6px;
+      min-height: var(--control-height-sm);
+      padding: 0 var(--space-3) 0 14px;
       border: 0;
       border-radius: var(--radius-pill);
-      background: var(--surface-2);
+      background: var(--control);
       color: var(--text);
       font: inherit;
-      font-size: var(--text-sm);
       cursor: pointer;
+
+      &:hover {
+        background: var(--control-hover);
+      }
     }
 
     .new-option {
-      width: 140px;
-      min-height: 30px;
-      font-size: var(--text-sm);
+      width: 160px;
+      min-height: var(--control-height-sm);
     }
 
     .add {
       margin-top: var(--space-4);
     }
 
-    @media (width <= 767px) {
-      .row .btn,
-      .row .input {
-        font-size: max(16px, var(--text-base));
+    /* The cross stays in the row of its name. */
+    @include bp.below(tablet) {
+      .row {
+        gap: var(--space-1);
+      }
+
+      .row .name {
+        flex-basis: 72px;
+      }
+
+      .grip {
+        width: 32px;
+      }
+
+      .kind {
+        min-width: 0;
+        padding-inline: var(--space-3);
       }
 
       .options {
-        padding-left: 0;
+        padding-left: var(--space-2);
       }
     }
   `,

@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from '@rayrecords/shared';
 import type { PrimeNG } from 'primeng/config';
 
 /** Spanish texts for the PrimeNG date pickers and table (week starts on Monday). */
@@ -7,20 +8,7 @@ export function useSpanishTexts(config: PrimeNG): void {
     dayNames: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
     dayNamesShort: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'],
     dayNamesMin: ['D', 'L', 'M', 'X', 'J', 'V', 'S'],
-    monthNames: [
-      'enero',
-      'febrero',
-      'marzo',
-      'abril',
-      'mayo',
-      'junio',
-      'julio',
-      'agosto',
-      'septiembre',
-      'octubre',
-      'noviembre',
-      'diciembre',
-    ],
+    monthNames: [...MONTH_NAMES],
     monthNamesShort: [
       'ene',
       'feb',

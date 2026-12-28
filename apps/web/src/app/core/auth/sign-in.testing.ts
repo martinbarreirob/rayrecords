@@ -1,18 +1,25 @@
 import { TestBed } from '@angular/core/testing';
-import { SERVICE_IDS, type User } from '@rayrecords/shared';
+import { SECTION_IDS, expandSections, servicesOf, type User } from '@rayrecords/shared';
 import { AuthStore } from './auth.store';
 
-/** For specs only: signs a user in with every service (or the overrides) in the AuthStore. */
+/**
+ * For specs only: signs a user in with everything (or the overrides) in the AuthStore. `sections` and
+ * `services` follow each other: giving one is enough.
+ */
 export function signIn(overrides: Partial<User> = {}): User {
+  const sections =
+    overrides.sections ??
+    (overrides.services ? expandSections(overrides.services) : [...SECTION_IDS]);
   const user: User = {
     id: 'a'.repeat(24),
     username: 'martin',
     theme: 'system',
     contrast: false,
     role: 'user',
-    services: [...SERVICE_IDS],
     mustChangePassword: false,
     ...overrides,
+    sections,
+    services: servicesOf(sections),
   };
   TestBed.inject(AuthStore).user.set(user);
   return user;

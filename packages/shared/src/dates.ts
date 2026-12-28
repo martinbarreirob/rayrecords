@@ -33,18 +33,52 @@ export function addDays(date: DateOnly, days: number): DateOnly {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
+/** How many days `from` to `to` span, both included. */
+export function daysBetween(from: DateOnly, to: DateOnly): number {
+  return (
+    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
+  );
+}
+
+export const MONTH_NAMES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+] as const;
+
+/** One per time zone: creating it costs far more than using it, and the free times ask often. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+function clockOf(timeZone: string): Intl.DateTimeFormat {
+  let clock = clocks.get(timeZone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    clocks.set(timeZone, clock);
+  }
+  return clock;
+}
+
 /** What the clocks of a time zone show at an instant, read as if it were UTC. */
 function wallClock(instant: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(new Date(instant));
+  const parts = clockOf(timeZone).formatToParts(new Date(instant));
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
   return Date.UTC(
     get('year'),
@@ -68,6 +102,35 @@ export function startOfDayIn(date: DateOnly, timeZone: string): Date {
   // Two passes: the second corrects a first guess that fell on the other side of a clock change.
   for (let pass = 0; pass < 2; pass++) instant -= wallClock(instant, timeZone) - target;
   return new Date(instant);
+}
+
+/**
+ * The instant a wall-clock time of a day happens in a time zone. A time the clocks skip in spring
+ * gives the instant right after the change.
+ */
+export function instantIn(date: DateOnly, minutes: number, timeZone: string): Date {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const target = Date.UTC(y, m - 1, d, 0, minutes);
+  let instant = target;
+  for (let pass = 0; pass < 2; pass++) instant -= wallClock(instant, timeZone) - target;
+  return new Date(instant);
+}
+
+/** What the clocks of a time zone show at an instant: the day and the minutes since midnight. */
+export function wallTimeIn(timeZone: string, instant: Date): { date: DateOnly; minutes: number } {
+  const wall = new Date(wallClock(instant.getTime(), timeZone));
+  return {
+    date: wall.toISOString().slice(0, 10),
+    minutes: wall.getUTCHours() * 60 + wall.getUTCMinutes(),
+  };
+}
+
+/** The same day `months` later (earlier when negative), or the last of that month if it is shorter. */
+export function addMonths(date: DateOnly, months: number): DateOnly {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m + months, 0));
+  last.setUTCDate(Math.min(d, last.getUTCDate()));
+  return last.toISOString().slice(0, 10);
 }
 
 /** `YYYY-MM-DD` → `YYYY-MM`. */

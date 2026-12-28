@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { PlanInput } from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
@@ -159,6 +159,9 @@ describe('tester: PlanPage', () => {
     });
     const { fixture, store } = setup({ deleteRestaurantPlan: () => throwError(() => lastPlan) });
     await settle(fixture);
+    // The confirmation is drawn when the browser is idle.
+    for (const later of await fixture.getDeferBlocks())
+      await later.render(DeferBlockState.Complete);
     fixture.componentInstance['confirmDelete']();
     await settle(fixture);
     const accept = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(

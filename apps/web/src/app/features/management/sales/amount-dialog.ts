@@ -14,55 +14,7 @@ import { NumericInput } from '../../../core/ui/numeric-input';
   styles: `
     form {
       display: grid;
-      gap: var(--space-3);
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
-
-    .field {
-      display: grid;
-      gap: var(--space-1);
-      color: var(--muted);
-    }
-
-    .input[aria-invalid='true'] {
-      border-color: var(--danger);
-    }
-
-    .presets {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    @media (width <= 767px) {
-      .input {
-        min-height: var(--touch-target);
-        font-size: max(16px, var(--text-base));
-      }
-
-      .presets .btn,
-      .foot .btn {
-        min-height: var(--touch-target);
-      }
+      gap: var(--space-4);
     }
   `,
   template: `
@@ -76,7 +28,7 @@ import { NumericInput } from '../../../core/ui/numeric-input';
       [style]="{ width: 'min(420px, 94vw)' }"
     >
       <form id="amount-form" novalidate (submit)="submit($event)">
-        <p class="hint">{{ hint() }}</p>
+        <p class="muted">{{ hint() }}</p>
         <label class="field">
           <span>{{ label() }}</span>
           <input
@@ -96,7 +48,7 @@ import { NumericInput } from '../../../core/ui/numeric-input';
           />
         </label>
         @if (presets().length) {
-          <div class="presets" role="group" aria-label="Importes habituales">
+          <div class="row" role="group" aria-label="Importes habituales">
             @for (cents of presets(); track cents) {
               <button type="button" class="btn sm" (click)="confirm(cents)">
                 {{ presetLabel(cents) }}
@@ -107,7 +59,7 @@ import { NumericInput } from '../../../core/ui/numeric-input';
       </form>
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (message(); as text) {
             <p class="alert" role="alert">{{ text }}</p>
           }

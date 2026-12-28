@@ -29,15 +29,15 @@ import { ScrollFade } from './scroll-fade';
       width: 56px;
       height: 28px;
       padding: 0;
-      border: 1px solid var(--line);
+      border: 0;
       border-radius: var(--radius-pill);
-      background: var(--surface);
+      background: var(--control);
       color: var(--text);
       font-size: 18px;
       cursor: pointer;
 
       &:hover {
-        background: var(--row-hover);
+        background: var(--control-hover);
       }
 
       &:disabled {

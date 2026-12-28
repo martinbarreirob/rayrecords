@@ -1,0 +1,20 @@
+// The title of a note or an item, written on the card itself: a textarea with no box around it. A
+// long one wraps and grows down, never sideways.
+@mixin title-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.014em;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  field-sizing: content;
+}

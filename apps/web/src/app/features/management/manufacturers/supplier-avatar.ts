@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { type Disc, discOf } from '../../../core/ui/disc';
 import { Icon } from '../../../core/ui/icon';
 import {
   DEFAULT_MANUFACTURER_COLOR,
@@ -7,9 +8,9 @@ import {
 } from '@rayrecords/shared';
 
 /**
- * A manufacturer in short: its initials on its own colored square ("Bijusol" is BI); with no name,
- * a dash on a plain square for "Sin proveedor". The name next to it is what screen readers read,
- * so the square itself is hidden from them. Sizes and hairline follow `<app-category-badge>`.
+ * A manufacturer in short: its initials on its own colored disc ("Bijusol" is BI); with no name,
+ * a dash on a plain one for "Sin proveedor". The name next to it is what screen readers read,
+ * so the disc itself is hidden from them. It is round like `<app-category-badge>`.
  */
 @Component({
   selector: 'app-supplier-avatar',
@@ -17,8 +18,8 @@ import {
   host: {
     'aria-hidden': 'true',
     '[class]': "'size-' + size()",
-    '[style.background]': 'background()',
-    '[style.color]': 'foreground()',
+    '[style.background]': 'disc().background',
+    '[style.color]': 'disc().color',
   },
   styles: `
     :host {
@@ -26,40 +27,35 @@ import {
       flex: none;
       align-items: center;
       justify-content: center;
-      /* A hairline keeps a square of the page's own color visible. */
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+      border-radius: 50%;
       font-weight: 700;
       letter-spacing: 0.02em;
       line-height: 1;
       user-select: none;
     }
 
-    /* Next to a name in a field or a list line, where a bigger square would make it taller. */
+    /* Next to a name in a field or a list line, where a bigger one would make it taller. */
     :host(.size-xs) {
       width: 20px;
       height: 20px;
-      border-radius: 5px;
       font-size: var(--text-2xs);
     }
 
     :host(.size-sm) {
       width: 32px;
       height: 32px;
-      border-radius: var(--radius-sm);
       font-size: var(--text-xs);
     }
 
     :host(.size-md) {
       width: 40px;
       height: 40px;
-      border-radius: var(--radius-md);
       font-size: var(--text-sm);
     }
 
     :host(.size-lg) {
       width: 56px;
       height: 56px;
-      border-radius: var(--radius-lg);
       font-size: var(--text-xl);
     }
   `,
@@ -79,10 +75,12 @@ export class SupplierAvatar {
   readonly size = input<'xs' | 'sm' | 'md' | 'lg'>('md');
 
   protected readonly initials = computed(() => manufacturerInitials(this.name() ?? ''));
-  protected readonly background = computed(() =>
-    this.name() === null ? 'var(--surface-2)' : (this.color() ?? DEFAULT_MANUFACTURER_COLOR),
-  );
-  protected readonly foreground = computed(() =>
-    this.name() === null ? 'var(--muted)' : (this.textColor() ?? DEFAULT_MANUFACTURER_TEXT_COLOR),
+  protected readonly disc = computed<Disc>(() =>
+    this.name() === null
+      ? { background: 'var(--control)', color: 'var(--muted)' }
+      : discOf(
+          this.color() ?? DEFAULT_MANUFACTURER_COLOR,
+          this.textColor() ?? DEFAULT_MANUFACTURER_TEXT_COLOR,
+        ),
   );
 }

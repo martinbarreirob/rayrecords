@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EXPORT_BLOCKS,
-  EXPORT_SERVICES,
+  EXPORT_SECTIONS,
   exportBlocksOf,
   exportMonths,
   exportPeriodKey,
@@ -14,7 +14,7 @@ import { ExportFileQuerySchema, ExportPreviewQuerySchema } from './schemas/data-
 
 describe('export catalogue', () => {
   it('gives each service its own blocks, with unique ids and file words', () => {
-    expect(EXPORT_SERVICES).toEqual(['management']);
+    expect(EXPORT_SECTIONS).toEqual(['management.exports', 'appointments.exports']);
     expect(exportBlocksOf('management').map((b) => b.id)).toEqual([
       'management.closes',
       'management.vat',

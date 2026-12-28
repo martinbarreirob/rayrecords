@@ -1,9 +1,21 @@
-import { SERVICE_IDS, type ServiceId } from '@rayrecords/shared';
+import {
+  SECTION_IDS,
+  SERVICE_IDS,
+  sectionsOf,
+  type SectionId,
+  type ServiceId,
+} from '@rayrecords/shared';
 import Fastify from 'fastify';
 import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness, type TestUser } from '../../test/harness';
-import { ROUTE_ACCESS, classifyRoute, registerRouteAccess, type ClassifiedRoute } from './access';
+import {
+  ROUTE_ACCESS,
+  accessEntry,
+  classifyRoute,
+  registerRouteAccess,
+  type ClassifiedRoute,
+} from './access';
 
 const h = await createHarness();
 
@@ -18,25 +30,38 @@ const fill = (url: string) =>
     .replace(/:[a-zA-Z]+/g, 'x');
 
 describe('classifyRoute', () => {
-  it('reads the first segment under /api', () => {
-    expect(classifyRoute('/api/lists/:id/items', 'GET')).toEqual(['personal']);
-    expect(classifyRoute('/api/exports/preview', 'GET')).toEqual(['management']);
-    expect(classifyRoute('/api/restaurant/plans', 'GET')).toEqual(['restaurant']);
+  it('takes the longest entry that starts the path, segment by segment', () => {
+    expect(classifyRoute('/api/items/:id/move', 'POST')).toEqual(['personal.lists']);
+    expect(classifyRoute('/api/lists/:id/items', 'GET')).toEqual(['personal.lists']);
+    expect(classifyRoute('/api/appointments/:id/status', 'POST')).toEqual(['appointments.agenda']);
+    expect(classifyRoute('/api/appointments/page', 'PUT')).toEqual(['appointments.page']);
+    expect(classifyRoute('/api/exports/preview', 'GET')).toEqual([
+      'management.exports',
+      'appointments.exports',
+    ]);
+    expect(classifyRoute('/api/appointments/clients/:id', 'DELETE')).toEqual([
+      'appointments.clients',
+    ]);
     expect(classifyRoute('/api/admin/users', 'POST')).toBe('admin');
     expect(classifyRoute('/api/health', 'GET')).toBe('open');
-    expect(classifyRoute('/api/capture', 'POST')).toEqual(['personal']);
   });
 
-  it('gives the business settings one access for reading and another for writing', () => {
+  it('gives reading, writing and single methods their own access', () => {
     expect(classifyRoute('/api/business', 'GET')).toBe('open');
     expect(classifyRoute('/api/business', 'HEAD')).toBe('open');
-    expect(classifyRoute('/api/business', 'PUT')).toEqual(['management']);
+    expect(classifyRoute('/api/business', 'PUT')).toEqual(['management.tickets']);
+    expect(classifyRoute('/api/stock/products', 'GET')).toContain('management.sales');
+    expect(classifyRoute('/api/stock/products/:id', 'PATCH')).toContain('management.purchases');
+    expect(classifyRoute('/api/stock/products/:id', 'DELETE')).toEqual(['management.stock']);
   });
 
   it('leaves unknown segments unclassified, including inherited object keys', () => {
     expect(classifyRoute('/api/unknown', 'GET')).toBeUndefined();
     expect(classifyRoute('/api/constructor', 'GET')).toBeUndefined();
     expect(classifyRoute('/api', 'GET')).toBeUndefined();
+    // A module whose routes are listed one by one does not open the ones that are not.
+    expect(classifyRoute('/api/stock/brand-new', 'GET')).toBeUndefined();
+    expect(classifyRoute('/api/stockade', 'GET')).toBeUndefined();
   });
 
   it('makes the app refuse to start with an unclassified route', async () => {
@@ -82,7 +107,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     await h?.close();
   });
 
-  it('classifies every registered route, with the expected service', () => {
+  it('classifies every registered route, with no stale entry and no empty section', () => {
     const routes: ClassifiedRoute[] = harness.app.routeAccess;
     expect(routes.length).toBeGreaterThan(80);
     for (const route of routes) {
@@ -91,61 +116,19 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
         classifyRoute(route.url, route.method),
       );
     }
-    const accessOf = (key: string) => {
-      // `METHOD /url` for one method, a bare URL for whichever route has it.
-      const [method, url] = key.includes(' ') ? key.split(' ') : [undefined, key];
-      return routes.find((r) => r.url === url && (!method || r.method === method))?.access;
-    };
-    const expected: Record<string, unknown> = {
-      '/api/health': 'open',
-      'POST /api/auth/login': 'open',
-      'POST /api/auth/password-reset-request': 'open',
-      '/api/auth/me': 'open',
-      '/api/auth/password-token/:token': 'open',
-      '/api/account': 'open',
-      '/api/account/sessions': 'open',
-      '/api/admin/users': 'admin',
-      '/api/admin/audit': 'admin',
-      '/api/admin/password-reset-requests': 'admin',
-      '/api/notes': ['personal'],
-      '/api/note-cards': ['personal'],
-      '/api/note-groups': ['personal'],
-      '/api/lists': ['personal'],
-      '/api/items': ['personal'],
-      '/api/lists/layout': ['personal'],
-      '/api/calendar': ['personal'],
-      '/api/events': ['personal'],
-      '/api/accounts': ['personal'],
-      '/api/transactions': ['personal'],
-      '/api/imports': ['personal'],
-      '/api/rules': ['personal'],
-      '/api/categories': ['personal'],
-      '/api/expenses/summary': ['personal'],
-      '/api/review/queue': ['personal'],
-      '/api/capture': ['personal'],
-      '/api/stock/products': ['management'],
-      '/api/tickets': ['management'],
-      '/api/sales/top-products': ['management'],
-      '/api/vouchers': ['management'],
-      '/api/cash/current': ['management'],
-      '/api/cash-closes': ['management'],
-      '/api/cash-movements': ['management'],
-      '/api/manufacturers': ['management'],
-      '/api/purchases': ['management'],
-      '/api/dashboard': ['management'],
-      'GET /api/business': 'open',
-      'PUT /api/business': ['management'],
-      '/api/restaurant/plans': ['restaurant'],
-      'POST /api/restaurant/assign': ['restaurant'],
-    };
-    for (const [url, access] of Object.entries(expected))
-      expect(accessOf(url), url).toEqual(access);
     // Every entry of the table is used by some route: no stale rows.
-    const used = new Set(routes.map((route) => route.url.split('/')[2]));
-    for (const segment of Object.keys(ROUTE_ACCESS)) expect(used.has(segment), segment).toBe(true);
+    const used = new Set(routes.map((route) => accessEntry(route.url.replace('/api', ''))));
+    for (const entry of Object.keys(ROUTE_ACCESS)) expect(used.has(entry), entry).toBe(true);
+    // And every section opens something.
+    for (const section of SECTION_IDS) {
+      expect(
+        routes.some((route) => Array.isArray(route.access) && route.access.includes(section)),
+        section,
+      ).toBe(true);
+    }
   });
 
-  it('marks only health, login, the reset request and the password links as public', async () => {
+  it('marks only health, login, the password links and the booking pages as public', async () => {
     const publicRoutes: string[] = [];
     for (const route of harness.app.routeAccess) {
       if (route.method === 'HEAD') continue;
@@ -157,10 +140,17 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     }
     expect(publicRoutes.sort()).toEqual([
       'GET /api/auth/password-token/:token',
+      'GET /api/book/:slug',
+      'GET /api/book/:slug/appointments/:token',
+      'GET /api/book/:slug/appointments/:token/calendar.ics',
+      'GET /api/book/:slug/privacy',
+      'GET /api/book/:slug/times',
       'GET /api/health',
       'POST /api/auth/login',
       'POST /api/auth/password-reset-request',
       'POST /api/auth/password-token/:token',
+      'POST /api/book/:slug/appointments',
+      'POST /api/book/:slug/appointments/:token/cancel',
     ]);
   });
 
@@ -169,6 +159,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     personal: ['/note-cards', '/lists', '/events', '/accounts', '/expenses/summary'],
     management: ['/stock/products', '/tickets', '/cash/current'],
     restaurant: ['/restaurant/plans', '/restaurant/settings'],
+    appointments: ['/appointments/settings', '/appointments/page'],
   };
   const probe = Object.entries(probes).flatMap(([service, urls]) =>
     urls.map((url) => [service as ServiceId, url] as const),
@@ -193,7 +184,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
       let refused = 0;
       for (const route of harness.app.routeAccess) {
         if (route.method === 'HEAD' || !Array.isArray(route.access)) continue;
-        if ((route.access as ServiceId[]).includes(service)) continue;
+        if ((route.access as SectionId[]).some((id) => sectionsOf(service).includes(id))) continue;
         const response = await only[service].call(route.method as 'GET', fill(route.url));
         expect(response.status, `${service}: ${route.method} ${route.url}`).toBe(403);
         expect(response.body.error.code).toBe('service_forbidden');
@@ -228,7 +219,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     expect((await harness.call('GET', '/auth/me')).body.services).toEqual([...SERVICE_IDS]);
   });
 
-  it('gives an admin every service whatever is stored', async () => {
+  it('gives an admin with no sections stored everything, whatever services are', async () => {
     const admin = await harness.createUser('boss', undefined, {
       services: ['personal'],
       role: 'admin',
@@ -249,6 +240,254 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     expect((await user.call('GET', '/auth/me')).body.services).toEqual(['personal', 'restaurant']);
   });
 
+  it('gives an admin with sections stored only those, and always the administration', async () => {
+    const admin = await harness.createUser('shy-boss', undefined, {
+      services: ['management.sales'],
+      role: 'admin',
+    });
+    expect((await admin.call('GET', '/auth/me')).body).toMatchObject({
+      role: 'admin',
+      sections: ['management.sales'],
+      services: ['management'],
+    });
+    expect((await admin.call('GET', '/lists')).status).toBe(403);
+    expect((await admin.call('GET', '/cash/current')).status).toBe(403);
+    expect((await admin.call('GET', '/admin/users')).status).toBe(200);
+  });
+
+  describe('one section alone', () => {
+    /** What each screen asks for: with only its section all of it answers (never 403). */
+    const screens: Record<SectionId, string[]> = {
+      'personal.notes': ['GET /note-cards', 'GET /note-cards/done', 'GET /lists', 'POST /capture'],
+      'personal.lists': [
+        'GET /lists',
+        'GET /lists/layout',
+        'GET /lists/:id/items',
+        'POST /items',
+        'POST /items/:id/move',
+        'GET /events',
+        'PATCH /events/:id',
+        'POST /capture',
+      ],
+      'personal.calendar': [
+        'GET /calendar?from=2027-01-01&to=2027-01-31',
+        'POST /events',
+        'GET /lists',
+      ],
+      'personal.expenses': [
+        'GET /accounts',
+        'GET /categories',
+        'GET /transactions',
+        'GET /imports',
+        'GET /rules',
+        'GET /review/pending',
+        'GET /expenses/summary',
+      ],
+      'management.dashboard': [
+        'GET /dashboard?days=30',
+        'PUT /dashboard/layout',
+        'GET /stock/categories',
+        'GET /manufacturers',
+      ],
+      'management.stock': [
+        'GET /stock/products',
+        'POST /stock/products',
+        'DELETE /stock/products/:id',
+        'POST /stock/categories',
+        'GET /manufacturers',
+        'POST /manufacturers',
+        'GET /sales/top-products',
+      ],
+      'management.sales': [
+        'GET /stock/products',
+        'GET /stock/categories',
+        'GET /sales/top-products',
+        'GET /tickets/lookup?number=1',
+        'GET /tickets/lookup?giftCode=RG-AAAAAA',
+        'GET /vouchers/:code',
+        'POST /tickets',
+        'POST /vouchers',
+      ],
+      'management.tickets': [
+        'GET /tickets',
+        'PATCH /tickets/:id',
+        'POST /tickets/:id/void',
+        'POST /tickets/:id/reopen',
+        'GET /vouchers',
+        'GET /vouchers/:code',
+        'POST /vouchers/:id/void',
+        'PUT /business',
+      ],
+      'management.cash': [
+        'GET /cash/current',
+        'GET /cash-closes',
+        'POST /cash-closes',
+        'GET /cash-movements',
+        'POST /cash-movements',
+        'GET /tickets?state=open',
+        'GET /tickets?close=1',
+      ],
+      'management.purchases': [
+        'GET /purchases',
+        'POST /purchases',
+        'POST /purchases/:id/lines',
+        'GET /stock/products',
+        'POST /stock/products',
+        'PATCH /stock/products/:id',
+        'GET /manufacturers',
+        'POST /manufacturers',
+      ],
+      'management.suppliers': [
+        'GET /manufacturers',
+        'PATCH /manufacturers/:id',
+        'DELETE /manufacturers/:id',
+        'GET /stock/products',
+      ],
+      'management.exports': [
+        'GET /exports/preview?service=management&from=2026-11-01&to=2026-11-30&blocks=management.closes',
+        'GET /exports/file',
+      ],
+      'restaurant.reservations': [
+        'GET /restaurant/reservations?date=2027-01-01',
+        'POST /restaurant/reservations',
+        'POST /restaurant/reservations/:id/status',
+        'DELETE /restaurant/reservations/:id',
+        'GET /restaurant/availability',
+        'GET /restaurant/plans',
+        'GET /restaurant/settings',
+      ],
+      'restaurant.service': [
+        'GET /restaurant/reservations?date=2027-01-01',
+        'PATCH /restaurant/reservations/:id',
+        'GET /restaurant/availability',
+        'POST /restaurant/assign',
+        'POST /restaurant/layout-suggestion',
+        'POST /restaurant/plans/:id/duplicate',
+        'GET /restaurant/plans',
+        'GET /restaurant/settings',
+      ],
+      'restaurant.plan': [
+        'GET /restaurant/plans',
+        'POST /restaurant/plans',
+        'PUT /restaurant/plans/:id',
+        'DELETE /restaurant/plans/:id',
+        'GET /restaurant/settings',
+      ],
+      'restaurant.settings': ['GET /restaurant/settings', 'PUT /restaurant/settings'],
+      'appointments.agenda': [
+        'GET /appointments?from=2027-01-01&to=2027-01-07',
+        'POST /appointments',
+        'POST /appointments/close-days',
+        'GET /appointments/settings',
+        'PATCH /appointments/settings',
+      ],
+      'appointments.clients': [
+        'GET /appointments/clients',
+        'GET /appointments/clients/:id',
+        'PUT /appointments/clients/:id/note',
+        'DELETE /appointments/clients/:id',
+      ],
+      'appointments.exports': [
+        'GET /exports/preview?service=appointments&from=2026-11-01&to=2026-11-30&blocks=appointments.list',
+      ],
+      'appointments.services': ['GET /appointments/settings', 'PATCH /appointments/settings'],
+      'appointments.page': [
+        'GET /appointments/page',
+        'GET /appointments/page/free?slug=lua',
+        'PUT /appointments/page',
+        'GET /appointments/settings',
+        'PATCH /appointments/settings',
+      ],
+    };
+
+    /** What belongs to another screen of the same service, and a section alone must not reach. */
+    const refused: Partial<Record<SectionId, string[]>> = {
+      'personal.notes': ['GET /lists/:id/items', 'POST /lists', 'POST /items', 'GET /calendar'],
+      'personal.lists': ['GET /note-cards', 'GET /calendar', 'GET /accounts'],
+      'personal.calendar': ['GET /note-cards', 'PATCH /items/:id', 'POST /capture'],
+      'personal.expenses': ['GET /lists', 'GET /note-cards', 'GET /events', 'POST /capture'],
+      'management.dashboard': ['GET /tickets', 'GET /stock/products', 'POST /stock/categories'],
+      'management.stock': ['GET /tickets', 'POST /tickets', 'GET /purchases', 'GET /dashboard'],
+      'management.sales': [
+        'GET /tickets',
+        'GET /tickets?state=open',
+        'GET /tickets?number=1',
+        'PATCH /tickets/:id',
+        'POST /tickets/:id/void',
+        'GET /vouchers',
+        'POST /vouchers/:id/void',
+        'POST /stock/products',
+        'PATCH /stock/products/:id',
+        'POST /stock/categories',
+        'GET /cash/current',
+        'POST /cash-movements',
+        'GET /manufacturers',
+        'GET /dashboard',
+        'PUT /business',
+        'GET /exports/preview',
+      ],
+      'management.tickets': ['POST /tickets', 'GET /stock/products', 'GET /cash/current'],
+      'management.cash': ['POST /tickets', 'POST /tickets/:id/void', 'GET /vouchers'],
+      'management.purchases': ['DELETE /stock/products/:id', 'PATCH /manufacturers/:id'],
+      'management.suppliers': ['PATCH /stock/products/:id', 'GET /purchases'],
+      'management.exports': ['GET /tickets', 'GET /cash-closes'],
+      'restaurant.reservations': ['POST /restaurant/assign', 'PUT /restaurant/plans/:id'],
+      'restaurant.service': [
+        'POST /restaurant/reservations',
+        'DELETE /restaurant/reservations/:id',
+        'PUT /restaurant/plans/:id',
+        'PUT /restaurant/settings',
+      ],
+      'restaurant.plan': ['GET /restaurant/reservations', 'PUT /restaurant/settings'],
+      'restaurant.settings': ['GET /restaurant/plans', 'GET /restaurant/reservations'],
+      'appointments.agenda': ['GET /appointments/page', 'GET /appointments/clients'],
+      'appointments.clients': ['GET /appointments', 'GET /appointments/settings'],
+      'appointments.exports': [
+        'GET /appointments',
+        'GET /exports/preview?service=management&from=2026-11-01&to=2026-11-30&blocks=management.closes',
+      ],
+      'appointments.services': ['GET /appointments', 'GET /appointments/page'],
+      'appointments.page': ['GET /appointments', 'POST /appointments/close-days'],
+    };
+
+    it.each(SECTION_IDS)('%s opens its screen and nothing else', async (section) => {
+      const user = await harness.createUser(section, undefined, { services: [section] });
+      const status = async (request: string) => {
+        const [method, url] = request.split(' ') as ['GET', string];
+        return (await user.call(method, fill(url), method === 'GET' ? undefined : {})).status;
+      };
+      expect((await user.call('GET', '/auth/me')).body.sections).toEqual([section]);
+      for (const request of screens[section]) {
+        expect(await status(request), request).not.toBe(403);
+      }
+      for (const request of refused[section] ?? []) {
+        expect(await status(request), request).toBe(403);
+      }
+    });
+  });
+
+  it('lets each screen of the appointments change only its part of the settings', async () => {
+    const salon = await harness.createUser('salon', 'salon_', { services: ['appointments'] });
+    const { services, week, exceptions, rules } = (
+      await salon.call('GET', '/appointments/settings')
+    ).body;
+    const parts: [SectionId, object[]][] = [
+      ['appointments.agenda', [{ week }, { exceptions }]],
+      ['appointments.services', [{ services }]],
+      ['appointments.page', [{ rules }]],
+    ];
+    const { users } = harness.database.collections;
+    for (const [section] of parts) {
+      await users.updateOne({ username: 'salon' }, { $set: { sections: [section] } });
+      for (const [owner, bodies] of parts) {
+        for (const body of bodies) {
+          const { status } = await salon.call('PATCH', '/appointments/settings', body);
+          expect(status, `${section} ${Object.keys(body)}`).toBe(owner === section ? 200 : 403);
+        }
+      }
+    }
+  });
+
   it('leaves the open routes to a user with no service at all', async () => {
     expect((await none.call('GET', '/auth/me')).status).toBe(200);
     expect((await none.call('GET', '/account')).status).toBe(200);
@@ -257,7 +496,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     expect((await none.call('POST', '/capture', { text: 'algo' })).status).toBe(403);
   });
 
-  it('lets every user read the business settings, but only management change them', async () => {
+  it('lets every user read the business settings, but only who has the tickets changes them', async () => {
     expect((await only.personal.call('GET', '/business')).status).toBe(200);
     expect((await none.call('GET', '/business')).status).toBe(200);
     const put = await only.restaurant.call('PUT', '/business', {});
@@ -285,7 +524,41 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     ]);
   });
 
+  it('leaves the items of the lists out of the calendar of who has no lists', async () => {
+    const user = await harness.createUser('solo-calendario', 'solocal_', {
+      services: ['personal'],
+    });
+    const list = (await user.call('POST', '/lists', { name: 'Tareas', kind: 'free' })).body;
+    await user.call('POST', '/items', { listId: list.id, title: 'DNI', dueDate: '2027-03-10' });
+    await user.call('POST', '/events', { title: 'Dentista', date: '2027-03-12' });
+    await harness.database.collections.users.updateOne(
+      { username: 'solo-calendario' },
+      { $set: { sections: ['personal.calendar'] } },
+    );
+    const entries = await user.call('GET', '/calendar?from=2027-03-01&to=2027-03-31');
+    expect(entries.body.map((e: { kind: string }) => e.kind)).toEqual(['event']);
+  });
+
   describe('capture', () => {
+    it('only lands where the user can see it', async () => {
+      const user = await harness.createUser('captora', 'captora_', { services: ['personal'] });
+      await user.call('POST', '/lists', { name: 'Compra', kind: 'free', captureAlias: 'compra' });
+      const only = (section: SectionId) =>
+        harness.database.collections.users.updateOne(
+          { username: 'captora' },
+          { $set: { sections: [section] } },
+        );
+      await only('personal.notes');
+      const note = await user.call('POST', '/capture', { text: 'compra: leche' });
+      expect(note.body).toMatchObject({ kind: 'note_card', card: { text: 'compra: leche' } });
+
+      await only('personal.lists');
+      expect((await user.call('POST', '/capture', { text: 'compra: pan' })).body.kind).toBe('item');
+      const loose = await user.call('POST', '/capture', { text: 'una idea suelta' });
+      expect(loose.status).toBe(400);
+      expect(loose.body.error.code).toBe('list_required');
+    });
+
     it('saves a note and a list item for a personal user', async () => {
       const user = only.personal;
       const note = await user.call('POST', '/capture', { text: 'una idea suelta' });

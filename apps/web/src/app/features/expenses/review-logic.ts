@@ -6,6 +6,7 @@ import {
 } from '@rayrecords/shared';
 import { normalizeText } from '../../core/text';
 import { keyFromName } from './rules-logic';
+import { capital } from '../../core/day-labels';
 
 /** Number key to category position: `1`-`9` are the first nine and `0` the tenth; `null` if not a digit. */
 export function suggestionIndex(key: string): number | null {
@@ -41,7 +42,7 @@ export function matchCategories(
 export function groupTitle(group: Pick<ReviewGroup, 'merchantKey' | 'sampleDescription'>): string {
   const base = group.merchantKey ?? group.sampleDescription.split('\\')[0] ?? '';
   const text = base.replace(/\s+/g, ' ').trim() || group.sampleDescription;
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return capital(text);
 }
 
 /** Why a category is suggested, in one short phrase. */
@@ -84,7 +85,7 @@ export function newCategoryFromQuery(
   if (!key) return null;
   const needle = normalizeText(text);
   if (categories.some((c) => c.key === key || normalizeText(c.name) === needle)) return null;
-  return { key, name: text.charAt(0).toUpperCase() + text.slice(1) };
+  return { key, name: capital(text) };
 }
 
 /**

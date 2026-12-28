@@ -30,12 +30,11 @@ import { Icon } from '../../core/ui/icon';
       flex: 1 1 auto;
       min-width: 0;
       font-variant-numeric: tabular-nums;
-      font-size: var(--text-sm);
     }
 
     .state {
       color: var(--success);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
 
     .state.failed {
@@ -45,10 +44,6 @@ import { Icon } from '../../core/ui/icon';
     @media (width <= 767px) {
       .row {
         flex-direction: column;
-      }
-
-      .btn {
-        min-height: var(--touch-target);
       }
     }
   `,

@@ -23,15 +23,15 @@ import { DialogModule } from 'primeng/dialog';
   selector: 'app-ticket-void-dialog',
   imports: [DialogModule, FormsModule],
   styles: `
-    @use './void-dialog' as vd;
+    @use './dialogs';
 
-    @include vd.void-dialog;
+    @include dialogs.void;
 
     .input {
       font-variant-numeric: tabular-nums;
     }
 
-    /* The four reasons, two by two: each a box with its radio, the one picked outlined. */
+    /* The four reasons, two by two: each a pill with its radio. */
     .reasons {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -42,9 +42,11 @@ import { DialogModule } from 'primeng/dialog';
       border: 0;
 
       legend {
-        margin-bottom: var(--space-1);
+        margin-bottom: 6px;
         padding: 0;
         color: var(--muted);
+        font-size: var(--text-sm);
+        font-weight: 500;
       }
     }
 
@@ -54,26 +56,21 @@ import { DialogModule } from 'primeng/dialog';
       gap: var(--space-2);
       min-height: var(--control-height);
       padding: var(--space-1) var(--space-3);
-      border: 1px solid var(--line);
       border-radius: var(--radius-control);
-      background: var(--surface);
-      font-size: var(--text-sm);
+      background: var(--control);
       cursor: pointer;
 
-      &:has(input:checked) {
-        border-color: var(--text);
-        background: var(--surface-2);
-        font-weight: 500;
+      &:hover {
+        background: var(--control-hover);
       }
 
-      input {
-        flex: none;
-        margin: 0;
-        accent-color: var(--accent);
+      &:has(input:checked) {
+        background: var(--tint);
+        font-weight: 500;
       }
     }
 
-    @media (width <= 380px) {
+    @media (width <= 420px) {
       .reasons {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -93,7 +90,7 @@ import { DialogModule } from 'primeng/dialog';
           <span class="muted">{{ series() ? 'Factura rectificativa' : 'Ticket n.º' }}</span>
           <strong>{{ label() }}</strong>
         </div>
-        <p class="hint">
+        <p class="muted">
           Anular es para un ticket que no debió existir; si la venta fue real pero tiene un error,
           rectifícala. El ticket seguirá en la lista marcado como anulado, pero no contará en los
           totales. Sus unidades vuelven al stock y, si se pagó con un vale, el vale recupera ese
@@ -106,7 +103,7 @@ import { DialogModule } from 'primeng/dialog';
           }
         </p>
         @if (cashClose(); as close) {
-          <p class="alert warning closed-note" role="note">
+          <p class="alert warning" role="note">
             Está en el cierre n.º {{ close }}: el cierre no cambia; la anulación se verá en su
             detalle.
           </p>
@@ -162,7 +159,7 @@ import { DialogModule } from 'primeng/dialog';
       </form>
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (error(); as text) {
             <p class="alert" role="alert">{{ text }}</p>
           }

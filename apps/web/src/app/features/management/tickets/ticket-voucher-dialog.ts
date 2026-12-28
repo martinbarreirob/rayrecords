@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  DEFAULT_TIME_ZONE,
   normalizeCode,
   voucherHasCredit,
   voucherState,
@@ -20,15 +19,8 @@ import {
 import { DialogModule } from 'primeng/dialog';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
-import { formatCents } from '../../../core/format';
+import { formatCents, formatLongDate } from '../../../core/format';
 import { voucherCorrection } from './tickets-logic';
-
-const DAY = new Intl.DateTimeFormat('es-ES', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: DEFAULT_TIME_ZONE,
-});
 
 /** What «Aplicar vale» sends: the voucher's code and whether the cashier took it past its date. */
 export interface VoucherToApply {
@@ -47,90 +39,14 @@ export interface VoucherToApply {
   selector: 'app-ticket-voucher-dialog',
   imports: [DialogModule, FormsModule],
   styles: `
-    .hint {
-      margin: 0 0 var(--space-2);
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
+    @use './dialogs';
 
-    form {
-      display: flex;
-      gap: var(--space-2);
-    }
-
-    form .input {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .alert {
-      margin: var(--space-3) 0 0;
-    }
-
-    .preview {
-      display: grid;
-      gap: var(--space-2);
-      margin-top: var(--space-4);
-      padding: var(--space-3) var(--space-4);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface-2);
-      font-size: var(--text-sm);
-    }
-
-    .preview h3 {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--space-2);
-      margin: 0;
-      font-size: var(--text-base);
-    }
-
-    dl {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: var(--space-1) var(--space-4);
-      margin: 0;
-    }
-
-    dt {
-      color: var(--muted);
-    }
-
-    dd {
-      margin: 0;
-      text-align: right;
-    }
+    @include dialogs.lookup;
 
     .give-back {
-      margin: var(--space-3) 0 0;
-      font-size: var(--text-base);
+      margin-top: var(--space-4);
+      font-size: var(--text-lg);
       font-weight: 600;
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    @media (width <= 767px) {
-      .input {
-        min-height: var(--touch-target);
-        font-size: max(16px, var(--text-base));
-      }
-
-      .foot .btn {
-        min-height: var(--touch-target);
-      }
     }
   `,
   template: `
@@ -204,7 +120,7 @@ export interface VoucherToApply {
       }
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (error(); as text) {
             <p class="alert" role="alert">{{ text }}</p>
           }
@@ -280,7 +196,7 @@ export class TicketVoucherDialog {
   }
 
   protected day(iso: string): string {
-    return DAY.format(new Date(iso));
+    return formatLongDate(iso);
   }
 
   protected search(event: Event): void {

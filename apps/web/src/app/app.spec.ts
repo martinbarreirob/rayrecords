@@ -1,5 +1,5 @@
 import { DeferBlockState, TestBed } from '@angular/core/testing';
-import { SERVICE_IDS } from '@rayrecords/shared';
+import { SERVICE_IDS, expandSections } from '@rayrecords/shared';
 import { Router, provideRouter } from '@angular/router';
 import type { PasswordResetRequestInfo, UpdateUser } from '@rayrecords/shared';
 import { of } from 'rxjs';
@@ -18,6 +18,7 @@ describe('App', () => {
       username: 'martin',
       role: 'user' as const,
       services: [...SERVICE_IDS],
+      sections: expandSections([...SERVICE_IDS]),
       mustChangePassword: false,
       theme: 'light' as const,
       contrast: false,
@@ -73,114 +74,55 @@ describe('App', () => {
         contrast: false,
         role: 'user',
         services: ['personal', 'management', 'restaurant'],
+        sections: expandSections(['personal', 'management', 'restaurant']),
         mustChangePassword: false,
       });
     const fixture = TestBed.createComponent(App);
     return fixture.whenStable().then(() => fixture.nativeElement as HTMLElement);
   }
 
+  const screens = (el: HTMLElement) =>
+    [...el.querySelectorAll('nav a .name')].map((name) => name.textContent?.trim());
+
   it('with a session shows the brand and the main navigation', async () => {
     const el = await render(true);
 
     expect(el.querySelector('.brand')?.textContent).toContain('RayRecords');
-    const links = [...el.querySelectorAll('nav a')].map((a) => a.textContent?.trim());
-    expect(links).toEqual(['Notas', 'Listas', 'Calendario', 'Gastos']);
-  });
-
-  it('the first level offers the areas and marks the personal one', async () => {
-    const el = await render(true);
-    const tabs = [...el.querySelectorAll('header .areas a')];
-
-    expect(tabs.map((a) => a.querySelector('.tab-text:not(.short)')?.textContent?.trim())).toEqual([
-      'Personal',
-      'Gestión',
-      'Restauración',
+    const nav = el.querySelector('nav')!;
+    expect(nav.getAttribute('aria-label')).toBe('Pantallas');
+    expect(screens(el)).toEqual([
+      ...['Notas', 'Listas', 'Calendario', 'Gastos'],
+      ...['Dashboard', 'Stock', 'Ventas', 'Tickets'],
+      ...['Caja', 'Compras', 'Proveedores', 'Exportación'],
+      ...['Reservas', 'Servicio', 'Plano', 'Ajustes'],
     ]);
-    expect(tabs[0]?.getAttribute('aria-current')).toBe('true');
-    expect(tabs[1]?.getAttribute('aria-current')).toBeNull();
-  });
-
-  it('inside management the second level lists the management sections', async () => {
-    TestBed.inject(AuthStore).user.set({
-      id: 'a'.repeat(24),
-      username: 'martin',
-      theme: 'system',
-      contrast: false,
-      role: 'user',
-      services: ['personal', 'management', 'restaurant'],
-      mustChangePassword: false,
-    });
-    const router = TestBed.inject(Router);
-    router.resetConfig([{ path: '**', children: [] }]);
-    const fixture = TestBed.createComponent(App);
-    await router.navigateByUrl('/gestion/stock');
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-
-    const links = [...el.querySelectorAll('header nav a')].map((a) => a.textContent?.trim());
-    expect(links).toEqual([
-      'Dashboard',
-      'Stock',
-      'Ventas',
-      'Tickets',
-      'Caja',
-      'Compras',
-      'Proveedores',
-      'Exportación',
-    ]);
-    const tabs = [...el.querySelectorAll('header .areas a')];
-    expect(tabs[1]?.getAttribute('aria-current')).toBe('true');
-  });
-
-  it('switching area returns to the last section visited in it', async () => {
-    TestBed.inject(AuthStore).user.set({
-      id: 'a'.repeat(24),
-      username: 'martin',
-      theme: 'system',
-      contrast: false,
-      role: 'user',
-      services: ['personal', 'management', 'restaurant'],
-      mustChangePassword: false,
-    });
-    const router = TestBed.inject(Router);
-    router.resetConfig([{ path: '**', children: [] }]);
-    const fixture = TestBed.createComponent(App);
-    const el = fixture.nativeElement as HTMLElement;
-    const hrefs = () =>
-      [...el.querySelectorAll('header .areas a')].map((a) => a.getAttribute('href'));
-
-    await router.navigateByUrl('/gastos');
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(hrefs()).toEqual(['/gastos', '/gestion/dashboard', '/restauracion/reservas']);
-
-    await router.navigateByUrl('/gestion/tickets');
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(hrefs()).toEqual(['/gastos', '/gestion/tickets', '/restauracion/reservas']);
+    // The page is the only scroller, beside the bar.
+    expect(el.querySelector('.shell > app-side-bar + main')?.id).toBe('app-content');
   });
 
   it('with a session includes the logout button and no capture bar', async () => {
     const el = await render(true);
 
     expect(el.querySelector('app-capture-bar')).toBeNull();
-    expect(el.querySelector('header .logout')?.getAttribute('aria-label')).toContain('martin');
+    expect(el.querySelector('app-side-bar .logout')?.getAttribute('aria-label')).toContain(
+      'martin',
+    );
   });
 
-  it('with a session offers the command palette, and the user at the far right of the bar', async () => {
+  it('with a session offers the command palette, and the user at the foot of the bar', async () => {
     const el = await render(true);
 
-    expect(el.querySelector('header .palette-trigger')?.textContent).toContain('Ctrl K');
-    const end = el.querySelector('header .end')!;
-    expect(end.lastElementChild?.classList.contains('user-menu')).toBe(true);
-    expect(el.querySelector('header .user-button .avatar')?.textContent?.trim()).toBe('M');
-    expect(el.querySelector('header .theme-choice')).not.toBeNull();
+    expect(el.querySelector('app-side-bar .palette-trigger')?.textContent).toContain('Ctrl K');
+    expect(el.querySelector('.bar')?.lastElementChild?.tagName).toBe('APP-USER-MENU');
+    expect(el.querySelector('app-side-bar .user-button .avatar')?.textContent?.trim()).toBe('M');
+    expect(el.querySelector('app-side-bar .theme-choice')).not.toBeNull();
   });
 
   it('the theme can be light or dark, and an old account with the system one still shows', async () => {
     const el = await render(true);
-    const buttons = [...el.querySelectorAll<HTMLButtonElement>('header .theme-choice button')];
+    const buttons = [
+      ...el.querySelectorAll<HTMLButtonElement>('app-side-bar .theme-choice button'),
+    ];
     const choice = (label: string) => buttons.find((node) => node.textContent?.trim() === label)!;
 
     expect(buttons.map((node) => node.textContent?.trim())).toEqual(['Claro', 'Oscuro']);
@@ -204,23 +146,25 @@ describe('App', () => {
       contrast: false,
       role: 'user',
       services: ['personal', 'management', 'restaurant'],
+      sections: expandSections(['personal', 'management', 'restaurant']),
       mustChangePassword: false,
     });
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const toggle = el.querySelector<HTMLButtonElement>('header .contrast-switch')!;
+    const toggle = el.querySelector<HTMLInputElement>(
+      'app-side-bar .contrast-switch [role=switch]',
+    )!;
     const html = document.documentElement;
 
-    expect(toggle.getAttribute('role')).toBe('switch');
-    expect(toggle.textContent).toContain('Alto contraste');
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.labels?.[0]?.textContent).toContain('Alto contraste');
+    expect(toggle.checked).toBe(false);
     expect(html.hasAttribute('data-contrast')).toBe(false);
 
     toggle.click();
     await fixture.whenStable();
     expect(html.getAttribute('data-contrast')).toBe('high');
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.checked).toBe(true);
     expect(localStorage.getItem('rayrecords.contrast')).toBe('1');
     // The theme does not change with it.
     expect(html.getAttribute('data-theme')).toBe('light');
@@ -242,6 +186,7 @@ describe('App', () => {
       contrast: true,
       role: 'user',
       services: ['personal', 'management', 'restaurant'],
+      sections: expandSections(['personal', 'management', 'restaurant']),
       mustChangePassword: false,
     });
     await render(false);
@@ -260,6 +205,7 @@ describe('App', () => {
       contrast: false,
       role: 'user',
       services: ['personal', 'management', 'restaurant'],
+      sections: expandSections(['personal', 'management', 'restaurant']),
       mustChangePassword: false,
     });
     await render(false);
@@ -273,7 +219,7 @@ describe('App', () => {
 
   it('has no button to go back to the system theme', async () => {
     const el = await render(true);
-    expect(el.querySelector('header .theme-system')).toBeNull();
+    expect(el.querySelector('app-side-bar .theme-system')).toBeNull();
     expect(el.textContent).not.toContain('Tema del sistema');
     expect(el.textContent).not.toContain('Sistema');
   });
@@ -302,13 +248,14 @@ describe('App', () => {
       contrast: false,
       role: 'user',
       services: ['personal', 'management', 'restaurant'],
+      sections: expandSections(['personal', 'management', 'restaurant']),
       mustChangePassword: false,
     });
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const button = el.querySelector<HTMLElement>('header .user-button')!;
-    const actions = el.querySelector('header .actions')!;
+    const button = el.querySelector<HTMLElement>('app-side-bar .user-button')!;
+    const actions = el.querySelector('app-side-bar .actions')!;
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     expect(actions.classList.contains('open')).toBe(false);
@@ -335,7 +282,7 @@ describe('App', () => {
   it('without a session shows no navigation', async () => {
     const el = await render(false);
 
-    expect(el.querySelector('header')).toBeNull();
+    expect(el.querySelector('app-side-bar')).toBeNull();
     expect(el.querySelector('app-capture-bar')).toBeNull();
   });
 
@@ -349,6 +296,7 @@ describe('App', () => {
       contrast: false,
       role: 'admin',
       services: ['personal', 'management', 'restaurant'],
+      sections: expandSections(['personal', 'management', 'restaurant']),
       mustChangePassword: false,
     });
     const fixture = TestBed.createComponent(App);
@@ -360,15 +308,14 @@ describe('App', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     const fab = () => el.querySelector('app-element-inspector .fab');
-    expect(fab()?.getAttribute('aria-label')).toBe('Seleccionar un elemento');
-
-    // The user menu starts it too: it is the way in on a phone, where the button is hidden.
+    // Nothing floats over the page until the user menu starts it.
+    expect(fab()).toBeNull();
     el.querySelector<HTMLButtonElement>('.user-button')!.click();
     fixture.detectChanges();
     el.querySelector<HTMLButtonElement>('.actions .inspect')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.actions')!.classList.contains('open')).toBe(false);
-    expect(fab()?.getAttribute('aria-pressed')).toBe('true');
+    expect(fab()?.getAttribute('aria-label')).toBe('Dejar de seleccionar');
     TestBed.inject(InspectorService).picking.set(false);
   });
 
@@ -381,6 +328,7 @@ describe('App', () => {
         contrast: false,
         role: 'user',
         services: ['personal'],
+        sections: expandSections(['personal']),
         mustChangePassword: false,
         ...overrides,
       });
@@ -393,45 +341,47 @@ describe('App', () => {
       });
     }
 
-    it('a user only sees the sections of their services, and no area without any', async () => {
+    const groups = (el: HTMLElement) =>
+      [...el.querySelectorAll('nav [role="group"]')].map((group) =>
+        group.getAttribute('aria-label'),
+      );
+
+    it('a user only sees the sections of their services', async () => {
       const el = await renderAs({});
-      const tabs = [...el.querySelectorAll('header .areas a')].map((a) => a.textContent?.trim());
-      expect(tabs).toEqual(['Personal']);
-      const links = [...el.querySelectorAll('header nav a')].map((a) => a.textContent?.trim());
-      expect(links).toEqual(['Notas', 'Listas', 'Calendario', 'Gastos']);
+      expect(groups(el)).toEqual(['Personal']);
+      expect(screens(el)).toEqual(['Notas', 'Listas', 'Calendario', 'Gastos']);
+    });
+
+    it('a booking page shows no side bar, and keeps a user of any service', async () => {
+      const router = TestBed.inject(Router);
+      router.resetConfig([{ path: '**', children: [] }]);
+      await router.navigateByUrl('/peluqueria-lua');
+      const el = await renderAs({ sections: expandSections(['appointments']) });
+      expect(el.querySelector('app-side-bar')).toBeNull();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
     it('management and restaurant are separate areas, each of its own service', async () => {
-      const el = await renderAs({ services: ['restaurant'] });
-      const tabs = [...el.querySelectorAll('header .areas a .tab-text:not(.short)')].map((a) =>
-        a.textContent?.trim(),
-      );
-      expect(tabs).toEqual(['Restauración']);
+      const el = await renderAs({ sections: expandSections(['restaurant']) });
+      expect(groups(el)).toEqual(['Restauración']);
     });
 
     it('an admin also gets the administration area', async () => {
-      const el = await renderAs({ role: 'admin', services: [...SERVICE_IDS] });
-      // The full label; a phone shows the short one («Admin») instead.
-      const tabs = [...el.querySelectorAll('header .areas a .tab-text:not(.short)')].map((a) =>
-        a.textContent?.trim(),
-      );
-      expect(tabs).toEqual(['Personal', 'Gestión', 'Restauración', 'Administración']);
+      const el = await renderAs({ role: 'admin', sections: expandSections([...SERVICE_IDS]) });
+      expect(groups(el)).toEqual([
+        'Personal',
+        'Gestión',
+        'Restauración',
+        'Citas',
+        'Administración',
+      ]);
     });
 
-    it('the user menu shows the name and email, «Mi cuenta» and, for admins, «Administración»', async () => {
+    it('the user menu shows the name and email, and «Mi cuenta»', async () => {
       const el = await renderAs({ displayName: 'Ana García', email: 'ana@ejemplo.es' });
       expect(el.querySelector('.account .who')?.textContent).toContain('Ana García');
       expect(el.querySelector('.account .app-name')?.textContent).toContain('ana@ejemplo.es');
       expect(el.querySelector('.account-link')?.textContent).toContain('Mi cuenta');
-      expect(el.querySelector('.admin-link')).toBeNull();
-    });
-
-    it('for an admin the menu leads to the administration', async () => {
-      const el = await renderAs({ role: 'admin', services: [...SERVICE_IDS] });
-      expect(el.querySelector('.admin-link')?.textContent).toContain('Administración');
-      // On a phone the tab reads «Admin»; the full name stays for screen readers.
-      const tab = el.querySelector('header .areas a[aria-label="Administración"]');
-      expect(tab?.querySelector('.tab-text.short')?.textContent?.trim()).toBe('Admin');
     });
 
     it('a user who loses the service of the screen on view is moved, with one notice', async () => {
@@ -441,7 +391,7 @@ describe('App', () => {
       expect(navigate).not.toHaveBeenCalled();
       // An admin took personal away: the interceptor reads the user again, the shell follows.
       TestBed.inject(AuthStore).user.update(
-        (user) => user && { ...user, services: ['restaurant'] },
+        (user) => user && { ...user, sections: expandSections(['restaurant']) },
       );
       TestBed.tick();
       expect(navigate).toHaveBeenCalledWith('/restauracion/reservas');
@@ -453,7 +403,8 @@ describe('App', () => {
     it('while a password change is pending there is no navigation nor palette', async () => {
       const el = await renderAs({ mustChangePassword: true, role: 'admin' });
       expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/cuenta/contrasena');
-      expect(el.querySelector('header .areas')).toBeNull();
+      expect(el.querySelector('nav')).toBeNull();
+      expect(el.querySelector('.brand')).not.toBeNull();
       expect(el.querySelector('.palette-trigger')).toBeNull();
       expect(el.querySelector('app-command-palette')).toBeNull();
       expect(el.querySelector('.account-link')).toBeNull();
@@ -479,6 +430,7 @@ describe('App', () => {
         contrast: false,
         role: 'admin',
         services: [...SERVICE_IDS],
+        sections: expandSections([...SERVICE_IDS]),
         mustChangePassword: false,
         ...overrides,
       });
@@ -545,7 +497,7 @@ describe('App', () => {
 
     it('a plain user, or an admin who must change the password, is not asked', async () => {
       resetRequests = [ANA];
-      await enterAs({ role: 'user', services: ['personal'] });
+      await enterAs({ role: 'user', sections: expandSections(['personal']) });
       expect(passwordResetRequests).not.toHaveBeenCalled();
       TestBed.inject(AuthStore).clear();
       await enterAs({ mustChangePassword: true });

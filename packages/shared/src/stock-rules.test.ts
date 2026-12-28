@@ -26,4 +26,9 @@ describe('unitsOnSale', () => {
     expect(unitsOnSale({ quantity: 0 })).toBe(0);
     expect(unitsOnSale({ quantity: 0, noStock: true })).toBe(MAX_UNITS);
   });
+
+  it('is nothing of a product off sale, whatever is left', () => {
+    expect(unitsOnSale({ quantity: 3, inactive: true })).toBe(0);
+    expect(unitsOnSale({ quantity: 0, noStock: true, inactive: true })).toBe(0);
+  });
 });

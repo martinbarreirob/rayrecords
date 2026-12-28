@@ -1,5 +1,7 @@
 import type { Binary, ObjectId } from 'mongodb';
 import type {
+  Appointment,
+  AppointmentSettings,
   Account,
   Address,
   AuditAction,
@@ -69,9 +71,15 @@ export type EventDoc = Omit<CalendarEvent, 'id' | 'doneAt' | 'createdAt' | 'upda
 export type DailyNoteDoc = Omit<DailyNote, 'id' | 'createdAt' | 'updatedAt'> &
   Timestamps & { _id: ObjectId };
 
-/** `groupId` and `doneAt` are always stored (as `null`) so they can be filtered with an index. */
-export type NoteCardDoc = Omit<NoteCard, 'id' | 'groupId' | 'doneAt' | 'createdAt' | 'updatedAt'> &
-  Timestamps & { _id: ObjectId; groupId: ObjectId | null; doneAt: Date | null };
+/**
+ * `groupId` and `doneAt` are always stored (as `null`) so they can be filtered with an index. With
+ * `itemId` the note is an entry of a list, which holds its text and state (see `note-cards/entry.ts`).
+ */
+export type NoteCardDoc = Omit<
+  NoteCard,
+  'id' | 'groupId' | 'doneAt' | 'listId' | 'itemId' | 'createdAt' | 'updatedAt'
+> &
+  Timestamps & { _id: ObjectId; groupId: ObjectId | null; doneAt: Date | null; itemId?: ObjectId };
 
 export type NoteGroupDoc = Omit<NoteGroup, 'id' | 'createdAt' | 'updatedAt'> &
   Timestamps & { _id: ObjectId };
@@ -174,6 +182,8 @@ export type TicketDoc = Omit<
   voucherIssued?: { code: string; amountCents: number; expiresAt: Date | null };
   /** Only on a ticket that sold gift vouchers: each with the code of its voucher. */
   giftVouchers?: { code: string; amountCents: number; expiresAt: Date | null }[];
+  /** The appointment it charged; not in the API, it is there to undo and redo a void. */
+  appointmentId?: ObjectId;
   /** Only on a voided ticket: when it was voided. */
   voidedAt?: Date;
   /** Only on a rectifying invoice (series R): the ticket it corrects, with its issue date. */
@@ -296,8 +306,13 @@ export interface UserDoc {
   /** Missing means `user`. Granted from the administration area, the `set-role` CLI or the seeder. */
   role?: UserRole;
   /**
-   * The services the user may use. Missing means every one, so accounts made before services existed
-   * keep everything; an admin has every one whatever is stored (see `effectiveServices` in shared).
+   * The sections of the app the account may use, for an admin too. Missing means every section of its
+   * `services`, or everything for an admin (see `effectiveSections` in shared).
+   */
+  sections?: string[];
+  /**
+   * The services of the account. By themselves only in accounts older than the sections, where missing
+   * means every one; otherwise written in step with `sections`.
    */
   services?: string[];
   /** Missing means `active`. A disabled account cannot sign in and has no sessions. */
@@ -418,6 +433,70 @@ export type RestaurantPlanDoc = Omit<Plan, 'id' | 'updatedAt'> & {
 
 /** The restaurant settings: a single document per user. */
 export type RestaurantSettingsDoc = RestaurantSettings & { _id: 'settings'; updatedAt: Date };
+
+/** The settings of the appointments: a single document per user. */
+/** Only what the business has saved; `loadSettings` fills in the rest. */
+export type AppointmentSettingsDoc = Partial<AppointmentSettings> & {
+  _id: 'settings';
+  /** Goes up with every change; missing until the first one. */
+  version?: number;
+  updatedAt: Date;
+};
+
+/**
+ * An appointment or a blocked stretch of the agenda. `date` and `time` are the wall clock of the
+ * business, like those of a reservation.
+ */
+export type AppointmentDoc = Omit<Appointment, 'id' | 'ticketId' | 'createdAt' | 'updatedAt'> & {
+  _id: ObjectId;
+  /** Whose agenda it is in; one professional for now (`DEFAULT_STAFF_ID`). */
+  staffId: string;
+  /**
+   * The steps of the agenda it takes (`holdKeys`), under a unique index: two overlapping bookings
+   * can never both be stored. Missing (never empty) when it takes none: cancelled, or put by hand
+   * wholly over another one.
+   */
+  holds?: string[];
+  /** `phoneKey` of the phone, to count what one client has booked. */
+  phoneKey?: string;
+  /**
+   * The private link of the client, 256 random bits. Kept as it is, not hashed: each email needs
+   * the link again, and it opens nothing but this very document.
+   */
+  token?: string;
+  /** The day it was reminded for: moved to another one, it is reminded again. */
+  remindedFor?: DateOnly;
+  ticketId?: ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** What the business notes down about a client; everything else is in their appointments. */
+export interface AppointmentClientDoc {
+  /** `clientKey`: the phone or, without one, the email. */
+  _id: string;
+  note: string;
+  updatedAt: Date;
+}
+
+/** The public booking page of a user: shared data, found by its address without a session. */
+export interface BookingPageDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  /** The current address first, then the earlier ones, which still open the page. */
+  slugs?: string[];
+  enabled: boolean;
+  name: string;
+  intro: string;
+  address: string;
+  phone: string;
+  email: string;
+  /** Missing in a page saved before the privacy notice. */
+  legalName?: string;
+  taxId?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 /**
  * A reservation. `date` and `time` stay as `YYYY-MM-DD` and `HH:mm` of the restaurant (they are a

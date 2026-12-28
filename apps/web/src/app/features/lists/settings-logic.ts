@@ -1,7 +1,7 @@
 import { itemsCountText } from './lists-logic';
 import type { BoardColumn, FieldDef, Item, List } from '@rayrecords/shared';
 import { TABLER_ICONS, type IconName } from '../../core/ui/tabler-icons.generated';
-import type { SideMenuSection } from '../../core/ui/side-menu-dialog';
+import type { SideMenuSection } from '../../core/ui/side-menu';
 import type { DraftColumn, DraftField } from './create-logic';
 
 /** Limits of the list schema (see `ListSchema` in shared). */

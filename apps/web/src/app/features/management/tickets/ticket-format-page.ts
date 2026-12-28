@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
@@ -28,10 +29,12 @@ import {
   type ReceiptText,
 } from '../../../core/print/receipt-html';
 import { RECEIPT_FORMAT } from '../../../core/print/ticket-printer';
+import { BottomSheet, type SheetState } from '../../../core/ui/bottom-sheet';
 import { FitViewport } from '../../../core/ui/fit-viewport';
 import { Icon } from '../../../core/ui/icon';
-import type { IconName } from '../../../core/ui/tabler-icons.generated';
 import { PageHeader } from '../../../core/ui/page-header';
+import { SideMenu, type SideMenuSection } from '../../../core/ui/side-menu';
+import { closeOffPhone, injectIsPhone } from '../../../core/ui/viewport';
 
 /** What the preview shows the receipt with: made up, so editing never needs a real ticket. */
 const SAMPLE_TICKET: Ticket = {
@@ -56,20 +59,12 @@ const PREVIEW_COPIES: readonly { id: ReceiptCopy; label: string }[] = [
 
 /** The groups of the left menu: the receipt itself first, then the gift receipt and the voucher. */
 type Section = 'business' | 'printing' | 'gift' | 'voucher';
-interface MenuEntry {
-  id: Section;
-  label: string;
-  icon: IconName;
-  /** The copy the preview switches to when the section is picked. */
-  copy: ReceiptCopy;
-  /** A rule above it: the gift receipt and the voucher are set apart from the receipt itself. */
-  divider?: true;
-}
-const SECTIONS: readonly MenuEntry[] = [
-  { id: 'business', label: 'Datos del negocio', icon: 'building-store', copy: 'customer' },
-  { id: 'printing', label: 'Impresión', icon: 'printer', copy: 'customer' },
-  { id: 'gift', label: 'Ticket regalo', icon: 'gift', copy: 'gift', divider: true },
-  { id: 'voucher', label: 'Vale', icon: 'file-invoice', copy: 'voucher' },
+/** `short` is the name a phone has room for, with the four in one row. */
+const SECTIONS: readonly (SideMenuSection<Section> & { short: string })[] = [
+  { id: 'business', label: 'Datos del negocio', short: 'Negocio', icon: 'building-store' },
+  { id: 'printing', label: 'Impresión', short: 'Impresión', icon: 'printer' },
+  { id: 'gift', label: 'Ticket regalo', short: 'Regalo', icon: 'gift', divider: true },
+  { id: 'voucher', label: 'Vale', short: 'Vale', icon: 'file-invoice' },
 ];
 
 /** Printable width of each roll in mm, plus a little air for the preview's frame. */
@@ -79,14 +74,19 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
  * The format of the receipts, on a screen of its own inside Tickets: a menu on the left groups what
  * can be set (the business data and the printing, then the gift receipt and the voucher), and the
  * receipt as it will print stays on the right, as tall as the screen allows and scrolling inside
- * when it is longer. The business data are saved in the account; the roll width and the text are
+ * when it is longer. On a phone the menu is one row over the form, the page scrolls whole and the
+ * receipt opens in a sheet from the bottom. The business data are saved in the account; the roll width and the text are
  * of this device.
  */
 @Component({
   selector: 'app-ticket-format-page',
-  imports: [FormsModule, FitViewport, Icon, PageHeader],
+  imports: [NgTemplateOutlet, FormsModule, FitViewport, Icon, PageHeader, SideMenu, BottomSheet],
   host: { class: 'page' },
   styles: `
+    @use '../../../core/ui/breakpoints' as bp;
+    @use '../../../core/ui/fit-viewport';
+    @use '../../../core/ui/surface';
+
     /*
      * On a computer the screen is two columns as tall as the window: on the left the header, the
      * menu and the form (only the form scrolls); on the right the preview, from the top of the
@@ -108,72 +108,34 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
     .body {
       display: grid;
       grid-template-columns: 13rem minmax(0, 1fr);
-      gap: var(--space-5);
+      align-items: start;
+      gap: var(--gap);
       min-height: 0;
     }
 
-    .menu {
-      align-self: start;
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-    }
-
-    .menu hr {
-      width: 100%;
-      margin: var(--space-3) 0;
-      border: 0;
-      border-top: 1px solid var(--line);
-    }
-
-    .menu button {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-2) var(--space-3);
-      border: 0;
-      border-radius: var(--radius-sm);
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .menu button:hover {
-      background: var(--surface-2);
-    }
-
-    /* The picked option: its text and its icon grow bolder together. */
-    .menu button[aria-current='true'] {
-      --icon-stroke: 2.4;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
     .form {
+      @include surface.card;
+
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
       min-width: 0;
-      min-height: 0;
     }
 
+    /* As tall as what is written in it: nothing scrolls inside a field. */
     .textarea {
+      field-sizing: content;
       min-height: 6rem;
       line-height: 1.45;
     }
 
-    /* The logo, boxed like the text fields: its label on the top edge, the image and its buttons. */
+    /* The logo: a block with its label on the top edge, as the fields have, the image and its buttons. */
     .logo-field {
+      @include surface.inset(var(--space-2) var(--space-4) var(--space-4));
+
       display: flex;
       flex-direction: column;
       gap: var(--space-2);
-      padding: var(--space-2) var(--space-3) var(--space-3);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-control);
-      background: var(--surface);
     }
 
     .logo-label {
@@ -182,22 +144,15 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
       font-weight: 500;
     }
 
-    .logo-body {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
     .logo-frame {
       display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       place-items: center;
       flex: 0 1 12rem;
       height: 4.5rem;
       padding: var(--space-2);
-      border: 1px dashed var(--line-strong);
       border-radius: var(--radius-sm);
-      background: var(--surface-2);
+      background: var(--surface);
     }
 
     .logo-thumb {
@@ -209,18 +164,6 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
     .logo-empty {
       color: var(--muted);
       font-size: var(--text-sm);
-    }
-
-    .logo-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-xs);
     }
 
     /* Under each form: that it saves itself, and how the last change is doing. */
@@ -240,65 +183,55 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
       min-height: 0;
     }
 
-    /* Which copy is previewed, as wide as the column. */
-    .preview .segmented {
-      display: flex;
-      width: 100%;
-    }
-
-    .preview .segmented > button {
-      flex: 1;
-    }
-
     .scroller {
       flex: 1;
       min-height: 0;
       overflow: auto;
-      padding: var(--space-3);
-      border-radius: var(--radius-md);
-      background: var(--surface-2);
+      padding: var(--card-pad);
+      border-radius: var(--radius-container);
+      background: var(--well);
     }
 
-    /* The roll as a sheet lifted off the page: no outline, a soft layered shadow instead. */
+    /* The roll, white as it comes out of the printer. */
     .paper {
-      --paper: #fff;
       width: fit-content;
       margin: 0 auto;
       overflow: hidden;
       border-radius: var(--radius-sm);
-      box-shadow: var(--shadow-md);
+      background: #fff;
     }
 
     iframe {
       display: block;
       min-height: 120px;
       border: 0;
-      background: var(--paper);
+      /* Only to look at: a finger or a wheel over it scrolls what is around. */
+      pointer-events: none;
     }
 
-    @media (width >= 1024px) {
-      /* Less air under the screen: it already reaches the bottom of the window. */
-      :host.page {
+    @include bp.from(laptop) {
+      :host {
         padding-bottom: var(--space-4);
       }
 
       .shell {
-        height: max(20rem, calc(100dvh - var(--fit-top, 0px) - var(--space-4)));
-      }
-
-      .editor app-page-header {
-        flex: none;
+        @include fit-viewport.panes;
       }
 
       .body {
         flex: 1;
+        grid-template-rows: minmax(0, 1fr);
       }
 
-      /* Only the form scrolls; a little room so the focus ring is not cut. */
+      /* Only here it scrolls inside: anywhere else it would keep the finger from the page. */
       .form {
+        max-height: 100%;
         overflow-y: auto;
         overscroll-behavior: contain;
-        padding: 2px var(--space-2) var(--space-4) 2px;
+
+        > * {
+          flex: none;
+        }
       }
     }
 
@@ -306,22 +239,17 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
     @media (1024px <= width <= 1279px) {
       .shell {
         grid-template-columns: minmax(0, 1fr) 21rem;
-        gap: var(--space-4);
+        gap: var(--gap);
       }
 
       .body {
-        grid-template-columns: 10.5rem minmax(0, 1fr);
-        gap: var(--space-4);
+        grid-template-columns: 11.5rem minmax(0, 1fr);
       }
     }
 
-    @media (width <= 1023px) {
+    @include bp.below(laptop) {
       .shell {
         grid-template-columns: minmax(0, 1fr);
-      }
-
-      .body {
-        grid-template-columns: 11rem minmax(0, 1fr);
       }
 
       .scroller {
@@ -329,29 +257,47 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
       }
     }
 
-    @media (width <= 767px) {
+    @include bp.below(tablet) {
       .body {
         grid-template-columns: minmax(0, 1fr);
-      }
-
-      .menu {
-        flex-flow: row wrap;
-      }
-
-      .menu hr {
-        display: none;
-      }
-
-      .menu button {
-        min-height: var(--touch-target);
       }
 
       .logo-frame {
         flex-basis: 100%;
       }
 
-      .logo-actions .btn {
-        min-height: var(--control-height);
+      .sections {
+        display: flex;
+
+        button {
+          flex: 1 1 auto;
+          padding: 0 var(--space-2);
+        }
+      }
+
+      .preview-open {
+        position: sticky;
+        bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+        z-index: var(--z-nav);
+        display: flex;
+        width: fit-content;
+        margin: var(--gap) auto 0;
+        box-shadow: var(--float-shadow);
+      }
+
+      .sheet-title {
+        font-size: var(--text-lg);
+        font-weight: 600;
+      }
+
+      .sheet-preview {
+        padding: var(--space-3) var(--space-4)
+          calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+
+        .scroller {
+          flex: 0 1 auto;
+          overscroll-behavior: contain;
+        }
       }
     }
   `,
@@ -361,21 +307,27 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
         <app-page-header title="Formato de ticket" crumb="Tickets" crumbLink="/gestion/tickets" />
 
         <div class="body">
-          <nav class="menu" aria-label="Apartados del formato">
-            @for (entry of sections; track entry.id) {
-              @if (entry.divider) {
-                <hr />
+          @if (phone()) {
+            <div class="segmented sections" role="group" aria-label="Apartados del formato">
+              @for (option of sections; track option.id) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="section() === option.id"
+                  [attr.data-section]="option.id"
+                  (click)="pick(option.id)"
+                >
+                  {{ option.short }}
+                </button>
               }
-              <button
-                type="button"
-                [attr.aria-current]="section() === entry.id"
-                (click)="pick(entry)"
-              >
-                <app-icon [name]="entry.icon" />
-                {{ entry.label }}
-              </button>
-            }
-          </nav>
+            </div>
+          } @else {
+            <app-side-menu
+              aria-label="Apartados del formato"
+              [sections]="sections"
+              [active]="section()"
+              (activeChange)="pick($event)"
+            />
+          }
 
           <form
             id="ticket-format-form"
@@ -388,7 +340,7 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
               @case ('business') {
                 <div class="logo-field" role="group" aria-labelledby="ticket-logo">
                   <span id="ticket-logo" class="logo-label">Logo</span>
-                  <div class="logo-body">
+                  <div class="row">
                     <div class="logo-frame">
                       @if (draft().logo) {
                         <img class="logo-thumb" alt="Logo actual" [src]="draft().logo" />
@@ -396,7 +348,7 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                         <span class="logo-empty">Sin logo</span>
                       }
                     </div>
-                    <div class="logo-actions">
+                    <div class="row logo-actions">
                       <label class="btn sm">
                         <app-icon name="upload" />
                         {{ draft().logo ? 'Cambiar logo' : 'Elegir logo' }}
@@ -604,31 +556,57 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
         </div>
       </div>
 
-      <aside class="preview" aria-label="Vista previa del ticket">
-        <div class="segmented" role="group" aria-label="Ticket de la vista previa">
-          @for (option of previewCopies; track option.id) {
-            <button
-              type="button"
-              [attr.aria-pressed]="previewCopy() === option.id"
-              (click)="previewCopy.set(option.id)"
-            >
-              {{ option.label }}
-            </button>
-          }
-        </div>
-        <div class="scroller">
-          <div class="paper">
-            <iframe
-              title="Vista previa del ticket"
-              [style.width.mm]="previewWidth()"
-              [style.height.px]="previewHeight()"
-              [srcdoc]="preview()"
-              (load)="fitPreview($event)"
-            ></iframe>
-          </div>
-        </div>
-      </aside>
+      @if (!phone()) {
+        <aside class="preview" aria-label="Vista previa del ticket">
+          <ng-container [ngTemplateOutlet]="receipt" />
+        </aside>
+      }
     </div>
+
+    @if (phone()) {
+      <!-- On a phone the form is the screen, and the receipt rises over it when it is asked for. -->
+      <button
+        type="button"
+        class="btn primary lg preview-open"
+        (click)="previewSheet.set('expanded')"
+      >
+        <app-icon name="receipt" />
+        Vista previa
+      </button>
+      <app-bottom-sheet
+        label="Vista previa del ticket"
+        [collapsible]="false"
+        [(state)]="previewSheet"
+      >
+        <span sheetHeader class="sheet-title">Vista previa</span>
+        <div class="preview sheet-preview"><ng-container [ngTemplateOutlet]="receipt" /></div>
+      </app-bottom-sheet>
+    }
+
+    <ng-template #receipt>
+      <div class="segmented" role="group" aria-label="Ticket de la vista previa">
+        @for (option of previewCopies; track option.id) {
+          <button
+            type="button"
+            [attr.aria-pressed]="previewCopy() === option.id"
+            (click)="previewCopy.set(option.id)"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
+      <div class="scroller">
+        <div class="paper">
+          <iframe
+            title="Vista previa del ticket"
+            [style.width.mm]="previewWidth()"
+            [style.height.px]="previewHeight()"
+            [srcdoc]="preview()"
+            (load)="fitPreview($event)"
+          ></iframe>
+        </div>
+      </div>
+    </ng-template>
   `,
 })
 export class TicketFormatPage {
@@ -649,6 +627,8 @@ export class TicketFormatPage {
   protected readonly text = signal<ReceiptText>(this.store.settings().text ?? DEFAULT_RECEIPT_TEXT);
   protected readonly previewCopies = PREVIEW_COPIES;
   protected readonly previewCopy = signal<ReceiptCopy>('customer');
+  protected readonly phone = injectIsPhone();
+  protected readonly previewSheet = signal<SheetState>('closed');
   protected readonly logoError = signal('');
   protected readonly saveError = signal('');
   /** How the last change is doing: nothing to say, on its way to the server, or kept. */
@@ -671,6 +651,7 @@ export class TicketFormatPage {
 
   constructor() {
     this.businessStore.load();
+    closeOffPhone(this.phone, () => this.previewSheet.set('closed'));
     // Leaving the screen does not lose what was typed in the last instant.
     inject(DestroyRef).onDestroy(() => {
       if (this.saveTimer !== undefined) this.saveBusiness();
@@ -689,9 +670,10 @@ export class TicketFormatPage {
     () => SECTIONS.find((entry) => entry.id === this.section())!.label,
   );
 
-  protected pick(entry: MenuEntry): void {
-    this.section.set(entry.id);
-    this.previewCopy.set(entry.copy);
+  /** Opens a section, with the preview on the receipt it is about. */
+  protected pick(section: Section): void {
+    this.section.set(section);
+    this.previewCopy.set(section === 'gift' || section === 'voucher' ? section : 'customer');
   }
 
   protected fitPreview(event: Event): void {

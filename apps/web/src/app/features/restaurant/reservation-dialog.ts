@@ -87,7 +87,7 @@ function draftOf(r: Reservation | null, date: string, time: string): Draft {
     form {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--space-3);
+      gap: var(--space-4) var(--space-3);
     }
 
     .wide {
@@ -98,14 +98,10 @@ function draftOf(r: Reservation | null, date: string, time: string): Draft {
       grid-column: span 2;
     }
 
-    .field {
-      margin: 0;
-    }
-
     .checks {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-3);
+      gap: var(--space-3) var(--space-5);
     }
 
     .checks label {
@@ -119,24 +115,10 @@ function draftOf(r: Reservation | null, date: string, time: string): Draft {
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-2);
-      margin: 0;
+      min-height: var(--control-height-sm);
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    .foot .left {
+    .left {
       margin-right: auto;
     }
 
@@ -391,7 +373,7 @@ function draftOf(r: Reservation | null, date: string, time: string): Draft {
       </form>
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (error(); as message) {
             <p class="alert" role="alert">{{ message }}</p>
           }

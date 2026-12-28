@@ -11,6 +11,13 @@ const EnvSchema = z.object({
   // Which peers may set X-Forwarded-For: `true`, `false` or comma-separated addresses/CIDRs.
   // Empty means the loopback and private networks (see DEFAULT_TRUSTED_PROXIES).
   TRUST_PROXY: z.string().default(''),
+  // How emails leave: `log` only writes that one would have been sent, `resend` sends it.
+  MAIL_DRIVER: z.enum(['log', 'resend']).default('log'),
+  RESEND_API_KEY: z.string().default(''),
+  // The sender (`Name <address>`), of a domain verified in Resend.
+  MAIL_FROM: z.string().default(''),
+  // Where the app is reached from outside, for the links in the emails (`https://…`, no slash).
+  PUBLIC_URL: z.string().default('http://localhost:4300'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
@@ -23,7 +30,11 @@ export interface Config {
   logLevel: string;
   allowedOrigins: string[];
   trustProxy: TrustProxy;
+  mail: MailConfig;
+  publicUrl: string;
 }
+
+export type MailConfig = { driver: 'log' } | { driver: 'resend'; apiKey: string; from: string };
 
 /** `true` trusts every peer, `false` none, a list only those addresses or CIDR ranges. */
 export type TrustProxy = boolean | string[];
@@ -66,6 +77,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('MONGO_URI and MONGO_DB are required in production');
   }
 
+  // Half a configuration would lose every email in silence: better not to start.
+  if (
+    parsed.MAIL_DRIVER === 'resend' &&
+    !(parsed.RESEND_API_KEY && parsed.MAIL_FROM && env.PUBLIC_URL)
+  ) {
+    throw new Error('MAIL_DRIVER=resend needs RESEND_API_KEY, MAIL_FROM and PUBLIC_URL');
+  }
+
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
@@ -77,5 +96,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .map((origin) => origin.trim())
       .filter(Boolean),
     trustProxy: parseTrustProxy(parsed.TRUST_PROXY),
+    mail:
+      parsed.MAIL_DRIVER === 'resend'
+        ? { driver: 'resend', apiKey: parsed.RESEND_API_KEY, from: parsed.MAIL_FROM }
+        : { driver: 'log' },
+    publicUrl: parsed.PUBLIC_URL.replace(/\/+$/, ''),
   };
 }

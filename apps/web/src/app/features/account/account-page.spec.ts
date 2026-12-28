@@ -1,7 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { AccountProfile, SessionInfo, User } from '@rayrecords/shared';
+import {
+  type AccountProfile,
+  type SessionInfo,
+  type User,
+  expandSections,
+} from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
@@ -27,6 +32,7 @@ const USER: User = {
   contrast: false,
   role: 'user',
   services: ['personal', 'restaurant'],
+  sections: expandSections(['personal', 'restaurant']),
   mustChangePassword: false,
   displayName: 'Ana',
   email: 'ana@ejemplo.es',
@@ -83,9 +89,9 @@ describe('AccountPage', () => {
   }
 
   function open(fixture: Fixture, label: string): void {
-    const button = [...el(fixture).querySelectorAll<HTMLButtonElement>('.menu button')].find(
-      (candidate) => candidate.textContent?.trim() === label,
-    )!;
+    const button = [
+      ...el(fixture).querySelectorAll<HTMLButtonElement>('app-side-menu button'),
+    ].find((candidate) => candidate.textContent?.trim() === label)!;
     button.click();
     fixture.detectChanges();
   }

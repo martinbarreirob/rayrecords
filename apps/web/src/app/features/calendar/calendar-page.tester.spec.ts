@@ -9,7 +9,7 @@ import { CalendarPage } from './calendar-page';
 /*
  * The calendar on view while the user no longer has the personal service (an admin took it away
  * meanwhile): the screen must not ask the API for lists, which answers 403 service_forbidden and
- * makes the interceptor show «No tienes acceso a este servicio.» again and again.
+ * makes the interceptor show «No tienes acceso a esta sección.» again and again.
  */
 describe('CalendarPage without the personal service (tester)', () => {
   const today = todayIn(DEFAULT_TIME_ZONE);
@@ -35,6 +35,7 @@ describe('CalendarPage without the personal service (tester)', () => {
       contrast: false,
       role: 'user',
       services: ['management'],
+      sections: ['management.stock'],
       mustChangePassword: false,
     });
     const fixture = TestBed.createComponent(CalendarPage);

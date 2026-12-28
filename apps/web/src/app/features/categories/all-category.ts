@@ -17,11 +17,11 @@ export const ALL_CATEGORY_NAME = 'Todas';
 
 export const ALL_CATEGORY_KEY = 'rayrecords.all-category';
 
-/** White chip with a box: the icon is dark so it can be seen on the white square. */
+/** A box on the black disc of the palette (`discOf`: it is white in the dark theme). */
 export const DEFAULT_ALL_LOOK: AllLook = {
   icon: 'box',
-  color: '#ffffff',
-  iconColor: '#2b2b2b',
+  color: '#2b2b2b',
+  iconColor: '#ffffff',
 };
 
 /** A saved look read back as it is: anything unexpected falls to the default of its field. */

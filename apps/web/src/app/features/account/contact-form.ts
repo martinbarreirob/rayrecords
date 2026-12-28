@@ -11,7 +11,10 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
   selector: 'app-contact-form',
   imports: [FormsModule],
   styles: `
-    :host {
+    @use '../../core/ui/breakpoints' as bp;
+
+    :host,
+    fieldset {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-3);
@@ -21,31 +24,10 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
       grid-column: 1 / -1;
     }
 
-    fieldset {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
-      min-width: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-
-    legend {
-      margin-bottom: var(--space-2);
-      padding: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
-
-    @media (width <= 767px) {
+    @include bp.below(tablet) {
       :host,
       fieldset {
         grid-template-columns: minmax(0, 1fr);
-      }
-
-      .float-field > .input {
-        min-height: calc(var(--touch-target) + var(--space-2));
       }
     }
   `,

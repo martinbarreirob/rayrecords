@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { canUseGlobalShortcut, goShortcutTarget } from '../../core/palette/go-shortcuts';
 import { AuthStore } from '../../core/auth/auth.store';
+import { CAPTURE_ACCESS } from '../../core/nav/areas';
 import { PaletteService } from '../../core/palette/palette.service';
 import { StockSearchService } from '../../core/stock-search/stock-search.service';
 import { StockSearchDialog } from '../stock-search/stock-search-dialog';
@@ -44,8 +45,8 @@ export class CommandPalette {
 
     // "/" (Shift+7 on the Spanish keyboard, so Shift is not checked) opens the palette already in write mode.
     const user = this.auth.user();
-    // Writing a note or task needs the personal service; without it "/" is just a key.
-    if (event.key === '/' && this.auth.can('personal')) {
+    // Writing a note or task needs the lists or the notes; without them "/" is just a key.
+    if (event.key === '/' && this.auth.can(...CAPTURE_ACCESS)) {
       event.preventDefault();
       this.palette.show({ capture: true });
       return;

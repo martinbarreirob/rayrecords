@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import type { Extra, FieldDef, Item, List } from '@rayrecords/shared';
 import { labelDot } from './label-logic';
 import { FormsModule } from '@angular/forms';
@@ -8,18 +8,27 @@ import { formatField } from './field-format';
 import { shortDate, todayLocal } from './board-logic';
 import { FitViewport } from '../../core/ui/fit-viewport';
 import { Icon } from '../../core/ui/icon';
+import { RowMenu } from '../../core/ui/row-menu';
+import { injectStacked } from '../../core/ui/viewport';
+
+/** Room the title and the buttons of a row need, and the least of each of the other columns. */
+const TITLE_WIDTH = 240;
+const COLUMN_WIDTH = 86;
 
 /**
  * List view: one row per item, one column per field of the list. `p-table` is used for column
  * sorting (`aria-sort` and keyboard already handled) and for scrolling inside its box: the table
- * never grows past the window, its rows scroll under a header that stays in place. Editing happens
- * in the shared dialog (`app-item-dialog`).
+ * never grows past the window, its rows scroll under a header that stays in place. Where the columns
+ * do not fit, the fields go in a line under the title. Editing happens in the shared dialog
+ * (`app-item-dialog`).
  */
 @Component({
   selector: 'app-list-table',
-  imports: [Icon, TableModule, CheckboxModule, FormsModule],
+  imports: [Icon, TableModule, CheckboxModule, FormsModule, RowMenu],
   hostDirectives: [FitViewport],
+  host: { '[class.stacked]': 'stacked()' },
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
     @use '../../core/ui/fit-viewport';
 
     :host {
@@ -31,9 +40,12 @@ import { Icon } from '../../core/ui/icon';
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-container);
-      background: var(--surface);
+      border-radius: 0 0 var(--radius-container) var(--radius-container);
+    }
+
+    /* The labels stay while the rows scroll under them. */
+    :host ::ng-deep .p-datatable-thead > tr > th {
+      background: var(--bg);
     }
 
     /* Done: struck-through text; everything coloured (labels, link) turns neutral grey. */
@@ -54,7 +66,7 @@ import { Icon } from '../../core/ui/icon';
       color: var(--muted);
     }
 
-    /* The table shrinks with its box and the rows scroll inside it, both ways. */
+    /* The table shrinks with its box and the rows scroll inside it. */
     p-table,
     :host ::ng-deep .p-datatable {
       display: flex;
@@ -65,11 +77,6 @@ import { Icon } from '../../core/ui/icon';
     :host ::ng-deep .p-datatable-table-container {
       min-height: 0;
       overscroll-behavior: contain;
-    }
-
-    /* Wide table: scrolls inside its box. On mobile columns are reduced and it is not needed. */
-    :host ::ng-deep .p-datatable-table {
-      min-width: 42rem;
     }
 
     .check-col {
@@ -95,7 +102,7 @@ import { Icon } from '../../core/ui/icon';
       cursor: pointer;
 
       &:hover {
-        color: var(--accent);
+        color: var(--accent-text);
       }
     }
 
@@ -114,22 +121,17 @@ import { Icon } from '../../core/ui/icon';
       color: var(--danger);
     }
 
-    /* Row data under the title: mobile only, where the extra columns are hidden. */
+    /* Row data under the title: only where the extra columns do not fit. */
     .mmeta {
       display: none;
     }
 
     .empty-row {
-      padding: var(--space-5);
       color: var(--muted);
       text-align: center;
     }
 
-    @media (width <= 767px) {
-      :host ::ng-deep .p-datatable-table {
-        min-width: 0;
-      }
-
+    :host(.stacked) {
       .col-opt {
         display: none;
       }
@@ -141,9 +143,11 @@ import { Icon } from '../../core/ui/icon';
         gap: var(--space-1) var(--space-2);
         margin-top: var(--space-1);
         color: var(--muted);
-        font-size: var(--text-xs);
+        font-size: var(--text-sm);
       }
+    }
 
+    @include bp.below(tablet) {
       .check {
         width: var(--touch-target);
         height: var(--touch-target);
@@ -154,8 +158,15 @@ import { Icon } from '../../core/ui/icon';
         min-height: var(--touch-target);
       }
 
+      /* A touch target taller than its line, without making the row taller. */
       .title {
-        min-height: var(--touch-target);
+        padding-block: 10px;
+        margin-block: -10px;
+      }
+
+      :host ::ng-deep .p-datatable-tbody > tr > td {
+        padding-block: calc(var(--space-3) + var(--pad-top))
+          calc(var(--space-3) + var(--pad-bottom));
       }
     }
   `,
@@ -251,18 +262,11 @@ import { Icon } from '../../core/ui/icon';
               <button
                 type="button"
                 class="btn ghost sm icon"
-                [attr.aria-label]="'Editar ' + item.title"
-                (click)="edit.emit(item)"
+                aria-haspopup="menu"
+                [attr.aria-label]="'Opciones: ' + item.title"
+                (click)="openMenu($event, item, menu)"
               >
-                <app-icon name="pencil" />
-              </button>
-              <button
-                type="button"
-                class="btn ghost sm icon danger"
-                [attr.aria-label]="'Borrar ' + item.title"
-                (click)="remove.emit(item)"
-              >
-                <app-icon name="trash" />
+                <app-icon name="dots" />
               </button>
             </td>
           </tr>
@@ -277,6 +281,8 @@ import { Icon } from '../../core/ui/icon';
         </ng-template>
       </p-table>
     </div>
+
+    <app-row-menu #menu />
   `,
 })
 export class ListTable {
@@ -288,16 +294,31 @@ export class ListTable {
   readonly remove = output<Item>();
   readonly toggle = output<{ item: Item; done: boolean }>();
 
+  /** Only the title has a column, with the date, the fields and the labels under it. */
+  protected readonly stacked = injectStacked(
+    () => TITLE_WIDTH + (this.list().fieldDefs.length + 2) * COLUMN_WIDTH,
+  );
+
   protected readonly today = todayLocal();
   /** Row highlight only on devices with a cursor: on touch, `:hover` would stick. */
   protected readonly canHover =
     typeof matchMedia !== 'function' || !!matchMedia('(hover: hover)')?.matches;
 
+  protected openMenu(event: Event, item: Item, menu: RowMenu): void {
+    menu.toggle(event, [
+      { label: 'Editar', icon: 'pencil', command: () => this.edit.emit(item) },
+      {
+        label: 'Borrar',
+        icon: 'trash',
+        styleClass: 'menu-danger',
+        command: () => this.remove.emit(item),
+      },
+    ]);
+  }
+
   protected show(def: FieldDef, extra: Extra): string {
     return formatField(def, extra[def.key]);
   }
 
-  protected date(iso: string): string {
-    return shortDate(iso);
-  }
+  protected readonly date = shortDate;
 }

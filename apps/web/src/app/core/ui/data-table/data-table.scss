@@ -1,0 +1,222 @@
+@use '../skeleton';
+@use '../surface';
+
+/*
+ * On top of the global `.table` (labels over a rounded card of rows): fixed columns, a header that
+ * stays and sorts, and rows that can be pressed and chosen.
+ */
+:host {
+  --edge: var(--card-pad);
+  --cell-pad: 10px;
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A narrow window: smaller figures, closer together, so that more columns fit. */
+@media (768px <= width < 1240px) {
+  :host {
+    --cell-pad: 6px;
+
+    font-size: var(--text-sm);
+  }
+}
+
+.frame {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+
+  @include skeleton.refreshing;
+}
+
+/* The widths of the columns are shares of this box (`cqw`). */
+.box {
+  @include surface.scroll-rows;
+
+  flex: 0 1 auto;
+  container-type: inline-size;
+}
+
+.corners {
+  @include surface.corners;
+}
+
+.table {
+  --cell-height: var(--row-height);
+
+  table-layout: fixed;
+  font-size: inherit;
+}
+
+:is(th, td) {
+  padding-inline: var(--cell-pad);
+}
+
+th {
+  @include surface.sticky-head;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+td {
+  padding-block: var(--pad-top) var(--pad-bottom);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @include surface.cell(var(--edge));
+}
+
+:is(th, td):first-child {
+  padding-left: var(--edge);
+}
+
+:is(th, td):last-child {
+  padding-right: var(--edge);
+}
+
+:is(th, td).c-actions {
+  padding-inline: 0 var(--space-2);
+  overflow: visible;
+  text-align: right;
+}
+
+/* Rows: a card on the page, whose controls are painted as in any card. */
+tbody > tr {
+  @include surface.on-card;
+
+  --rows: var(--surface);
+  --rows-hover: var(--surface-2);
+  --rows-radius: var(--radius-container);
+
+  &.pressable {
+    cursor: pointer;
+  }
+
+  &[aria-selected='true'] {
+    --control: color-mix(in srgb, var(--text) 10%, transparent);
+  }
+}
+
+@media (hover: hover) {
+  tbody:not(.ghosts) > tr:not([aria-selected='true']):hover {
+    --control: var(--surface-3);
+    --control-hover: var(--surface-4);
+  }
+}
+
+/* No room for columns (a phone, a narrow box): one card, each row drawn by the screen. */
+.phone-rows {
+  @include surface.card(var(--rows-pad) 0);
+
+  margin: 0;
+  overflow: hidden;
+  list-style: none;
+
+  /* A list can have hundreds: only the rows on screen are laid out. */
+  > li {
+    content-visibility: auto;
+    contain-intrinsic-height: auto 64px;
+  }
+
+  > li + li {
+    border-top: 1px solid var(--line);
+  }
+}
+
+.phone-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-2) var(--edge);
+
+  &.pressable {
+    cursor: pointer;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* In a window that is not a phone's the table scrolls, not the page. */
+@media (width >= 768px) {
+  .phone-rows {
+    overflow-y: auto;
+  }
+}
+
+/* Loading */
+.ghosts {
+  pointer-events: none;
+
+  @include skeleton.reveal;
+
+  .num > .skeleton {
+    margin-left: auto;
+  }
+}
+
+.ghost-mark {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.ghost-lines {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2);
+}
+
+/* Nothing to list: a card with what to do about it. */
+.none {
+  @include surface.card(var(--space-6) var(--space-5));
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  text-align: center;
+}
+
+/*
+ * Pages that fit: the table takes the room it is given and never less than five rows (`MIN_ROWS`);
+ * under that the screen scrolls. The pager is always in the same place.
+ */
+app-pager {
+  flex: none;
+  margin-top: var(--space-3);
+}
+
+@media (width >= 768px) {
+  :host(.paged) {
+    flex: 1 1 0;
+    min-height: calc(
+      var(--table-head-height) + 5 * var(--row-height) + 2 * var(--rows-pad) + 40px + var(--space-3)
+    );
+
+    .frame {
+      flex: 1 1 0;
+    }
+
+    .box {
+      flex: 1 1 0;
+    }
+
+    .box:has(+ .none) {
+      flex: 0 0 auto;
+    }
+  }
+}

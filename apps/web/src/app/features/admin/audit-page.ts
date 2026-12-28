@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   AUDIT_ACTIONS,
@@ -9,6 +9,8 @@ import {
 import type { Subscription } from 'rxjs';
 import { ApiClient, type AuditFilters } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
+import { DateField } from '../../core/ui/date-field';
+import { FilterMenu } from '../../core/ui/filter-menu';
 import { PageHeader } from '../../core/ui/page-header';
 import { shownName } from '../../core/user-name';
 import { AuditTable } from './audit-table';
@@ -41,54 +43,26 @@ export function auditQuery(filters: ActivityFilters, before?: string): AuditFilt
  */
 @Component({
   selector: 'app-audit-page',
-  imports: [FormsModule, PageHeader, AuditTable],
+  imports: [FormsModule, DateField, FilterMenu, PageHeader, AuditTable],
   host: { class: 'page' },
   styles: `
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: var(--space-2) var(--space-3);
-      margin-bottom: var(--space-3);
-    }
+    @use '../../core/ui/breakpoints' as bp;
 
-    .toolbar .field {
-      flex: 0 1 12rem;
+    .toolbar {
+      margin-bottom: var(--space-4);
     }
 
     .alert {
       margin-bottom: var(--space-3);
     }
 
-    .list {
-      min-width: 0;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
-    }
-
-    .list > .empty {
-      margin: var(--space-3);
-    }
-
     .more {
       display: flex;
       justify-content: center;
-      margin-top: var(--space-3);
+      margin-top: var(--gap);
     }
 
-    @media (width <= 767px) {
-      .toolbar .field {
-        flex: 1 1 100%;
-      }
-
-      .toolbar .field .input,
-      .toolbar .field .select,
-      .more .btn {
-        min-height: var(--touch-target);
-      }
-
+    @include bp.below(tablet) {
       .more .btn {
         width: 100%;
       }
@@ -98,64 +72,63 @@ export function auditQuery(filters: ActivityFilters, before?: string): AuditFilt
     <app-page-header title="Actividad" eyebrow="Administración" [hideEyebrowOnMobile]="true" />
 
     <div class="toolbar">
-      <label class="field">
-        <span>Usuario</span>
-        <select
-          class="select"
-          name="userId"
-          [ngModel]="filters().userId"
-          (ngModelChange)="patch({ userId: $event ?? '' })"
-        >
-          <option value="">Todos</option>
-          @for (user of users(); track user.id) {
-            <option [value]="user.id">{{ name(user) }}</option>
-          }
-        </select>
-      </label>
-      <label class="field">
-        <span>Acción</span>
-        <select
-          class="select"
-          name="action"
-          [ngModel]="filters().action"
-          (ngModelChange)="patch({ action: $event ?? '' })"
-        >
-          <option value="">Todas</option>
-          @for (action of actions; track action) {
-            <option [value]="action">{{ actionLabels[action] }}</option>
-          }
-        </select>
-      </label>
-      <label class="field">
-        <span>Desde</span>
-        <input
-          class="input"
-          type="date"
-          name="from"
-          [ngModel]="filters().from"
-          (ngModelChange)="patch({ from: $event ?? '' })"
-        />
-      </label>
-      <label class="field">
-        <span>Hasta</span>
-        <input
-          class="input"
-          type="date"
-          name="to"
-          [ngModel]="filters().to"
-          (ngModelChange)="patch({ to: $event ?? '' })"
-        />
-      </label>
-      @if (filtered()) {
-        <button type="button" class="btn ghost" (click)="clear()">Quitar filtros</button>
-      }
+      <app-filter-menu [count]="filterCount()" (cleared)="clear()">
+        <div class="field">
+          <label for="audit-user">Usuario</label>
+          <select
+            id="audit-user"
+            class="select"
+            name="userId"
+            [ngModel]="filters().userId"
+            (ngModelChange)="patch({ userId: $event ?? '' })"
+          >
+            <option value="">Todos</option>
+            @for (user of users(); track user.id) {
+              <option [value]="user.id">{{ name(user) }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="audit-action">Acción</label>
+          <select
+            id="audit-action"
+            class="select"
+            name="action"
+            [ngModel]="filters().action"
+            (ngModelChange)="patch({ action: $event ?? '' })"
+          >
+            <option value="">Todas</option>
+            @for (action of actions; track action) {
+              <option [value]="action">{{ actionLabels[action] }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="audit-from">Desde</label>
+          <app-date-field
+            inputId="audit-from"
+            [max]="filters().to"
+            [value]="filters().from"
+            (valueChange)="patch({ from: $event })"
+          />
+        </div>
+        <div class="field">
+          <label for="audit-to">Hasta</label>
+          <app-date-field
+            inputId="audit-to"
+            [min]="filters().from"
+            [value]="filters().to"
+            (valueChange)="patch({ to: $event })"
+          />
+        </div>
+      </app-filter-menu>
     </div>
 
     @if (error(); as message) {
       <p class="alert" role="alert">{{ message }}</p>
     }
 
-    <section class="list" aria-label="Registro de actividad" [attr.aria-busy]="loading()">
+    <section aria-label="Registro de actividad" [attr.aria-busy]="loading()">
       @if (events().length) {
         <app-audit-table [events]="events()" />
       } @else if (loading()) {
@@ -205,10 +178,9 @@ export class AuditPage {
     });
   }
 
-  protected filtered(): boolean {
-    const filters = this.filters();
-    return Object.values(filters).some((value) => value !== '');
-  }
+  protected readonly filterCount = computed(
+    () => Object.values(this.filters()).filter((value) => value !== '').length,
+  );
 
   protected patch(changes: Partial<ActivityFilters>): void {
     this.filters.update((filters) => ({ ...filters, ...changes }));

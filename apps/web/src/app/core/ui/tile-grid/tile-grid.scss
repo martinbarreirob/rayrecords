@@ -1,0 +1,166 @@
+// The grid of `TileGrid`: `--cols` columns and rows of a fixed height (`--tile-row`); each tile says
+// which cells it takes. While it is arranged, a tile is lifted and follows the pointer, the gap it
+// will drop into is marked and the corner of each tile resizes it.
+//
+// A screen may give its own `--lift-ring` and `--size-ring` (outlines of the tile that is held) and
+// `--slot` (colour of the gap).
+@use '../breakpoints' as bp;
+@use '../surface';
+@use './mosaic-grid';
+
+:host {
+  display: block;
+}
+
+.grid {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include mosaic-grid.grid;
+}
+
+.cell {
+  @include surface.on-card;
+
+  position: relative;
+  display: grid;
+  grid-row: var(--row);
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius-container);
+}
+
+// The tile itself: it fills its cells.
+.content {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius-container);
+  transition: transform var(--motion) var(--ease);
+}
+
+.editing {
+  .cell {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  // Arranging is not using: the tile takes no clicks of its own.
+  .content {
+    pointer-events: none;
+  }
+
+  .lifted {
+    z-index: 3;
+    cursor: grabbing;
+    will-change: transform;
+
+    .content {
+      transform: scale(1.02);
+      outline: var(--lift-ring, 2px solid var(--accent));
+    }
+  }
+
+  .landing,
+  .sizing {
+    z-index: 2;
+  }
+
+  .sizing .content {
+    outline: var(--size-ring, 2px solid var(--accent));
+  }
+}
+
+.dragging,
+.dragging .cell {
+  cursor: grabbing;
+}
+
+// Where the lifted tile will land.
+.slot {
+  border-radius: var(--radius-container);
+  background: var(--slot, var(--well));
+  animation: fade-in var(--motion) var(--ease);
+}
+
+// The cross that takes the tile off, over the icon of its head.
+.remove {
+  position: absolute;
+  top: calc(var(--card-pad) - 2px);
+  right: calc(var(--card-pad) - 2px);
+}
+
+// The corner that resizes the tile.
+.resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  cursor: nwse-resize;
+  touch-action: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: 9px;
+    bottom: 9px;
+    width: 16px;
+    height: 16px;
+    border: solid var(--faint);
+    border-width: 0 2.5px 2.5px 0;
+    // An arc concentric with the corner of the tile.
+    border-bottom-right-radius: 19px;
+  }
+
+  .cell:hover &::after,
+  .cell:focus-visible &::after,
+  .sizing &::after {
+    border-color: var(--accent-text);
+  }
+}
+
+// The size of the tile, next to its corner.
+.size {
+  position: absolute;
+  right: 32px;
+  bottom: 14px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast);
+
+  .cell:hover &,
+  .cell:focus-visible &,
+  .lifted &,
+  .sizing & {
+    opacity: 1;
+  }
+}
+
+// On a phone, in one column, a tile of a `.content-rows` grid is as tall as what it holds: sizes mean
+// nothing there, only the order and what is shown can change.
+:host(.content-rows) {
+  @include bp.below(tablet) {
+    .grid {
+      grid-auto-rows: auto;
+    }
+
+    .cell {
+      grid-row: auto;
+    }
+
+    .resize,
+    .size {
+      display: none;
+    }
+  }
+}

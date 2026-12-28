@@ -2,7 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { EMPTY_SHOP, ticketNumbersNamed, type Ticket, type Voucher } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiClient, type TicketsQuery } from '../../../core/api/api-client';
+import { ApiClient } from '../../../core/api/api-client';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
 import type { AppliedVoucher } from './exchange-logic';
 import { RedeemDialog } from './redeem-dialog';
@@ -46,7 +46,7 @@ const voucher = (balanceCents: number, expiresInDays: number | null): Voucher =>
 describe('RedeemDialog', () => {
   function setup(found: { tickets?: Ticket[]; voucher?: Voucher } = {}, lookup = '') {
     const api = {
-      tickets: vi.fn((_query?: TicketsQuery) => of(found.tickets ?? [])),
+      lookUpTickets: vi.fn((_by: object) => of(found.tickets ?? [])),
       voucher: vi.fn((_code: string) => of(found.voucher)),
       business: () => of({ ...EMPTY_SHOP, giftDays: 15 }),
     };
@@ -88,12 +88,9 @@ describe('RedeemDialog', () => {
   it('looks a ticket up by its number or by its whole gift code', async () => {
     const { fixture, api } = setup({ tickets: [sold(1)] });
     await search(fixture, '#12');
-    expect(api.tickets).toHaveBeenLastCalledWith({
-      number: ticketNumbersNamed('12'),
-      limit: 100,
-    });
+    expect(api.lookUpTickets).toHaveBeenLastCalledWith({ number: ticketNumbersNamed('12') });
     await search(fixture, 'rg7k3q9x');
-    expect(api.tickets).toHaveBeenLastCalledWith({ giftCode: 'RG-7K3Q9X', limit: 100 });
+    expect(api.lookUpTickets).toHaveBeenLastCalledWith({ giftCode: 'RG-7K3Q9X' });
     expect(doc().textContent).toContain('Ticket n.º 000012');
   });
 
@@ -119,7 +116,7 @@ describe('RedeemDialog', () => {
   it('wants the whole code', async () => {
     const { fixture, api } = setup();
     await search(fixture, '7K3Q9X');
-    expect(api.tickets).not.toHaveBeenCalled();
+    expect(api.lookUpTickets).not.toHaveBeenCalled();
     expect(doc().querySelector('[role="alert"]')?.textContent).toContain('código completo');
   });
 
@@ -158,10 +155,7 @@ describe('RedeemDialog', () => {
 
   it('looks up the ticket it is opened with', () => {
     const { api } = setup({ tickets: [sold(1)] }, '000012');
-    expect(api.tickets).toHaveBeenCalledWith({
-      number: ticketNumbersNamed('12'),
-      limit: 100,
-    });
+    expect(api.lookUpTickets).toHaveBeenCalledWith({ number: ticketNumbersNamed('12') });
   });
 
   it('shows a voucher and uses it', async () => {

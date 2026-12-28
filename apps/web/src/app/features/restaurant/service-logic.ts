@@ -1,4 +1,5 @@
 import {
+  ACTIVE_RESERVATION_STATUSES,
   fromMinutes,
   tableSetKey,
   toMinutes,
@@ -17,8 +18,6 @@ import type { CanvasGhost, TableState } from './plan-canvas-logic';
  * timeline (a row per table, a bar per reservation), the proposal of the planner as a diff with the
  * book, and the figures of a layout suggestion.
  */
-
-const ACTIVE = new Set(['pending', 'confirmed', 'seated']);
 
 /** A table is «por liberar» this many minutes before its party is due to leave. */
 export const RELEASING_MINUTES = 15;
@@ -41,7 +40,7 @@ type Booked = Pick<
 function holding(reservations: readonly Booked[], minute: number): Map<string, Booked> {
   const byTable = new Map<string, Booked>();
   for (const r of reservations) {
-    if (!ACTIVE.has(r.status)) continue;
+    if (!ACTIVE_RESERVATION_STATUSES.includes(r.status)) continue;
     const start = toMinutes(r.time);
     const end = start + r.durationMinutes;
     // A seated party holds its table until it is marked finished, even past its planned end.
@@ -141,7 +140,9 @@ export function timelineRows(
   const { start, end } = serviceWindow(service);
   const span = end - start;
   const labels = new Map(plan.tables.map((t) => [t.id, t.label]));
-  const shown = reservations.filter((r) => ACTIVE.has(r.status) || r.status === 'finished');
+  const shown = reservations.filter(
+    (r) => ACTIVE_RESERVATION_STATUSES.includes(r.status) || r.status === 'finished',
+  );
   return [...plan.tables]
     .sort((a, b) => compareLabels(a.label, b.label))
     .map((table) => ({

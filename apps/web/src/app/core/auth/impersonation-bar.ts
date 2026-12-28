@@ -5,9 +5,9 @@ import { shownName } from '../user-name';
 import { AuthStore } from './auth.store';
 
 /**
- * The strip above the bar while an admin views the app as another user: whose app it is, whether
- * changes are allowed, until when, and the way back. When its time runs out it ends the view by
- * itself, so the admin is not left on screens that the next request would refuse.
+ * The strip across the top of the window while an admin views the app as another user: whose app it
+ * is, whether changes are allowed, until when, and the way back. When its time runs out it ends the
+ * view by itself, so the admin is not left on screens that the next request would refuse.
  */
 @Component({
   selector: 'app-impersonation-bar',
@@ -18,7 +18,6 @@ import { AuthStore } from './auth.store';
     :host {
       display: block;
       flex: none;
-      border-bottom: 1px solid var(--warning);
       background: var(--warning-soft);
       color: var(--text);
     }
@@ -28,9 +27,7 @@ import { AuthStore } from './auth.store';
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-1) var(--space-3);
-      max-width: var(--page-max);
-      margin: 0 auto;
-      padding: var(--space-1) var(--space-4);
+      padding: 6px 20px;
       font-size: var(--text-sm);
     }
 

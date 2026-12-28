@@ -1,21 +1,50 @@
 @use '../../../core/ui/breakpoints' as bp;
+@use '../../../core/ui/fit-viewport';
 
 :host {
   display: block;
-  /* The least the card of the day needs to keep its figures in two columns. */
-  --today-min: 300px;
 }
 
-.alert {
-  margin-bottom: var(--space-3);
+.page-alert {
+  margin-bottom: var(--space-4);
 }
 
-/* The day on the left, the closes made on the right. */
+/* The count of movements, a step over the button it sits on. */
+.btn > .badge {
+  background: var(--control-press);
+  color: var(--text);
+}
+
+/* In the menu of a phone it goes at the right of its option. */
+.dd-opt > .badge {
+  margin-left: auto;
+}
+
+@include bp.below(tablet) {
+  .export {
+    flex: 1 1 0;
+  }
+}
+
+/* The day on the left, never under what its figures need two by two; the closes on the right. */
 .layout {
   display: grid;
-  grid-template-columns: minmax(var(--today-min), 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr);
   align-items: start;
   gap: var(--space-4);
+}
+
+/* The closes scroll in what is left of the window, never in less than a few rows. */
+@include bp.from(laptop) {
+  :host {
+    padding-bottom: var(--space-4);
+  }
+
+  .layout {
+    @include fit-viewport.panes;
+
+    grid-template-rows: minmax(0, 1fr);
+  }
 }
 
 /* A tablet stacks the two areas. */

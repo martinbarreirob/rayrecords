@@ -1,33 +1,5 @@
-import { addDays } from '@rayrecords/shared';
-
-export interface GridDay {
-  date: string;
-  inMonth: boolean;
-}
-
-/** `YYYY-MM` shifted by `delta` months. */
-export function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const date = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return date.toISOString().slice(0, 7);
-}
-
-/** Monthly grid by weeks, starting on Monday; includes the days of the neighboring months. */
-export function buildMonthGrid(month: string): GridDay[][] {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const first = `${month}-01`;
-  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday = 0
-  const start = addDays(first, -offset);
-  const weeks = Math.ceil((offset + daysInMonth) / 7);
-
-  return Array.from({ length: weeks }, (_, w) =>
-    Array.from({ length: 7 }, (_, d) => {
-      const date = addDays(start, w * 7 + d);
-      return { date, inMonth: date.startsWith(month) };
-    }),
-  );
-}
+import type { GridDay } from '../../core/month-grid';
+import { capital } from '../../core/day-labels';
 
 /** Items grouped by their `dueDate` (those without one are ignored). */
 export function groupByDate<T extends { dueDate?: string | undefined }>(
@@ -54,13 +26,6 @@ export function sortDayEntries<T extends { time?: string | undefined; title: str
   });
 }
 
-/** Visible part of a grid day: up to `max` items and how many are hidden. */
-export function splitVisible<T>(entries: readonly T[], max: number): { shown: T[]; more: number } {
-  // If only one is left it is shown: "+1 más" would take the same space as the item itself.
-  if (entries.length <= max + 1) return { shown: [...entries], more: 0 };
-  return { shown: entries.slice(0, max), more: entries.length - max };
-}
-
 /** Overdue: not done and with a date before today. */
 export function isOverdueEntry(
   entry: { doneAt?: string | undefined; dueDate?: string | undefined },
@@ -69,69 +34,37 @@ export function isOverdueEntry(
   return !entry.doneAt && !!entry.dueDate && entry.dueDate < today;
 }
 
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 function utcDate(date: string): Date {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d));
 }
 
+/** A format made once: to make one costs far more than to use it. */
+const format = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('es-ES', { ...options, timeZone: 'UTC' });
+const MONTH = format({ month: 'long', year: 'numeric' });
+const DAY = format({ weekday: 'long', day: 'numeric', month: 'long' });
+const WEEKDAY = format({ weekday: 'short' });
+
 /** `2026-11` to `Noviembre de 2026`. */
 export function monthTitle(month: string): string {
-  return capitalize(
-    new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-      utcDate(`${month}-01`),
-    ),
-  );
+  return capital(MONTH.format(utcDate(`${month}-01`)));
 }
 
 /** `2026-11-04` to `Miércoles, 4 de noviembre`. */
 export function dayTitle(date: string): string {
-  return capitalize(
-    new Intl.DateTimeFormat('es-ES', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      timeZone: 'UTC',
-    }).format(utcDate(date)),
-  );
+  return capital(DAY.format(utcDate(date)));
 }
 
 /** Pieces of a date for the agenda: abbreviated weekday and day number. */
 export function dayParts(date: string): { weekday: string; day: string } {
-  const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'short', timeZone: 'UTC' })
-    .format(utcDate(date))
-    .replace('.', '');
-  return { weekday: capitalize(weekday), day: String(Number(date.slice(8))) };
+  const weekday = WEEKDAY.format(utcDate(date)).replace('.', '');
+  return { weekday: capital(weekday), day: String(Number(date.slice(8))) };
 }
 
 /** Day selected when changing month: today if it is that month; otherwise day 1. */
 export function defaultSelection(month: string, today: string): string {
   return today.startsWith(month) ? today : `${month}-01`;
-}
-
-/** Day a navigation key leads to inside the grid (weeks from Monday to Sunday). */
-export function arrowTarget(date: string, key: string): string {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // Monday = 0
-  switch (key) {
-    case 'ArrowLeft':
-      return addDays(date, -1);
-    case 'ArrowRight':
-      return addDays(date, 1);
-    case 'ArrowUp':
-      return addDays(date, -7);
-    case 'ArrowDown':
-      return addDays(date, 7);
-    case 'Home':
-      return addDays(date, -weekday);
-    case 'End':
-      return addDays(date, 6 - weekday);
-    default:
-      return date;
-  }
 }
 
 /** Key of the date range the calendar requests for a month (first and last day of the grid). */

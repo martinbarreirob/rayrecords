@@ -32,7 +32,6 @@ import { describeDevice } from './account-logic';
     .head p {
       margin: 0;
       color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     ul {
@@ -45,24 +44,23 @@ import { describeDevice } from './account-logic';
       display: flex;
       align-items: center;
       gap: var(--space-3);
-      padding: var(--space-3) var(--space-4);
+      padding: var(--space-3) 0;
     }
 
     li + li {
-      border-top: 1px solid var(--line-soft);
+      border-top: 1px solid var(--line);
     }
 
     .device {
       flex: none;
       color: var(--muted);
-      font-size: var(--text-lg);
+      font-size: 20px;
     }
 
     .text {
       display: flex;
       flex: 1 1 auto;
       flex-direction: column;
-      gap: 2px;
       min-width: 0;
     }
 
@@ -76,28 +74,11 @@ import { describeDevice } from './account-logic';
 
     small {
       color: var(--muted);
-      font-size: var(--text-xs);
-    }
-
-    .list {
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
+      font-size: var(--text-sm);
     }
 
     .alert {
       margin: 0;
-    }
-
-    @media (width <= 767px) {
-      li {
-        flex-wrap: wrap;
-      }
-
-      li .btn {
-        min-height: var(--touch-target);
-      }
     }
   `,
   template: `
@@ -123,41 +104,39 @@ import { describeDevice } from './account-logic';
     @if (loading()) {
       <p class="muted" role="status">Cargando sesiones…</p>
     } @else if (sessions().length) {
-      <div class="list">
-        <ul aria-label="Sesiones abiertas">
-          @for (session of sessions(); track session.id) {
-            <li class="session">
-              <app-icon
-                class="device"
-                [name]="isPhone(session) ? 'device-mobile' : 'device-desktop'"
-              />
-              <span class="text">
-                <span class="name">
-                  {{ device(session) }}
-                  @if (session.current) {
-                    <span class="badge success">Esta sesión</span>
-                  }
-                </span>
-                <small>
-                  Iniciada el {{ when(session.createdAt) }} · última actividad el
-                  {{ when(session.lastSeenAt) }}
-                </small>
+      <ul aria-label="Sesiones abiertas">
+        @for (session of sessions(); track session.id) {
+          <li class="session">
+            <app-icon
+              class="device"
+              [name]="isPhone(session) ? 'device-mobile' : 'device-desktop'"
+            />
+            <span class="text">
+              <span class="name">
+                {{ device(session.userAgent) }}
+                @if (session.current) {
+                  <span class="badge success">Esta sesión</span>
+                }
               </span>
-              @if (!session.current) {
-                <button
-                  type="button"
-                  class="btn sm"
-                  [disabled]="busy()"
-                  [attr.aria-label]="'Cerrar la sesión de ' + device(session)"
-                  (click)="revoke(session)"
-                >
-                  Cerrar
-                </button>
-              }
-            </li>
-          }
-        </ul>
-      </div>
+              <small>
+                Iniciada el {{ when(session.createdAt) }} · última actividad el
+                {{ when(session.lastSeenAt) }}
+              </small>
+            </span>
+            @if (!session.current) {
+              <button
+                type="button"
+                class="btn sm"
+                [disabled]="busy()"
+                [attr.aria-label]="'Cerrar la sesión de ' + device(session.userAgent)"
+                (click)="revoke(session)"
+              >
+                Cerrar
+              </button>
+            }
+          </li>
+        }
+      </ul>
     }
   `,
 })
@@ -173,6 +152,7 @@ export class AccountSessions {
     () => this.sessions().filter((session) => !session.current).length,
   );
   protected readonly when = formatDateTime;
+  protected readonly device = describeDevice;
 
   constructor() {
     this.load();
@@ -195,10 +175,6 @@ export class AccountSessions {
         this.loading.set(false);
       },
     });
-  }
-
-  protected device(session: SessionInfo): string {
-    return describeDevice(session.userAgent);
   }
 
   protected isPhone(session: SessionInfo): boolean {

@@ -222,7 +222,7 @@ type MarkdownMode = 'view' | 'edit';
 
       code {
         padding: 1px var(--space-1);
-        border-radius: var(--radius-sm);
+        border-radius: var(--radius-xs);
         background: var(--surface-2);
         font-size: 0.92em;
       }
@@ -230,7 +230,7 @@ type MarkdownMode = 'view' | 'edit';
       pre {
         padding: var(--space-3);
         overflow-x: auto;
-        border-radius: var(--radius-control);
+        border-radius: var(--radius-md);
         background: var(--surface-2);
 
         code {

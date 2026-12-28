@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { AdminUserSummary } from '@rayrecords/shared';
+import { type AdminUserSummary, expandSections } from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
@@ -19,6 +19,7 @@ describe('UsersPage new user errors (tester)', () => {
       username: 'ana',
       role: 'user',
       services: ['personal'],
+      sections: expandSections(['personal']),
       status: 'active',
       createdAt: '2026-11-01T00:00:00.000Z',
       activeSessions: 0,
@@ -103,7 +104,7 @@ describe('UsersPage new user errors (tester)', () => {
     }
     await submit(fixture);
     expect(api.createUser).not.toHaveBeenCalled();
-    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('al menos un servicio');
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('al menos una sección');
     expect(dialog().querySelector('#new-user-username')?.getAttribute('aria-invalid')).toBeNull();
   });
 });

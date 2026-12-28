@@ -1,3 +1,4 @@
+import { SECTION_IDS, sectionsOf } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, createHarness, type Harness, type TestUser } from '../../test/harness';
@@ -30,7 +31,7 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
   const create = (body: Record<string, unknown>) =>
     root.call('POST', '/admin/users', {
       role: 'user',
-      services: ['personal'],
+      sections: sectionsOf('personal'),
       access: { mode: 'invite' },
       ...body,
     });
@@ -112,7 +113,7 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
         payload: {
           username: 'origen',
           role: 'user',
-          services: ['personal'],
+          sections: sectionsOf('personal'),
           access: { mode: 'invite' },
         },
       });
@@ -123,7 +124,7 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
     it('creates a user with a temporary password that must be changed', async () => {
       const created = await create({
         username: 'temporal',
-        services: ['management'],
+        sections: sectionsOf('management'),
         access: { mode: 'password', password: TEMP_PASSWORD },
       });
       expect(created.status).toBe(201);
@@ -151,12 +152,15 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
       expect(weak.status).toBe(400);
       expect(weak.body.error.code).toBe('weak_password');
 
-      const noServices = await create({ username: 'vacio', services: [] });
+      const noServices = await create({ username: 'vacio', sections: [] });
       expect(noServices.status).toBe(400);
       expect(noServices.body.error.code).toBe('services_required');
 
       // Only known ids are written: anything else is refused.
-      const unknown = await create({ username: 'legado', services: ['notes', 'lists'] });
+      const unknown = await create({
+        username: 'legado',
+        sections: ['personal', 'personal.chess'],
+      });
       expect(unknown.status).toBe(400);
       expect(unknown.body.error.code).toBe('validation_error');
 
@@ -169,10 +173,19 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
       }
     });
 
-    it('lets an admin be created without services (an admin has them all)', async () => {
-      const created = await create({ username: 'otra-admin', role: 'admin', services: [] });
-      expect(created.status).toBe(201);
-      expect(created.body.user.services).toEqual(['personal', 'management', 'restaurant']);
+    it('creates an admin with a list, with none, or with everything (which stores no list)', async () => {
+      const some = { username: 'otra-admin', role: 'admin', sections: ['personal.notes'] };
+      expect((await create(some)).body.user).toMatchObject({
+        sections: ['personal.notes'],
+        services: ['personal'],
+      });
+      const none = await create({ username: 'solo-admin', role: 'admin', sections: [] });
+      expect(none.status).toBe(201);
+      expect(none.body.user.sections).toEqual([]);
+      const all = await create({ username: 'todo-admin', role: 'admin', sections: SECTION_IDS });
+      expect(all.body.user.sections).toEqual(SECTION_IDS);
+      expect(await c().users.findOne({ username: 'todo-admin' })).not.toHaveProperty('sections');
+      await c().users.deleteMany({ username: { $in: ['solo-admin', 'todo-admin'] } });
     });
   });
 
@@ -185,7 +198,12 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
       expect(byName.root.activeSessions).toBeGreaterThanOrEqual(1);
       expect(byName.root).not.toHaveProperty('notes');
       // The primary account keeps every service (it has no list).
-      expect(byName.martin.services).toEqual(['personal', 'management', 'restaurant']);
+      expect(byName.martin.services).toEqual([
+        'personal',
+        'management',
+        'restaurant',
+        'appointments',
+      ]);
 
       const admins = await root.call('GET', '/admin/users?role=admin');
       expect(admins.body.map((u: { username: string }) => u.username).sort()).toEqual([
@@ -246,25 +264,67 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
       const id = await idOf('cambiante');
       expect((await user.call('GET', '/restaurant/plans')).status).toBe(403);
 
-      const services = await root.call('PATCH', `/admin/users/${id}`, {
-        services: ['restaurant', 'personal', 'restaurant'],
+      const sections = [...sectionsOf('restaurant'), ...sectionsOf('personal')];
+      const granted = await root.call('PATCH', `/admin/users/${id}`, {
+        sections: [...sections, ...sections],
       });
-      expect(services.body.services).toEqual(['personal', 'restaurant']);
+      expect(granted.body.services).toEqual(['personal', 'restaurant']);
+      expect(granted.body.sections).toEqual([
+        ...sectionsOf('personal'),
+        ...sectionsOf('restaurant'),
+      ]);
       expect((await user.call('GET', '/restaurant/plans')).status).toBe(200);
-      expect((await root.call('PATCH', `/admin/users/${id}`, { services: ['lists'] })).status).toBe(
+      expect((await root.call('PATCH', `/admin/users/${id}`, { sections: ['lists'] })).status).toBe(
         400,
       );
 
       expect(
-        (await root.call('PATCH', `/admin/users/${id}`, { services: [] })).body.error.code,
+        (await root.call('PATCH', `/admin/users/${id}`, { sections: [] })).body.error.code,
       ).toBe('services_required');
 
       const promoted = await root.call('PATCH', `/admin/users/${id}`, { role: 'admin' });
-      expect(promoted.body.role).toBe('admin');
+      // The list goes with the account: an admin has the same sections, and the administration.
+      expect(promoted.body).toMatchObject({ role: 'admin', services: ['personal', 'restaurant'] });
       expect((await user.call('GET', '/admin/users')).status).toBe(200);
       const demoted = await root.call('PATCH', `/admin/users/${id}`, { role: 'user' });
       expect(demoted.body.services).toEqual(['personal', 'restaurant']);
       expect((await user.call('GET', '/admin/users')).status).toBe(403);
+    });
+
+    it('refuses the services an earlier version sent, instead of changing only the role', async () => {
+      await harness.createUser('antiguo', undefined, { role: 'admin' });
+      const id = await idOf('antiguo');
+      const sent = { role: 'user', services: ['personal'] };
+      expect((await root.call('PATCH', `/admin/users/${id}`, sent)).status).toBe(400);
+      expect((await root.call('GET', `/admin/users/${id}`)).body.role).toBe('admin');
+
+      const now = { role: 'user', sections: sectionsOf('personal') };
+      const demoted = await root.call('PATCH', `/admin/users/${id}`, now);
+      expect(demoted.body).toMatchObject({ role: 'user', services: ['personal'] });
+    });
+
+    it('lets an admin change their own sections and those of another, at once and never locked out', async () => {
+      const own = `/admin/users/${await idOf('root')}`;
+      const only = await root.call('PATCH', own, { sections: ['management.sales'] });
+      expect(only.status).toBe(200);
+      expect(only.body).toMatchObject({ role: 'admin', sections: ['management.sales'] });
+      expect((await root.call('GET', '/lists')).status).toBe(403);
+      expect((await root.call('GET', '/stock/products')).status).toBe(200);
+      // Not even with none: the administration comes with the role.
+      expect((await root.call('PATCH', own, { sections: [] })).body.sections).toEqual([]);
+      expect((await root.call('GET', '/stock/products')).status).toBe(403);
+      expect((await root.call('GET', '/admin/users')).status).toBe(200);
+
+      const other = `/admin/users/${await idOf('otra-admin')}`;
+      const changed = await root.call('PATCH', other, { sections: ['personal.lists'] });
+      expect(changed.body.sections).toEqual(['personal.lists']);
+
+      // Everything again is no list at all, so later sections are theirs too.
+      const all = await root.call('PATCH', own, { sections: SECTION_IDS });
+      expect(all.body.sections).toEqual(SECTION_IDS);
+      const doc = await c().users.findOne({ username: 'root' });
+      expect(doc).not.toHaveProperty('sections');
+      expect(doc).not.toHaveProperty('services');
     });
 
     it('disables a user, closing its sessions, and enables it again', async () => {
@@ -297,10 +357,7 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
       const rival = await harness.signIn('rival');
       const rivalId = await idOf('rival');
       // Only root, rival and otra-admin are admins: take otra-admin out of the way first.
-      await c().users.updateOne(
-        { username: 'otra-admin' },
-        { $set: { role: 'user', services: ['personal'] } },
-      );
+      await c().users.updateOne({ username: 'otra-admin' }, { $set: { role: 'user' } });
 
       const [a, b] = await Promise.all([
         root.call('PATCH', `/admin/users/${rivalId}`, { role: 'user' }),

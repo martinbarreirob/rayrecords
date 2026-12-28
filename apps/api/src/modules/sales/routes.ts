@@ -34,6 +34,8 @@ import type { Collections } from '../../db/client';
 import type { ProductDoc, TicketDoc, TicketRefDoc, VoucherDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
 import { RETRY_ATTEMPTS, dayRange, insertNumbered, isDuplicateKey } from '../../http/mongo';
+import { assertChargeable, linkTicket, unlinkTicket } from '../appointments/agenda';
+import { hasSection, serviceForbidden } from '../auth/access';
 import { hasUnits, movedQuantity } from '../stock/units';
 import { newCode } from './codes';
 import { TICKET_STATE_FILTERS, VOIDABLE, seriesFilter, yearSeriesFilter } from './ticket-filters';
@@ -296,6 +298,12 @@ function checkPrices(
       );
     }
   }
+}
+
+/** A product off sale can only be on a rectification, which corrects what was sold already. */
+function checkOnSale(products: readonly ProductDoc[], kind: Kind): void {
+  const off = kind !== 'rectification' && products.find(({ inactive }) => inactive);
+  if (off) throw new ApiError(409, 'conflict', `«${off.name}» está desactivado: no se vende`);
 }
 
 /** What the cart asks for of a product: its units and, when it was typed, its price. */
@@ -608,6 +616,7 @@ async function sell(c: Collections, users: Collections['users'], sale: Sale): Pr
         ...(spent && payment && { voucherPaid: voucherPaidOf(payment, spent.balanceCents) }),
         ...(method && { payment: method }),
         ...(given !== undefined && { cashGivenCents: given }),
+        ...(body.appointmentId && { appointmentId: new ObjectId(body.appointmentId) }),
         createdAt: now,
       }),
       { filter: yearSeriesFilter(rectification ? RECTIFICATION_SERIES : undefined, year) },
@@ -727,6 +736,12 @@ async function applyVoucher(
   return doc;
 }
 
+/** Ticket numbers joined by commas: a number typed without its year is one for each year. */
+const TicketNumbers = z
+  .string()
+  .regex(/^[1-9]\d{0,9}(,[1-9]\d{0,9}){0,19}$/)
+  .transform((numbers) => numbers.split(',').map(Number));
+
 export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
   const c = app.data;
 
@@ -745,28 +760,26 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
           to: DateOnlySchema.optional(),
           invoice: z.enum(['true', 'false']).optional(),
           /**
-           * An exact number (or several, joined by commas: the same one of each year), or the code of
-           * a gift ticket: how an exchange finds its ticket. The number is of a plain ticket unless
-           * `series` names another.
+           * An exact number, or several. Those of plain tickets unless `series` names another.
            */
-          number: z
-            .string()
-            .regex(/^[1-9]\d{0,9}(,[1-9]\d{0,9}){0,99}$/)
-            .transform((numbers) => numbers.split(',').map(Number))
-            .optional(),
+          number: TicketNumbers.optional(),
           /** Only the documents of a series (`R`: the rectifying invoices). */
           series: z.enum(TICKET_SERIES).optional(),
-          giftCode: z.string().trim().max(20).optional(),
           /** The tickets a cash close took in. */
           close: z.coerce.number().int().positive().optional(),
           /** Open (no close yet, not voided), closed (in a close, not voided) or voided. */
           state: z.enum(TICKET_STATES).optional(),
+          /**
+           * Moved to `/tickets/lookup`. Refused and not ignored: a till left open from an earlier
+           * version would take the newest tickets for the one of the code.
+           */
+          giftCode: z.never().optional(),
         }),
         response: { 200: z.array(TicketSchema) },
       },
     },
     async (request) => {
-      const { limit, from, to, invoice, number, series, giftCode, close, state } = request.query;
+      const { limit, from, to, invoice, number, series, close, state } = request.query;
       const createdAt = dayRange(from, to);
       // Both must hold: a close's tickets are closed, or voided after it took them in.
       const till: Filter<TicketDoc>[] = [
@@ -779,12 +792,40 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
           ...(invoice && { customer: { $exists: invoice === 'true' } }),
           ...(number && { number: { $in: number }, ...seriesFilter(series) }),
           ...(series && { series }),
-          ...(giftCode && { giftCode: normalizeCode(giftCode, 'RG') }),
           ...(till.length && { $and: till }),
         })
         // By date: each series has numbers of its own.
         .sort({ createdAt: -1, _id: -1 })
         .limit(limit)
+        .toArray();
+      return docs.map(toTicket);
+    },
+  );
+
+  /**
+   * The ticket a customer brings to the till, by its number (the same one of each year) or by the
+   * code of a gift ticket. Apart from the list, which the till may not browse.
+   */
+  app.get(
+    '/tickets/lookup',
+    {
+      schema: {
+        querystring: z.object({
+          number: TicketNumbers.default([]),
+          giftCode: z.string().trim().max(20).optional(),
+        }),
+        response: { 200: z.array(TicketSchema) },
+      },
+    },
+    async (request) => {
+      const { number, giftCode } = request.query;
+      const docs = await c.tickets
+        .find(
+          giftCode
+            ? { giftCode: normalizeCode(giftCode, 'RG') }
+            : { number: { $in: number }, ...seriesFilter(undefined) },
+        )
+        .sort({ createdAt: -1, _id: -1 })
         .toArray();
       return docs.map(toTicket);
     },
@@ -802,6 +843,10 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       const { body } = request;
       const { exchange, rectify } = body;
+      // The till marks the appointment as charged: that is a change in the agenda.
+      if (body.appointmentId && !hasSection(request.user, 'appointments.agenda')) {
+        throw serviceForbidden();
+      }
       const kind: Kind = rectify ? 'rectification' : exchange ? 'exchange' : 'sale';
       const wanted = wantedLines(body.lines);
       const ids = [...wanted.keys()].map((id) => new ObjectId(id));
@@ -813,7 +858,14 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (products.length !== ids.length) {
         throw new ApiError(400, 'validation_error', 'Un producto del carrito ya no existe');
       }
+      checkOnSale(products, kind);
       checkPrices(wanted, products, kind);
+      const appointmentId = body.appointmentId && new ObjectId(body.appointmentId);
+      if (appointmentId) {
+        const appointment = await c.appointments.findOne({ _id: appointmentId });
+        if (!appointment) throw new ApiError(404, 'not_found', 'No existe esa cita');
+        assertChargeable(appointment);
+      }
       let returns: ReturnDoc[] = [];
       if (kind !== 'sale') {
         if (!original) {
@@ -837,6 +889,7 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
         original,
         now: new Date(),
       });
+      if (appointmentId) await linkTicket(c, appointmentId, sold._id);
       return reply.status(201).send(toTicket(sold));
     },
   );
@@ -1005,6 +1058,7 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
       await Promise.all([
         addUnits(c, put, now),
         refundVoucher(c, doc),
+        ...(doc.appointmentId ? [unlinkTicket(c, doc.appointmentId, doc._id)] : []),
         ...(doc.rectifies
           ? [
               unmarkReturns(c, doc.rectifies.ticketId, doc.returns ?? []),
@@ -1096,6 +1150,7 @@ export const salesRoutes: FastifyPluginAsyncZod = async (app) => {
         );
       }
       await restoreGiftVouchers(c, existing, existing.voidedAt);
+      if (doc.appointmentId) await linkTicket(c, doc.appointmentId, doc._id);
       return toTicket(doc);
     },
   );

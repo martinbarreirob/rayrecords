@@ -13,37 +13,40 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
 @Component({
   selector: 'app-expenses-skeleton',
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
     :host {
       display: block;
     }
 
-    /* A faster, clearer shimmer than the global one: the placeholder only lives a moment. */
-    .skeleton {
-      background: linear-gradient(
-        90deg,
-        var(--surface-2) 0%,
-        var(--line) 50%,
-        var(--surface-2) 100%
-      );
-      background-size: 200% 100%;
-      animation-duration: 0.9s;
+    .pill-box {
+      height: var(--control-height);
+      border-radius: var(--radius-control);
     }
 
-    .box {
-      display: block;
+    .skeleton.circle {
+      --size: 24px;
+
+      width: var(--size);
+      height: var(--size);
     }
 
-    /* Movements: the period and the filter, the totals over the categories, the table. */
+    .named .circle {
+      --size: 28px;
+    }
+
+    .named {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    /* Movements: the period and the filter, the figures and the table; the summary beside them. */
     .topline {
       display: flex;
       align-items: center;
-      gap: var(--space-3);
-      margin-bottom: var(--space-3);
-    }
-
-    .topline .skeleton {
-      height: var(--control-height);
-      border-radius: var(--radius-control);
+      gap: var(--space-2);
+      margin-bottom: var(--gap);
     }
 
     .topline .fig-btn {
@@ -52,52 +55,41 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
 
     .layout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 300px;
-      grid-template-areas: 'main side';
-      gap: var(--space-4);
+      grid-template-columns: minmax(0, 1fr) 304px;
+      gap: var(--gap);
       align-items: start;
     }
 
-    .side {
-      grid-area: side;
+    .main {
+      min-width: 0;
     }
 
-    .main {
-      grid-area: main;
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
     }
 
     .side-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 var(--space-1);
+      min-height: var(--control-height);
+      padding: 0 var(--card-pad);
     }
 
-    /* The three figures above the table: the balance, the expenses and the income. */
     .figures {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--space-3);
-      margin-bottom: var(--space-4);
+      gap: var(--gap);
+      margin-bottom: var(--gap);
     }
 
     .fig {
       display: flex;
       flex-direction: column;
-      gap: var(--space-2);
-      padding: var(--space-3) var(--space-4);
-    }
-
-    .side {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-    }
-
-    .card {
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
+      justify-content: space-between;
+      height: 90px;
     }
 
     .cats {
@@ -111,34 +103,27 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       display: flex;
       flex-direction: column;
       gap: var(--space-2);
-      margin-top: var(--space-2);
-      padding: var(--space-2) var(--space-1) var(--space-1);
-      border-top: 1px solid var(--line-soft);
-    }
-
-    .cats-foot .skeleton {
-      display: block;
-      height: var(--control-height);
-      border-radius: var(--radius-control);
-    }
-
-    .main {
-      min-width: 0;
+      margin: var(--space-3) calc(-1 * var(--space-2)) 0;
+      padding: var(--space-3) var(--space-3) var(--space-1);
+      border-top: 1px solid var(--line);
     }
 
     /* A category: its badge on the left across two lines; name and amount over a thin bar. */
     .cat-row {
       display: grid;
-      grid-template-columns: 24px minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto;
       grid-template-areas:
         'icon name amount'
         'icon bar bar';
       align-items: center;
-      gap: 3px var(--space-2);
-      padding: var(--space-2);
+      gap: 6px 10px;
+      height: 50px;
+      padding: 0 var(--space-3);
     }
 
-    .cat-row .badge {
+    .cat-row .circle {
+      --size: 32px;
+
       grid-area: icon;
     }
 
@@ -153,7 +138,11 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
 
     .cat-row .bar {
       grid-area: bar;
-      height: 3px;
+    }
+
+    .bar,
+    .progress {
+      height: 5px;
       border-radius: var(--radius-pill);
     }
 
@@ -163,8 +152,12 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       gap: var(--space-2);
     }
 
-    .table {
+    /* The labels stand on the page, over the rounded group of rows. */
+    .rows {
+      padding-block: var(--rows-pad);
       overflow: hidden;
+      border-radius: var(--rows-radius);
+      background: var(--rows);
     }
 
     .row {
@@ -172,82 +165,35 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       grid-template-columns: 24px 70px minmax(0, 1fr) 90px 150px 28px;
       align-items: center;
       gap: var(--space-4);
-      min-height: 41px;
-      padding: 0 0.875rem;
-      border-top: 1px solid var(--line-soft);
+      min-height: 48px;
+      padding: 0 var(--space-4);
     }
 
     .row.head {
-      min-height: 38px;
-      border-top: 0;
-      background: var(--surface-2);
+      min-height: 40px;
     }
 
-    .badge {
-      display: inline-block;
-      width: 24px;
-      height: 24px;
-      border-radius: var(--radius-sm);
+    .row + .row {
+      border-top: 1px solid var(--line);
     }
 
     /* Review: the title, subtitle and progress bar, and the card of the merchant being reviewed. */
     .review {
       display: grid;
-      gap: var(--space-4);
+      gap: var(--gap);
       max-width: 640px;
-      margin-inline: auto;
-    }
-
-    /* Import keeps its reading width, like the real view. */
-    .import {
-      max-width: 720px;
       margin-inline: auto;
     }
 
     .review-head {
       display: grid;
       gap: var(--space-2);
-    }
-
-    .review-head .title {
-      width: 200px;
-      height: calc(var(--text-2xl) * 1.2);
-    }
-
-    .review-head .sub {
-      width: 150px;
-      height: calc(var(--text-sm) * 1.5);
-    }
-
-    .progress {
-      height: 4px;
-      border-radius: var(--radius-pill);
+      padding: 0 var(--card-pad);
     }
 
     .review-card {
       display: grid;
       gap: var(--space-3);
-      padding: var(--space-5);
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-md);
-    }
-
-    .review-card .line {
-      height: calc(var(--text-sm) * 1.5);
-    }
-
-    .review-card .amount {
-      width: 40%;
-      height: calc(var(--text-3xl) * 1.1);
-    }
-
-    .review-card .merchant {
-      width: 60%;
-      height: calc(var(--text-xl) * 1.5);
-    }
-
-    .review-card .raw {
-      height: calc(var(--text-xs) * 1.5);
     }
 
     .chips {
@@ -257,27 +203,13 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       margin-top: var(--space-2);
     }
 
-    .chips .skeleton {
-      min-height: var(--touch-target);
-      border-radius: var(--radius-control);
-    }
-
-    .review-card .search {
-      min-height: var(--touch-target);
-      border-radius: var(--radius-control);
-    }
-
     .review-actions {
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      padding-top: var(--space-3);
-      border-top: 1px solid var(--line-soft);
-    }
-
-    .review-actions .skeleton {
-      height: var(--control-height);
-      border-radius: var(--radius-control);
+      margin-top: var(--space-2);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--line);
     }
 
     /* Import: the form with its drop zone, and the actions under it. */
@@ -285,7 +217,8 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
-      padding: var(--space-4);
+      max-width: 720px;
+      margin-inline: auto;
     }
 
     .drop {
@@ -293,13 +226,13 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       align-items: center;
       gap: var(--space-4);
       padding: var(--space-4);
-      border: 1.5px dashed var(--line-strong);
-      border-radius: var(--radius-lg);
+      border-radius: var(--radius-md);
+      background: var(--well);
     }
 
-    .drop .text {
+    .text {
       display: flex;
-      flex: 1 1 0;
+      flex: 1;
       flex-direction: column;
       gap: var(--space-2);
     }
@@ -311,11 +244,11 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       gap: var(--space-2);
     }
 
-    /* Rules: the two buttons, then the categories on the left and the table of rules on the right. */
+    /* Rules: the two buttons, then the categories on the left and the rules on the right. */
     .stack {
       display: flex;
       flex-direction: column;
-      gap: var(--space-4);
+      gap: var(--gap);
     }
 
     .rules-actions {
@@ -324,40 +257,16 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       gap: var(--space-2);
     }
 
-    .rules-actions .skeleton {
-      height: var(--control-height);
-      border-radius: var(--radius-control);
-    }
-
     .columns {
       display: grid;
       grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
       align-items: start;
-      gap: var(--space-4);
-    }
-
-    .cats-col {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-
-    .cats-col .cats {
-      gap: var(--space-1);
-      padding: var(--space-2);
+      gap: var(--gap);
     }
 
     .plain-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      height: 40px;
-      padding: 0 var(--space-2);
-    }
-
-    .cats-col .manage {
       height: var(--control-height);
-      border-radius: var(--radius-control);
+      padding: 0 var(--space-2);
     }
 
     .rules-head {
@@ -367,53 +276,35 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
       margin-bottom: var(--space-3);
     }
 
-    .rules-head .text {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-
     .rule {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 9rem 1rem minmax(0, 11rem) 6.5rem auto auto;
       align-items: center;
       gap: var(--space-3);
-      min-height: 48px;
-      border-bottom: 1px solid var(--line);
+      min-height: var(--row-height);
     }
 
-    .rule:last-child {
-      border-bottom: 0;
+    .rule + .rule {
+      border-top: 1px solid var(--line);
     }
 
-    .line {
-      display: block;
-      height: 12px;
-      border-radius: 6px;
-    }
-
-    .pad {
-      padding: var(--space-4);
-    }
-
-    @media (width <= 1023px) {
+    @media (width < 1280px) {
       .layout {
-        grid-template-columns: minmax(0, 1fr) 260px;
+        grid-template-columns: minmax(0, 1fr) 264px;
       }
-    }
 
-    @media (width <= 1279px) {
       .rule {
-        grid-template-columns: minmax(0, 1fr) 8rem 1rem minmax(0, 8rem) 5.5rem auto auto;
+        grid-template-columns: minmax(0, 1fr) 9rem 1rem minmax(0, 9rem) 5.5rem auto auto;
         gap: var(--space-2);
       }
     }
 
-    @media (width <= 767px) {
+    @include bp.below(tablet) {
       .layout {
         display: flex;
         flex-direction: column;
+        gap: 0;
+        align-items: stretch;
       }
 
       .main {
@@ -424,19 +315,17 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
         order: -2;
       }
 
-      /* The figures are folded behind the "Resumen" button on a phone. */
+      /* The figures are folded behind the "Totales" button on a phone. */
       .figures {
         display: none;
       }
 
       .topline .fig-btn {
         display: block;
-        width: 104px;
-        height: var(--touch-target);
       }
 
       .side {
-        margin-bottom: var(--space-3);
+        margin-bottom: var(--gap);
       }
 
       .side-head,
@@ -456,16 +345,19 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
         grid-template-columns: minmax(0, 1fr) auto auto;
       }
 
-      .rule .opt {
-        display: none;
-      }
-
       .row {
         grid-template-columns: 24px minmax(0, 1fr) 80px;
+        min-height: 64px;
       }
 
-      .row .opt {
+      .rule .opt,
+      .row .opt,
+      .row.head {
         display: none;
+      }
+
+      .rows {
+        border-radius: var(--radius-container);
       }
 
       .drop {
@@ -482,10 +374,10 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
           <div class="layout">
             <div class="main">
               <div class="topline">
-                <span class="skeleton" style="width: 200px"></span>
-                <span class="skeleton" style="width: 180px"></span>
-                <span class="skeleton" style="flex: 1 1 200px"></span>
-                <span class="skeleton fig-btn"></span>
+                <span class="skeleton pill-box" style="width: 200px"></span>
+                <span class="skeleton pill-box" style="width: 180px"></span>
+                <span class="skeleton pill-box" style="flex: 1 1 200px"></span>
+                <span class="skeleton pill-box fig-btn" style="width: 104px"></span>
               </div>
               <div class="figures">
                 @for (item of figures; track $index) {
@@ -495,26 +387,25 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
                   </div>
                 }
               </div>
-              <div class="card table">
-                <div class="row head">
-                  <span class="skeleton line" style="height: 18px; width: 18px"></span>
-                  <span class="opt skeleton line" style="width: 40px"></span>
-                  <span class="skeleton line" style="width: 90px"></span>
-                  <span class="skeleton line" style="width: 60px"></span>
-                  <span class="opt skeleton line" style="width: 70px"></span>
-                  <span class="opt"></span>
-                </div>
+              <div class="row head">
+                <span class="skeleton circle"></span>
+                <span class="skeleton line" style="width: 40px"></span>
+                <span class="skeleton line" style="width: 90px"></span>
+                <span class="skeleton line" style="width: 60px"></span>
+                <span class="skeleton line" style="width: 70px"></span>
+              </div>
+              <div class="rows">
                 @for (width of rowWidths; track $index) {
                   <div class="row">
-                    <span class="skeleton line" style="height: 18px; width: 18px"></span>
+                    <span class="skeleton circle"></span>
                     <span class="opt skeleton line" style="width: 48px"></span>
                     <span class="skeleton line" [style.width.%]="width"></span>
                     <span class="skeleton line" style="width: 64px"></span>
-                    <span class="opt" style="display: flex; align-items: center; gap: 8px">
-                      <span class="skeleton badge"></span>
+                    <span class="opt named">
+                      <span class="skeleton circle"></span>
                       <span class="skeleton line" style="width: 70px"></span>
                     </span>
-                    <span class="opt skeleton line" style="height: 24px; width: 24px"></span>
+                    <span class="opt skeleton circle"></span>
                   </div>
                 }
               </div>
@@ -527,17 +418,17 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
               <div class="card cats">
                 @for (width of categoryWidths; track $index) {
                   <div class="cat-row">
-                    <span class="skeleton badge"></span>
+                    <span class="skeleton circle"></span>
                     <span class="skeleton line name" [style.width.%]="width"></span>
                     <span class="skeleton line amount"></span>
                     <span class="skeleton bar" [style.width.%]="width + 20"></span>
                   </div>
                 }
                 <div class="cats-foot">
-                  <span class="skeleton"></span>
+                  <span class="skeleton pill-box"></span>
                   <div class="tools">
-                    <span class="skeleton"></span>
-                    <span class="skeleton"></span>
+                    <span class="skeleton pill-box"></span>
+                    <span class="skeleton pill-box"></span>
                   </div>
                 </div>
               </div>
@@ -547,72 +438,72 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
         @case ('review') {
           <div class="review">
             <div class="review-head">
-              <span class="skeleton line title"></span>
-              <span class="skeleton line sub"></span>
-              <span class="skeleton progress box"></span>
+              <span class="skeleton line" style="width: 200px; height: 20px"></span>
+              <span class="skeleton line" style="width: 150px"></span>
+              <span class="skeleton progress"></span>
             </div>
             <div class="card review-card">
               <span class="skeleton line" style="width: 160px"></span>
-              <span class="skeleton line amount"></span>
-              <span class="skeleton line merchant"></span>
-              <span class="skeleton line raw" style="width: 85%"></span>
+              <span class="skeleton line amount" style="width: 40%; height: 36px"></span>
+              <span class="skeleton line merchant" style="width: 60%; height: 20px"></span>
+              <span class="skeleton line" style="width: 85%"></span>
               <span class="skeleton line" style="width: 70%"></span>
               <div class="chips">
                 @for (item of chips; track $index) {
-                  <span class="skeleton"></span>
+                  <span class="skeleton pill-box"></span>
                 }
               </div>
               <span class="skeleton line" style="width: 55%"></span>
-              <span class="skeleton search box"></span>
+              <span class="skeleton pill-box search"></span>
               <div class="review-actions">
-                <span class="skeleton" style="width: 180px; max-width: 45%"></span>
-                <span class="spacer" style="flex: 1"></span>
-                <span class="skeleton" style="width: 84px"></span>
-                <span class="skeleton" style="width: 96px"></span>
+                <span
+                  class="skeleton line"
+                  style="width: 180px; max-width: 45%; margin-right: auto"
+                ></span>
+                <span class="skeleton pill-box" style="width: 84px"></span>
+                <span class="skeleton pill-box" style="width: 96px"></span>
               </div>
             </div>
           </div>
         }
         @case ('import') {
-          <div class="card form import">
+          <div class="card form">
             <span class="skeleton line" style="width: 240px; height: 20px"></span>
             <span class="skeleton line" style="width: 90%"></span>
             <span class="skeleton line" style="width: 60%"></span>
             <div class="drop">
-              <span class="skeleton" style="width: 44px; height: 44px; border-radius: 50%"></span>
+              <span class="skeleton circle"></span>
               <div class="text">
                 <span class="skeleton line" style="width: 220px"></span>
                 <span class="skeleton line" style="width: 320px; max-width: 90%"></span>
               </div>
-              <span class="skeleton" style="width: 130px; height: 36px; border-radius: 8px"></span>
+              <span class="skeleton pill-box" style="width: 132px"></span>
             </div>
             <div class="actions">
               <span class="skeleton line" style="width: 200px; margin-right: auto"></span>
-              <span class="skeleton" style="width: 110px; height: 36px; border-radius: 8px"></span>
-              <span class="skeleton" style="width: 90px; height: 36px; border-radius: 8px"></span>
+              <span class="skeleton pill-box" style="width: 110px"></span>
+              <span class="skeleton pill-box" style="width: 90px"></span>
             </div>
           </div>
         }
         @case ('rules') {
           <div class="stack">
             <div class="rules-actions">
-              <span class="skeleton" style="width: 130px"></span>
-              <span class="skeleton" style="width: 300px; max-width: 100%"></span>
+              <span class="skeleton pill-box" style="width: 130px"></span>
+              <span class="skeleton pill-box" style="width: 300px; max-width: 100%"></span>
             </div>
             <div class="columns">
-              <div class="cats-col">
+              <div class="card">
                 <span class="skeleton line" style="width: 90px; height: 20px"></span>
-                <div class="card cats">
-                  @for (width of categoryWidths; track $index) {
-                    <div class="plain-row">
-                      <span class="skeleton badge"></span>
-                      <span class="skeleton line" [style.width.%]="width"></span>
-                    </div>
-                  }
-                  <span class="skeleton manage box"></span>
-                </div>
+                @for (width of categoryWidths; track $index) {
+                  <div class="plain-row named">
+                    <span class="skeleton circle"></span>
+                    <span class="skeleton line" [style.width.%]="width"></span>
+                  </div>
+                }
+                <span class="skeleton pill-box"></span>
               </div>
-              <div class="card pad">
+              <div class="card">
                 <div class="rules-head">
                   <div class="text">
                     <span class="skeleton line" style="width: 220px; height: 20px"></span>
@@ -626,19 +517,13 @@ export type SkeletonView = 'movements' | 'review' | 'import' | 'rules';
                     <span class="skeleton line" [style.width.px]="width"></span>
                     <span class="opt skeleton line" style="width: 76px"></span>
                     <span class="opt"></span>
-                    <span class="opt" style="display: flex; align-items: center; gap: 8px">
-                      <span class="skeleton badge"></span>
+                    <span class="opt named">
+                      <span class="skeleton circle"></span>
                       <span class="skeleton line" style="width: 70px"></span>
                     </span>
                     <span class="opt skeleton line" style="width: 70px"></span>
-                    <span
-                      class="skeleton"
-                      style="width: 36px; height: 20px; border-radius: 99px"
-                    ></span>
-                    <span
-                      class="skeleton"
-                      style="width: 32px; height: 32px; border-radius: 8px"
-                    ></span>
+                    <span class="skeleton pill-box" style="width: 56px; height: 28px"></span>
+                    <span class="skeleton circle"></span>
                   </div>
                 }
               </div>

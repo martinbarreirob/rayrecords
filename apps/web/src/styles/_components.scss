@@ -1,75 +1,128 @@
 // Reusable classes for what does not need PrimeNG. Contract documented in docs/DESIGN.md.
 
+@use '../app/core/ui/breakpoints' as bp;
+@use '../app/core/ui/surface';
+
 /*
- * Buttons. Control heights come from --control-height (36px on desktop, one touch target on a
- * phone), shared by .btn, .input/.select, .segmented and .btn.icon, so controls in one row always
- * line up. Reusable helpers: .btn.icon (square, as tall as an .input), .btn.sm (compact; 36px on a
- * phone), .btn.sm.icon (square compact) and .segmented.sm (as tall as a .btn.sm). Do not set
- * min-height by hand on a control.
+ * Buttons: pills with no border. The height comes from --control-height (44px), shared by .btn,
+ * .input/.select, .segmented and .btn.icon, so controls in one row always line up; the colour from
+ * --control, which each surface sets (see core/ui/_surface.scss). Helpers: .btn.icon (a circle),
+ * .btn.sm (36px), .btn.sm.icon and .btn.lg. Do not set a height nor a background by hand.
  */
 .btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--control-height);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--line);
+  padding: 0 20px;
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: var(--control);
   color: var(--text);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 500;
-  cursor: pointer;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
   text-decoration: none;
-  transition:
-    background-color 0.12s,
-    border-color 0.12s;
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+
+  > app-icon {
+    font-size: 18px;
+    --icon-stroke: 2;
+  }
+
+  // An icon first takes less room than text. No specificity: `.icon`, `.sm` and the rest win.
+  &:where(:has(> app-icon:first-child):not(.icon)) {
+    padding-left: 16px;
+  }
 
   &:hover:not(:disabled) {
-    background: var(--surface-2);
+    background: var(--control-hover);
     text-decoration: none;
   }
 
+  &:active:not(:disabled) {
+    background: var(--control-press);
+  }
+
   &:disabled {
-    opacity: 0.5;
+    opacity: 0.4;
     cursor: not-allowed;
+  }
+
+  // A button that is on: a pressed filter, an open panel.
+  &:is([aria-pressed='true'], [aria-expanded='true']) {
+    background: var(--tint);
+    color: var(--tint-text);
   }
 
   &.primary {
     background: var(--accent);
-    border-color: var(--accent);
     color: var(--on-accent);
+    font-weight: 600;
 
     &:hover:not(:disabled) {
       background: var(--accent-hover);
-      border-color: var(--accent-hover);
+    }
+
+    &:active:not(:disabled) {
+      background: var(--accent-press);
     }
   }
 
   &.ghost {
     background: transparent;
-    border-color: transparent;
-    color: var(--muted);
+    color: var(--accent-text);
 
     &:hover:not(:disabled) {
-      background: var(--surface-2);
+      background: var(--control);
+    }
+
+    &:active:not(:disabled) {
+      background: var(--control-hover);
+    }
+  }
+
+  &.ghost.icon {
+    color: var(--muted);
+
+    &:hover:not(:disabled),
+    &[aria-expanded='true'] {
+      background: var(--control);
       color: var(--text);
     }
   }
 
   &.danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--danger) 10%, var(--danger-soft));
+    }
+  }
+
+  &.ghost.danger {
+    background: transparent;
     color: var(--danger);
 
     &:hover:not(:disabled) {
       background: var(--danger-soft);
+      color: var(--danger);
     }
   }
 
   &.sm {
-    min-height: 28px;
-    padding: 0 var(--space-3);
-    font-size: var(--text-xs);
+    min-height: var(--control-height-sm);
+    padding: 0 14px;
+  }
+
+  &.lg {
+    min-height: var(--control-height-lg);
+    padding: 0 24px;
   }
 
   &.icon {
@@ -78,7 +131,21 @@
   }
 
   &.icon.sm {
-    width: 28px;
+    width: var(--control-height-sm);
+  }
+
+  &.icon.lg {
+    width: var(--control-height-lg);
+  }
+
+  // Its shortcut or its count, tight to the end of the pill.
+  > .kbd {
+    margin-right: -10px;
+  }
+
+  &.primary > .kbd {
+    background: rgb(0 0 0 / 20%);
+    color: inherit;
   }
 }
 
@@ -89,14 +156,6 @@
   .textarea {
     font-size: max(16px, var(--text-base));
   }
-
-  .btn.sm {
-    min-height: 36px;
-  }
-
-  .btn.icon.sm {
-    width: 36px;
-  }
 }
 
 /* Form fields */
@@ -105,32 +164,230 @@
 .textarea {
   width: 100%;
   min-height: var(--control-height);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line);
+  padding: 0 var(--space-4);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: var(--control);
   color: var(--text);
+  text-overflow: ellipsis;
+  transition: background-color var(--motion-fast);
 
   &::placeholder {
     color: var(--muted);
+    opacity: 1;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--control-hover);
   }
 
   &:focus-visible {
-    outline: none;
-    border-color: var(--accent);
+    outline: 2px solid var(--accent-text);
+    outline-offset: 0;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+// A native select: the chevron of the other fields and, where the browser lets it be styled
+// (`base-select`), a list like any other menu. Elsewhere the list is the system's.
+select:is(.input, .select) {
+  appearance: none;
+  padding-right: 40px;
+  background-image: var(--chevron);
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  cursor: pointer;
+}
+
+@supports (appearance: base-select) {
+  select:is(.input, .select),
+  select:is(.input, .select)::picker(select) {
+    appearance: base-select;
+  }
+
+  select:is(.input, .select) {
+    align-items: center;
+
+    &::picker-icon {
+      display: none;
+    }
+
+    &::picker(select) {
+      @include surface.menu;
+
+      min-width: max(200px, anchor-size(width));
+      max-height: var(--menu-max-height);
+      margin-block: 6px;
+      padding: var(--menu-gap);
+      overflow: auto;
+    }
+
+    option {
+      @include surface.option;
+
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-height: var(--menu-row-height);
+      padding: 0 var(--option-pad);
+      font-size: var(--text-base);
+      cursor: pointer;
+
+      &:is(:hover, :focus-visible) {
+        @include surface.option-on;
+
+        outline: none;
+      }
+
+      // The mark of the chosen one, at the end of its row as in the other menus.
+      &::checkmark {
+        content: '';
+        order: 1;
+        width: 16px;
+        height: 16px;
+        margin-left: auto;
+        background: var(--accent-text);
+        mask: var(--check) center / contain no-repeat;
+      }
+    }
   }
 }
 
 .textarea {
-  padding: var(--space-2) var(--space-3);
+  min-height: 80px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   resize: vertical;
 }
 
 /* A field the screen marks as wrong (`aria-invalid`), the same everywhere. */
-.input[aria-invalid='true'],
-.select[aria-invalid='true'],
-.textarea[aria-invalid='true'] {
-  border-color: var(--danger);
+:is(.input, .select, .textarea)[aria-invalid='true'] {
+  outline: 2px solid var(--danger-solid);
+  outline-offset: 0;
+}
+
+/*
+ * A search box: `<label class="search"><app-icon name="search" /><input class="input" type="search"></label>`,
+ * the magnifier inside the field. The screen sets its width.
+ */
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  > app-icon:first-child,
+  > app-icon:first-of-type {
+    position: absolute;
+    left: 14px;
+    z-index: 1;
+    color: var(--muted);
+    font-size: 18px;
+    pointer-events: none;
+
+    ~ .input {
+      padding-left: 40px;
+    }
+  }
+
+  > .input {
+    appearance: none;
+  }
+}
+
+/*
+ * Checkboxes, radios and switches (native inputs; `role="switch"` for the last). Zero specificity:
+ * a component can still draw its own. PrimeNG hides its own inputs, so they are left alone.
+ */
+:where(input[type='checkbox'], input[type='radio']):where(
+  :not([role='switch'], .p-checkbox-input, .p-toggleswitch-input, .p-radiobutton-input)
+) {
+  position: relative;
+  flex: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 1.75px solid var(--line-strong);
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+}
+
+:where(input[type='radio']) {
+  border-radius: 50%;
+}
+
+:where(
+  input[type='checkbox']:not([role='switch'], .p-checkbox-input, .p-toggleswitch-input):checked
+),
+:where(input[type='radio']:not(.p-radiobutton-input):checked) {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+:where(
+  input[type='checkbox']:not([role='switch'], .p-checkbox-input, .p-toggleswitch-input):checked
+)::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 3.6px;
+  width: 11px;
+  height: 6px;
+  border: solid var(--on-accent);
+  border-width: 0 0 2.2px 2.2px;
+  border-radius: 1px;
+  transform: rotate(-45deg);
+}
+
+:where(input[type='radio']:not(.p-radiobutton-input):checked)::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--on-accent);
+}
+
+:where(input[type='checkbox'], input[type='radio']):where(:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+:where(input[type='checkbox'][role='switch']:not(.p-toggleswitch-input)) {
+  position: relative;
+  flex: none;
+  appearance: none;
+  width: 56px;
+  height: 28px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-4);
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+:where(input[type='checkbox'][role='switch']:not(.p-toggleswitch-input))::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 34px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--knob);
+  transition: transform var(--motion) var(--ease);
+}
+
+:where(input[type='checkbox'][role='switch']:not(.p-toggleswitch-input):checked) {
+  background: var(--accent);
+}
+
+:where(input[type='checkbox'][role='switch']:not(.p-toggleswitch-input):checked)::after {
+  transform: translateX(18px);
 }
 
 /*
@@ -143,19 +400,20 @@
   display: block;
 
   > .input {
-    min-height: 3.25rem;
-    padding-top: 1.15rem;
+    min-height: 56px;
+    padding-top: 18px;
+    border-radius: var(--radius-md);
   }
 
   > .textarea {
-    padding-top: 1.45rem;
+    padding-top: 26px;
   }
 
   > .float-label {
     position: absolute;
-    top: 0.4rem;
-    left: calc(var(--space-3) + 1px);
-    right: var(--space-3);
+    top: 8px;
+    left: var(--space-4);
+    right: var(--space-4);
     overflow: hidden;
     color: var(--muted);
     font-size: var(--text-2xs);
@@ -167,152 +425,175 @@
   }
 
   > :focus ~ .float-label {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-base);
 
-  > span:first-child {
+  > span:first-child,
+  > label:first-child {
     color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 18px;
   }
 }
 
-/* Surfaces */
-.card {
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+/* What is wrong with a field, under it. */
+.field-error {
+  color: var(--danger);
+  font-size: var(--text-sm);
 }
 
+/* Surfaces: a card has no border nor shadow, only its tone. A screen's own box takes `surface.card`. */
+.card {
+  @include surface.card;
+}
+
+/* A choice in a row of them (a category, a filter). On: aria-pressed="true" or .accent. */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-3);
-  border: 1px solid var(--line);
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  padding: 0 14px;
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: var(--control);
   color: var(--text);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
+  font-weight: 500;
+  white-space: nowrap;
 
-  &.accent {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent);
+  &:is(button, a) {
+    cursor: pointer;
+  }
+
+  &:is(button, a):hover {
+    background: var(--control-hover);
+    text-decoration: none;
+  }
+
+  &.accent,
+  &[aria-pressed='true'] {
+    background: var(--tint);
+    color: var(--tint-text);
   }
 }
 
+/* A state. With a tone it carries a dot of that colour; `.bare` leaves it out (a count). */
 .badge {
-  display: inline-block;
-  padding: 1px var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 10px;
   border-radius: var(--radius-pill);
-  background: var(--surface-2);
+  background: var(--control);
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+
+  &:is(.success, .warning, .danger, .dot):not(.bare)::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-left: -1px;
+    border-radius: 50%;
+    background: var(--dot, currentcolor);
+  }
 
   &.accent {
-    background: var(--accent-soft);
-    color: var(--accent);
+    background: var(--tint);
+    color: var(--tint-text);
   }
 
   &.success {
+    --dot: var(--success-solid);
     background: var(--success-soft);
     color: var(--success);
   }
 
   &.warning {
+    --dot: var(--warning-solid);
     background: var(--warning-soft);
     color: var(--warning);
   }
 
   &.danger {
+    --dot: var(--danger-solid);
     background: var(--danger-soft);
     color: var(--danger);
   }
 }
 
 /*
- * Figures side by side in one bordered box, each a small label (dt) over a value (dd): the summary
- * of a product, a movement or a total. Meant for 2 to 4 short figures.
+ * Figures side by side, each a block with a small label (dt) over a value (dd): the summary of a
+ * product, a movement or a total. Meant for 2 to 4 short figures.
  */
 .stat-strip {
   display: flex;
+  gap: 6px;
   margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
 
   > div {
+    @include surface.inset(14px var(--space-4));
+
     flex: 1 1 0;
     min-width: 0;
-    padding: var(--space-3) var(--space-4);
-  }
-
-  > div + div {
-    border-left: 1px solid var(--line-soft);
   }
 
   dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--muted);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
+    line-height: 18px;
   }
 
   dd {
     margin: 2px 0 0;
-    font-size: var(--text-lg);
+    font-size: var(--text-xl);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 26px;
   }
 }
 
 /*
- * `.stat-strip.grid`: the same box with its figures two by two (four figures on a narrow card, or
- * any strip on a phone with `.wrap-phone`). A `.total` cell takes the header colour and a larger
- * value: the figure the others add up to.
+ * `.stat-strip.grid`: the same figures two by two (four figures on a narrow card, or any strip on a
+ * phone with `.wrap-phone`). A `.total` cell is one step stronger: what the others add up to.
  */
-@mixin stat-strip-two-by-two {
+.stat-strip.grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-
-  > div + div {
-    border-left: 0;
-  }
-
-  > div:nth-child(even) {
-    border-left: 1px solid var(--line-soft);
-  }
-
-  > div:nth-child(n + 3) {
-    border-top: 1px solid var(--line-soft);
-  }
-}
-
-.stat-strip.grid {
-  @include stat-strip-two-by-two;
-  overflow: hidden;
 }
 
 @media (width <= 767px) {
   .stat-strip.wrap-phone {
-    @include stat-strip-two-by-two;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-.stat-strip .total {
-  background: var(--surface-2);
+.stat-strip > .total {
+  background: var(--surface-3);
 
   dt {
     color: var(--text);
-    font-weight: 500;
-  }
-
-  dd {
-    font-size: var(--text-xl);
   }
 }
 
@@ -322,12 +603,11 @@
  */
 .sum-list {
   display: grid;
-  gap: var(--space-1);
+  @include surface.inset;
+
+  gap: 6px;
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 
   > div {
     display: flex;
@@ -372,26 +652,23 @@
 }
 
 /*
- * The number of a row as a pill: the real control of the row (keyboard and screen readers) in
- * Tickets, Compras and Caja. Dark while its row is the one shown.
+ * The number of a row: the real control of the row (keyboard and screen readers) in Tickets,
+ * Compras and Caja. It reads as text; the whole row shows which one is open.
  */
 .row-key {
-  padding: 2px var(--space-2);
-  white-space: nowrap;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
+  background: none;
   color: var(--text);
   font: inherit;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
   cursor: pointer;
-
-  &[aria-pressed='true'],
-  &[aria-expanded='true'] {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
 }
 
 /*
@@ -402,8 +679,8 @@
 @media (width <= 767px) {
   .icon-phone {
     flex: none;
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
+    min-width: var(--control-height);
+    min-height: var(--control-height);
     padding-inline: var(--space-2);
 
     > .label {
@@ -422,14 +699,14 @@
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--accent-text);
   font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 500;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    text-decoration-thickness: 2px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   &:disabled {
@@ -443,20 +720,20 @@
  * "Editar", "Eliminar"). The rows are buttons or links; `.danger` tints the destructive one.
  */
 .action-list {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  --radius-option: calc(var(--radius-md) - var(--space-1));
+
+  @include surface.inset(var(--space-1));
 }
 
 .action-row {
+  @include surface.option;
+
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: calc(var(--touch-target) + var(--space-2));
-  padding: 0 var(--space-4);
-  border: 0;
-  background: transparent;
+  min-height: var(--row-height);
+  padding: 0 var(--option-pad);
   color: var(--text);
   font-size: var(--text-base);
   font-weight: 500;
@@ -464,21 +741,24 @@
   text-decoration: none;
   cursor: pointer;
 
-  & + & {
-    border-top: 1px solid var(--line-soft);
+  & + &.danger {
+    @include surface.group;
+  }
+
+  > app-icon {
+    font-size: 20px;
   }
 
   &:hover:not(:disabled) {
-    background: var(--surface-2);
+    @include surface.option-on;
+
     text-decoration: none;
   }
 
   &.danger {
-    color: var(--danger);
+    @include surface.option-danger;
 
-    &:hover:not(:disabled) {
-      background: var(--danger-soft);
-    }
+    color: var(--danger);
   }
 
   &:disabled {
@@ -488,57 +768,117 @@
 }
 
 .kbd {
-  display: inline-block;
-  padding: 1px 6px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--control);
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }
 
-/* View switch (List | Kanban | ...) */
+/* View switch (List | Kanban | ...): a track with the chosen one raised by its tone. */
 .segmented {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
+  flex: none;
+  min-height: var(--control-height);
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
 
   > button,
   > a {
-    /* With its 3 px padding the whole switch is as tall as a button (--control-height). */
-    min-height: calc(var(--control-height) - 6px);
-    padding: 0 var(--space-3);
+    display: inline-flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--muted);
-    font-size: var(--text-sm);
-    cursor: pointer;
+    font-size: var(--text-base);
+    font-weight: 500;
+    white-space: nowrap;
     text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--text);
+    }
 
     &[aria-pressed='true'],
     &.active {
-      background: var(--surface);
+      background: var(--thumb);
       color: var(--text);
-      font-weight: 500;
-      box-shadow: var(--shadow-sm);
     }
   }
 }
 
-/* Compact switch, as tall as a .btn.sm (36px on a phone). */
-.segmented.sm > button {
-  min-height: 22px;
-  padding: 0 var(--space-2);
-  font-size: var(--text-xs);
+/*
+ * The thumb of a switch slides from one choice to the next: it is a single box anchored to the
+ * pressed one, so no screen has to measure anything. Without anchors each choice fills itself.
+ */
+@supports (anchor-scope: all) {
+  .segmented {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --segment;
+
+    > :is([aria-pressed='true'], .active) {
+      background: transparent;
+      anchor-name: --segment;
+    }
+
+    &:has(> :is([aria-pressed='true'], .active))::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: anchor(--segment top) anchor(--segment right) anchor(--segment bottom)
+        anchor(--segment left);
+      border-radius: var(--radius-pill);
+      background: var(--thumb);
+      transition: inset var(--motion-slow) var(--ease);
+    }
+  }
+}
+
+/* Compact switch, as tall as a .btn.sm. */
+@mixin segmented-fill {
+  display: flex;
+
+  > button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--space-2);
+  }
+}
+
+/* As wide as its row, with every option the same width; `fill-phone`, only on a phone. */
+.segmented.fill {
+  @include segmented-fill;
 }
 
 @media (width <= 767px) {
-  .segmented.sm > button {
-    min-height: 30px;
+  .segmented.fill-phone {
+    @include segmented-fill;
+  }
+}
+
+.segmented.sm {
+  min-height: var(--control-height-sm);
+  padding: 3px;
+
+  > button {
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
   }
 }
 
@@ -546,8 +886,10 @@
  * Soft edges for a scrolling box (set by the appScrollFade directive, which turns each edge on
  * only while there is more content that way). It is a mask, so it fades to whatever is behind
  * in either theme: black and transparent here mean "show" and "hide", they are not colors.
- * Registering the lengths lets them animate. A box that shows its scrollbar sets --fade-gutter to
- * --scrollbar-size, and the strip of the bar stays whole.
+ * A box that shows its scrollbar sets --fade-gutter to --scrollbar-size, and the strip of the bar
+ * stays whole. The edges do not animate: a mask that changes paints the whole box again. The
+ * lengths are registered so that they are not inherited: turning an edge on is then a change of the
+ * box alone, not of everything in it.
  */
 @property --fade-top {
   syntax: '<length>';
@@ -559,6 +901,37 @@
   syntax: '<length>';
   inherits: false;
   initial-value: 0px;
+}
+
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* A row that scrolls sideways (`appScrollFade="x"`). */
+.scroll-fade-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
+    transparent
+  );
+
+  &.fade-start {
+    --fade-start: 48px;
+  }
+
+  &.fade-end {
+    --fade-end: 48px;
+  }
 }
 
 .scroll-fade {
@@ -576,9 +949,6 @@
   mask-size:
     calc(100% - var(--fade-gutter, 0px)) 100%,
     var(--fade-gutter, 0px) 100%;
-  transition:
-    --fade-top 0.15s,
-    --fade-bottom 0.15s;
 
   &.fade-top {
     --fade-top: 32px;
@@ -591,15 +961,22 @@
 
 /* Notices and empty states */
 .alert {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  --control: color-mix(in srgb, currentcolor 11%, transparent);
+  --control-hover: color-mix(in srgb, currentcolor 18%, transparent);
+
+  padding: 14px var(--space-4);
+  border-radius: var(--radius-lg);
   background: var(--danger-soft);
   color: var(--danger);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
+
+  > .btn:not(.primary) {
+    color: inherit;
+  }
 
   &.info {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   &.success {
@@ -613,45 +990,111 @@
   }
 }
 
+/* Nothing to show: a sunken plate with what to do about it. */
 .empty {
-  padding: var(--space-5);
-  border: 1.5px dashed var(--line-strong);
+  padding: var(--space-6) var(--space-5);
   border-radius: var(--radius-lg);
+  background: var(--well);
   color: var(--muted);
   text-align: center;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 }
 
-/* Simple tables (for complex ones use p-table, see _primeng.scss) */
+/*
+ * A plain table: quiet labels over a rounded group of rows split by hairlines. On the page the group
+ * is a card, inside a card it is a block (`--rows`, `--rows-radius`). The main lists of a section,
+ * with sorting and columns to choose, use `app-data-table` (core/ui/data-table), on this same look.
+ */
 .table {
+  --cell-height: 44px;
+
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--text-base);
 
   th {
-    padding: var(--space-2) var(--space-3);
-    background: var(--surface-2);
-    border-bottom: 1px solid var(--line-soft);
+    height: var(--table-head-height);
+    padding: 0 10px 4px;
     color: var(--muted);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     font-weight: 500;
     text-align: left;
+    white-space: nowrap;
   }
 
   td {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--line-soft);
+    padding-inline: 10px;
+
+    @include surface.row-pads;
+    @include surface.cell(var(--space-4));
   }
 
-  tbody tr:last-child td {
-    border-bottom: 0;
+  // Nothing over the first row nor against a filled one.
+  :is(thead + tbody, tbody:first-child) tr:first-child td,
+  tbody tr:is(.selected, [aria-selected='true']) td,
+  tbody tr:is(.selected, [aria-selected='true']) + tr td {
+    @include surface.no-rule;
   }
 
-  // Row highlight on hover (only with a real pointer, so it does not stick on touch).
-  @media (hover: hover) {
-    tbody tr:hover td {
-      background: var(--row-hover);
+  tbody {
+    @include surface.on-rows;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: var(--space-4);
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: var(--space-4);
+  }
+
+  tbody:last-child tr:last-child td,
+  tfoot tr:last-child td {
+    --pad-bottom: var(--rows-pad);
+
+    &:first-child {
+      border-bottom-left-radius: var(--rows-radius);
     }
+
+    &:last-child {
+      border-bottom-right-radius: var(--rows-radius);
+    }
+  }
+
+  :is(thead + tbody, tbody:first-child) tr:first-child td {
+    --pad-top: var(--rows-pad);
+
+    &:first-child {
+      border-top-left-radius: var(--rows-radius);
+    }
+
+    &:last-child {
+      border-top-right-radius: var(--rows-radius);
+    }
+  }
+
+  // The highlight fills the row edge to edge and takes the corner of its cell, whatever the row.
+  // Only with a real pointer, so it does not stick on touch.
+  // A `.ruled` table (one whose rows unfold) is not filled, so every hairline stays.
+  @media (hover: hover) {
+    &:where(:not(.ruled)) tbody tr:hover td {
+      background: var(--rows-hover);
+    }
+
+    &:where(:not(.ruled)) tbody tr:hover + tr td {
+      @include surface.no-rule;
+    }
+  }
+
+  tbody tr:is(.selected, [aria-selected='true']) td {
+    background: var(--accent-soft);
+  }
+
+  tfoot td {
+    color: var(--muted);
   }
 
   .num {
@@ -673,59 +1116,280 @@
   }
 }
 
+.hue-grey {
+  --hue: var(--muted);
+  --hue-soft: var(--surface-3);
+  --hue-text: var(--muted);
+}
+
+/* The colour of something, next to its name: `class="hue-dot hue-blue"`. */
+.hue-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--hue-text);
+}
+
+/* How something is doing, before its name: grey, or with `.success`, `.warning` or `.danger`. */
+.state-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+
+  &.success {
+    background: var(--success-solid);
+  }
+
+  &.warning {
+    background: var(--warning-solid);
+  }
+
+  &.danger {
+    background: var(--danger-solid);
+  }
+}
+
+/*
+ * Over the main list of a screen: its search (`--search-width`), its filters, how many rows there are
+ * (`.shown`) and the choice of columns. A phone keeps the search, as wide as it can be, and the filters.
+ */
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+
+  > .search {
+    flex: 0 1 var(--search-width, 360px);
+    min-width: 0;
+  }
+
+  > .shown {
+    white-space: nowrap;
+  }
+
+  @media (width <= 767px) {
+    > .search {
+      flex: 1;
+    }
+
+    > :is(.spacer, .shown) {
+      display: none;
+    }
+  }
+}
+
+/* The fields of `app-filter-menu`: two columns, and the `wide` ones each in a row under a hairline. */
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(200px, 1fr));
+  gap: var(--space-4);
+  padding: var(--card-pad);
+
+  // Also the ones in a component of fields shared by several lists (`display: contents`).
+  .wide {
+    grid-column: 1 / -1;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line);
+  }
+
+  > .wide:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  @media (width <= 767px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    // As many choices as there are, in the width of the phone.
+    .segmented > button {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0 6px;
+      font-size: var(--text-sm);
+      white-space: normal;
+    }
+  }
+}
+
+/* The buttons at the foot of a dialog, at the right; a problem takes a line of its own over them. */
+.dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+
+  > .alert {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  /* What the dialog adds up to, at the left. */
+  > .sum {
+    margin-right: auto;
+    color: var(--muted);
+
+    strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+  }
+
+  /* On a phone, a button under the other. */
+  &.wide {
+    @include bp.below(tablet) {
+      > .btn {
+        width: 100%;
+      }
+
+      > .sum {
+        margin-inline: auto;
+      }
+    }
+  }
+}
+
+/*
+ * What a main table draws for a row where there are no columns (`[appPhoneRow]`): two lines in two
+ * columns, what it is on the left and its figure or state on the right.
+ */
+.ph {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--space-3);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+
+  > :nth-child(even) {
+    justify-self: end;
+  }
+}
+
+.ph-name {
+  min-width: 0;
+  font-weight: 500;
+
+  &:not(.truncate) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+}
+
+.ph-figure {
+  font-weight: 600;
+}
+
+.ph-more {
+  font-size: var(--text-sm);
+}
+
 /* A floating menu (app-dropdown) and its options: used by the pickers of state, priority, icon and colour. */
 .dd-menu {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  padding: var(--menu-gap);
+}
+
+/* A line of text in a menu, over its options or in their place. */
+.dd-note,
+.dd-title {
+  padding: var(--space-2) var(--option-pad);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* The name of a group of options: it starts the group, so the line goes over it. */
+.dd-title {
+  padding-bottom: var(--space-1);
+  font-weight: 500;
+
+  &:not(:first-child) {
+    @include surface.group;
+  }
 }
 
 .dd-opt {
+  @include surface.option;
+
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   width: 100%;
-  min-height: var(--control-height);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
+  min-height: var(--menu-row-height);
+  padding: 0 var(--option-pad);
   color: var(--text);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
+
+  // `.dd-group` starts a group of its own, and so does what destroys something.
+  & + &:is(.dd-group, .danger) {
+    @include surface.group;
+  }
+
+  // An action: the label first and its icon at the end of the row.
+  > app-icon:first-child {
+    order: 1;
+    margin-left: auto;
+  }
+
+  > app-icon {
+    color: var(--muted);
+    font-size: 18px;
+  }
 
   &:hover,
   &:focus-visible {
-    background: var(--row-hover);
+    @include surface.option-on;
+
     outline: none;
+    text-decoration: none;
   }
 
   &[aria-selected='true'] {
-    font-weight: 500;
+    font-weight: 600;
+  }
+
+  &:disabled {
+    background: transparent;
+    color: var(--muted);
+    cursor: default;
+  }
+
+  &.danger {
+    @include surface.option-danger;
+  }
+
+  &.danger,
+  &.danger > app-icon {
+    color: var(--menu-danger);
   }
 }
 
-@media (width <= 767px) {
-  .dd-opt {
-    min-height: var(--touch-target);
-  }
-}
-
-/* A label: small and white with a thin border; only its dot (`.label-dot`) has colour. */
+/* A label: small and quiet; only its dot (`.label-dot`) has colour. */
 .tag-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border: 1px solid var(--line);
+  gap: 5px;
+  min-height: 20px;
+  padding: 0 8px;
   border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: color-mix(in srgb, var(--text) 55%, var(--muted));
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.55;
+  background: var(--control);
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -756,26 +1420,20 @@
   opacity: 0.8;
 
   &:hover {
-    color: var(--accent);
+    color: var(--accent-text);
     opacity: 1;
     text-decoration: none;
   }
 }
 
-/* Loading skeletons: gray blocks with a soft moving shimmer. Built with the shape variants
-   (`.line`, `.title`, `.pill`, `.circle`, `.block`) and sized in width and height by the component's
-   own styles, so they take the same space as the real content and the page does not jump. */
+/* Loading skeletons: grey blocks. Built with the shape variants (`.line`, `.title`, `.pill`, `.circle`,
+   `.block`) and sized in width and height by the component's own styles, so they take the same space
+   as the real content and the page does not jump. The box that holds them moves, not each of them
+   (`skeleton.reveal`, `core/ui/_skeleton.scss`). */
 .skeleton {
   display: block;
   border-radius: var(--radius-sm);
-  background: linear-gradient(
-    90deg,
-    var(--surface-2) 0%,
-    var(--line-soft) 50%,
-    var(--surface-2) 100%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  background: var(--surface-3);
 
   &.line {
     height: 12px;
@@ -804,29 +1462,13 @@
   }
 }
 
-@keyframes skeleton-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-
-  to {
-    background-position: -200% 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
-  }
-}
-
 /* Screen entrance: the routed component is inserted as the sibling that follows the router outlet
    in the scroller, so it is created (and animates) only on navigation, never on data refreshes.
    Compositor-only properties; the global reduced-motion rule in _base.scss shortens it to nothing. */
 main > :not(router-outlet) {
   /* A transform does nothing on an inline box, and a page host is one unless it says otherwise. */
   display: block;
-  animation: screen-in 200ms ease-out;
+  animation: screen-in var(--motion) var(--ease);
 }
 
 /* Sideways, from where the screen lies among its siblings (set by the shell as --nav-shift); with no
@@ -849,52 +1491,19 @@ main > :not(router-outlet) {
 }
 
 /*
- * `.table-scroll.sticky-head`: a box that scrolls a `.table` under a header that stays (from a
- * tablet up). The header row has a fixed height, `--thead-height` (36px unless the screen sets
- * another), so the scrollbar can start under it and run along the rows only; the box paints the
- * header colour and its closing line in the strip above the scrollbar, and since its background
- * stays put while the rows scroll, it always lines up with the sticky header.
- */
-@media (width >= 768px) {
-  .sticky-head {
-    background: linear-gradient(
-      to bottom,
-      var(--surface-2) calc(var(--thead-height, 36px) - 1px),
-      var(--line) calc(var(--thead-height, 36px) - 1px) var(--thead-height, 36px),
-      transparent var(--thead-height, 36px)
-    );
-
-    &::-webkit-scrollbar-track {
-      margin-top: var(--thead-height, 36px);
-    }
-
-    > .table thead th {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      height: var(--thead-height, 36px);
-      /* The header colour of every table (opaque, so the rows pass under it unseen). */
-      background: var(--surface-2);
-    }
-  }
-}
-
-/*
- * A card set inside another surface: what the customer brings to the cart of Ventas (a ticket to
+ * A block set inside a card: what the customer brings to the cart of Ventas (a ticket to
  * exchange, a voucher) and the exchange and vouchers of a ticket in Tickets. Its head is the title
  * (`strong`) with an optional `.inset-card-close` button across, and an `.inset-card-meta` line
  * under both; then notes (`.inset-card-note`, also as an `.alert`), lists and `.inset-card-sums`
  * (label on the left, amount on the right, under a rule).
  */
 .inset-card {
+  @include surface.inset;
+
   display: grid;
   flex: none;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 }
 
 .inset-card-head {
@@ -919,10 +1528,9 @@ main > :not(router-outlet) {
 .btn.inset-card-close {
   grid-row: 1;
   grid-column: 2;
-  width: 28px;
-  min-height: 28px;
-  margin-right: calc(-1 * var(--space-1));
-  font-size: 15px;
+  width: 32px;
+  min-height: 32px;
+  margin: -4px -8px -4px 0;
 }
 
 .inset-card-note {

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { AccountProfile, User } from '@rayrecords/shared';
+import { type AccountProfile, type User, expandSections } from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
@@ -25,6 +25,7 @@ describe('AccountPage server errors (tester)', () => {
     contrast: false,
     role: 'user',
     services: ['personal'],
+    sections: expandSections(['personal']),
     mustChangePassword: false,
   };
 

@@ -1,4 +1,5 @@
 import type { Dashboard, Manufacturer, SalesTotals, StockCategory } from '@rayrecords/shared';
+import { NO_MANUFACTURER } from '../manufacturers/manufacturers-logic';
 import { NO_CATEGORY } from '../stock/stock-logic';
 
 export const PERIODS: readonly { days: number; label: string }[] = [
@@ -158,9 +159,6 @@ export function categoryRows(
   }
   return ranked([...merged].map(([id, row]) => ({ id, ...row })).sort((a, b) => b.value - a.value));
 }
-
-/** Who has no manufacturer on the product, in the sales-by-manufacturer list. */
-export const NO_MANUFACTURER = 'Sin proveedor';
 
 /** Sales by manufacturer, largest first; unknown ids read as none. `id` is `none` for that row. */
 export function manufacturerRows(

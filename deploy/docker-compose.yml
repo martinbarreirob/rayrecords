@@ -36,6 +36,11 @@ services:
       PORT: '3000'
       MONGO_URI: ${MONGO_URI:?Set MONGO_URI in deploy/.env}
       MONGO_DB: ${MONGO_DB:-rayrecords}
+      # Emails of the appointments: without these nothing is sent (see deploy/README.md).
+      MAIL_DRIVER: ${MAIL_DRIVER:-log}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
       # V8 heap below the container limit so the GC acts before the OOM killer does.
       NODE_OPTIONS: --max-old-space-size=192
     # For a Mongo installed on the host: MONGO_URI=mongodb://…@host.docker.internal:27017/rayrecords

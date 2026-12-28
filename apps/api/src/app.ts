@@ -30,6 +30,11 @@ import { restaurantRoutes } from './modules/restaurant/routes';
 import { exportsRoutes } from './modules/exports/routes';
 import { salesRoutes } from './modules/sales/routes';
 import { vouchersRoutes } from './modules/vouchers/routes';
+import { appointmentsRoutes } from './modules/appointments/routes';
+import { bookRoutes } from './modules/appointments/public-routes';
+import { appointmentClientsRoutes } from './modules/appointments/client-routes';
+import { AppointmentMails } from './modules/appointments/mails';
+import { silentMailer, type Mailer } from './mail/mailer';
 import { cashRoutes } from './modules/cash/routes';
 import { stockRoutes } from './modules/stock/routes';
 
@@ -38,16 +43,23 @@ declare module 'fastify' {
     db: Database;
     /** The data of the user making the request (see `db/scope.ts`). */
     data: Collections;
+    appointmentMails: AppointmentMails;
   }
 }
 
 export interface AppOptions {
   config: Pick<Config, 'nodeEnv' | 'logLevel'> &
-    Partial<Pick<Config, 'allowedOrigins' | 'trustProxy'>>;
+    Partial<Pick<Config, 'allowedOrigins' | 'trustProxy' | 'publicUrl'>>;
   database: Database;
+  /** How emails leave; without one, none does. */
+  mailer?: Mailer;
 }
 
-export async function buildApp({ config, database }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({
+  config,
+  database,
+  mailer = silentMailer,
+}: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     // Runs behind a reverse proxy: X-Forwarded-* gives the client IP and protocol, but only when the
     // peer is a trusted proxy (by default loopback and private networks). The client address is
@@ -66,6 +78,10 @@ export async function buildApp({ config, database }: AppOptions): Promise<Fastif
 
   app.decorate('db', database);
   app.decorate('data', scopedCollections());
+  // Emails go out behind the answer; closing waits for the ones on their way.
+  const mails = new AppointmentMails(mailer, config.publicUrl ?? '', app.log);
+  app.decorate('appointmentMails', mails);
+  app.addHook('onClose', () => mails.idle());
   const routeAccess: ClassifiedRoute[] = [];
   app.decorate('routeAccess', routeAccess);
   await app.register(cookie);
@@ -112,6 +128,9 @@ export async function buildApp({ config, database }: AppOptions): Promise<Fastif
       await api.register(dashboardRoutes);
       await api.register(businessRoutes);
       await api.register(restaurantRoutes);
+      await api.register(appointmentsRoutes);
+      await api.register(appointmentClientsRoutes);
+      await api.register(bookRoutes);
       await api.register(exportsRoutes);
     },
     { prefix: '/api' },

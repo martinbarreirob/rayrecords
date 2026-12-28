@@ -1,7 +1,9 @@
 import {
   AUDIT_ACTION_LABELS,
-  SERVICE_LABELS,
+  expandSections,
+  isSectionId,
   isServiceId,
+  sectionsSummary,
   type AuditAction,
   type AuditEvent,
 } from '@rayrecords/shared';
@@ -56,8 +58,6 @@ function valueText(key: string, value: string): string {
   if (key === 'access') return value === 'invite' ? 'enlace de invitación' : 'contraseña temporal';
   if (key === 'source') return value === 'login' ? 'inicio de sesión' : 'cambio de contraseña';
   if (key === 'until') return formatDateTime(value);
-  if (isServiceId(value)) return SERVICE_LABELS[value];
-  if (key === 'services') return value;
   if (key === 'status') return value === 'disabled' ? 'desactivado' : 'activo';
   if (key === 'purpose') return value === 'invite' ? 'invitación' : 'restablecimiento';
   if (key === 'reason') return REASON_LABELS[value] ?? value;
@@ -65,6 +65,12 @@ function valueText(key: string, value: string): string {
   if (key === 'allowWrites') return value === 'true' ? 'sí' : 'no';
   if (key === 'route' || key === 'httpStatus' || key === 'minutes') return value;
   return FIELD_LABELS[value] ?? value;
+}
+
+/** Services and sections in words; an id the app no longer knows shows as it was written. */
+function servicesText(ids: readonly string[]): string {
+  const unknown = ids.filter((id) => !isServiceId(id) && !isSectionId(id));
+  return [...sectionsSummary(expandSections(ids)), ...unknown].join(', ') || 'ninguno';
 }
 
 /** Names of the detail keys. */
@@ -92,8 +98,11 @@ const DETAIL_LABELS: Readonly<Record<string, string>> = {
 export function detailLines(event: AuditEvent): string[] {
   if (!event.details) return [];
   return Object.entries(event.details).map(([key, raw]) => {
-    const values = Array.isArray(raw) ? raw : [String(raw)];
-    const text = values.map((value) => valueText(key, String(value))).join(', ');
+    const values = Array.isArray(raw) ? raw.map(String) : [String(raw)];
+    const text =
+      key === 'services'
+        ? servicesText(values)
+        : values.map((value) => valueText(key, value)).join(', ');
     return `${DETAIL_LABELS[key] ?? key}: ${text}`;
   });
 }

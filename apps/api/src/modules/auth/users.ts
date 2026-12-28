@@ -1,12 +1,13 @@
 import {
   PASSWORD_RULE_LABELS,
-  SERVICE_IDS,
-  effectiveServices,
-  normalizeServices,
+  SECTION_IDS,
+  effectiveSections,
   passwordProblems,
-  servicesProblem,
+  sectionsProblem,
+  servicesOf,
   type PasswordContext,
-  type ServiceId,
+  type SectionId,
+  type StoredAccess,
   type User,
   type UserRole,
 } from '@rayrecords/shared';
@@ -19,42 +20,65 @@ import { hashPassword } from './password';
 
 export type UpsertUserResult = 'created' | 'password-updated';
 
-/** The services an account really has (an admin, or an account without a list, has them all). */
-export const servicesOf = (doc: Pick<UserDoc, 'role' | 'services'>): ServiceId[] =>
-  effectiveServices(doc.role, doc.services);
-
-const sameServices = (a: readonly ServiceId[], b: readonly ServiceId[]) =>
-  a.length === b.length && a.every((id, index) => id === b[index]);
-
-/** The 400 for a `user` left without any service (see `servicesProblem` in shared). */
-export function servicesRequired(): ApiError {
-  return new ApiError(400, 'services_required', 'Un usuario necesita al menos un servicio');
+/** What an account really has, as the API answers it: its sections and the services they make up. */
+export function accessOf(doc: StoredAccess): Pick<User, 'sections' | 'services'> {
+  const sections = effectiveSections(doc);
+  return { sections, services: servicesOf(sections) };
 }
 
-export interface AccessChange {
-  /** The role and the stored list after the change (`undefined`: no list, every service). */
-  next: { role: UserRole; services: ServiceId[] | undefined };
-  changed: { role: boolean; services: boolean };
+/** The 400 for a `user` left without any section (see `sectionsProblem` in shared). */
+export function servicesRequired(): ApiError {
+  return new ApiError(400, 'services_required', 'Un usuario necesita al menos una sección');
 }
 
 /**
- * The role and services `doc` ends up with after `input` (a field left out keeps its value; a list
- * is normalized, see `normalizeServices`), and which of them really change. Throws the 400
- * `services_required` when a `user` would be left without any service.
+ * The fields that store `sections` for an account with `role`; `null` when it takes no list. An admin
+ * with everything has none, so a section added to the app later is theirs too. The services are kept
+ * in step: an earlier version of the app reads only those, and without them it would open everything.
+ */
+export function storedAccess(
+  role: UserRole,
+  sections: readonly SectionId[],
+): Required<Pick<UserDoc, 'sections' | 'services'>> | null {
+  if (role === 'admin' && sections.length === SECTION_IDS.length) return null;
+  return { sections: [...sections], services: servicesOf(sections) };
+}
+
+export interface AccessChange {
+  role: UserRole;
+  /** The sections the account really has after the change. */
+  sections: SectionId[];
+  changed: { role: boolean; sections: boolean };
+  /** What to write for the sections, when they change. */
+  update: { $set: Partial<UserDoc>; $unset: Partial<Record<'sections' | 'services', ''>> };
+}
+
+/**
+ * The role and sections `doc` ends up with after `input` (a field left out keeps its value), and
+ * which of them really change. Throws the 400 `services_required` when a `user` would be left without
+ * any section.
  */
 export function accessChange(
-  doc: Pick<UserDoc, 'role' | 'services'>,
-  input: { role?: UserRole; services?: readonly ServiceId[] },
+  doc: Pick<UserDoc, 'role' | 'sections' | 'services'>,
+  input: { role?: UserRole; sections?: readonly SectionId[] },
 ): AccessChange {
   const role = input.role ?? doc.role ?? 'user';
-  const before = doc.services === undefined ? undefined : normalizeServices(doc.services);
-  const services = input.services === undefined ? before : normalizeServices(input.services);
-  if (servicesProblem(role, services)) throw servicesRequired();
+  const sections = effectiveSections({
+    ...doc,
+    role,
+    ...(input.sections && { sections: input.sections }),
+  });
+  if (sectionsProblem(role, sections)) throw servicesRequired();
+  // Both lists are in canonical order.
+  const changed = sections.join() !== effectiveSections(doc).join();
+  const stored = storedAccess(role, sections);
   return {
-    next: { role, services },
-    changed: {
-      role: role !== (doc.role ?? 'user'),
-      services: services !== undefined && (before === undefined || !sameServices(before, services)),
+    role,
+    sections,
+    changed: { role: role !== (doc.role ?? 'user'), sections: changed },
+    update: {
+      $set: changed && stored ? stored : {},
+      $unset: changed && !stored ? { sections: '', services: '' } : {},
     },
   };
 }
@@ -67,7 +91,7 @@ export function toUser(doc: Omit<UserDoc, 'passwordHash'>): User {
     theme: doc.theme ?? 'light',
     contrast: doc.contrast ?? false,
     role: doc.role ?? 'user',
-    services: servicesOf(doc),
+    ...accessOf(doc),
     mustChangePassword: doc.mustChangePassword ?? false,
     ...(doc.displayName !== undefined && { displayName: doc.displayName }),
     ...(doc.email !== undefined && { email: doc.email }),
@@ -76,13 +100,14 @@ export function toUser(doc: Omit<UserDoc, 'passwordHash'>): User {
 
 /** `user` with only what the API shows of it: a session user carries more (its session, its data). */
 export function publicUser(user: User): User {
-  const { id, username, theme, contrast, role, services, mustChangePassword } = user;
+  const { id, username, theme, contrast, role, sections, services, mustChangePassword } = user;
   return {
     id,
     username,
     theme,
     contrast,
     role,
+    sections,
     services,
     mustChangePassword,
     ...(user.displayName !== undefined && { displayName: user.displayName }),
@@ -121,7 +146,11 @@ export async function upsertUser(
   c: Collections,
   username: string,
   password: string,
-  options: { dataPrefix?: string; allowWeakPassword?: boolean; services?: ServiceId[] } = {},
+  options: {
+    dataPrefix?: string;
+    allowWeakPassword?: boolean;
+    sections?: readonly SectionId[];
+  } = {},
 ): Promise<UpsertUserResult> {
   if (!username.trim()) throw new Error('Username must not be empty');
   // Only the public demo account opts out of the rules (its password is shown on the login).
@@ -129,7 +158,6 @@ export async function upsertUser(
   if (options.dataPrefix !== undefined && !DATA_PREFIX.test(options.dataPrefix)) {
     throw new Error('The data prefix is lowercase letters and numbers and ends with an underscore');
   }
-  const services = options.services && normalizeServices(options.services);
 
   const existing = await c.users.findOne({ username }, { collation: USERNAME_COLLATION });
   if (existing) {
@@ -137,8 +165,9 @@ export async function upsertUser(
       mustChangePassword: false,
       closeSessions: 'all',
     });
-    if (services !== undefined) {
-      await c.users.updateOne({ _id: existing._id }, { $set: { services } });
+    if (options.sections) {
+      const { update } = accessChange(existing, { sections: options.sections });
+      await c.users.updateOne({ _id: existing._id }, update);
     }
     return 'password-updated';
   }
@@ -148,7 +177,7 @@ export async function upsertUser(
     username,
     passwordHash: await hashPassword(password),
     ...(options.dataPrefix !== undefined && { dataPrefix: options.dataPrefix }),
-    ...(services !== undefined && { services }),
+    ...(options.sections && storedAccess('user', options.sections)),
     createdAt: new Date(),
   });
   return 'created';
@@ -195,16 +224,16 @@ export async function storePassword(
 
 /**
  * Changes the role of an existing user (the `set-role` CLI), without touching its password or its
- * sessions. `services`, when given, replaces the stored list in the same step. Like the API, a
- * `user` must end up with at least one service: a stored list that grants none is refused unless
- * `services` replaces it. Returns the effective services of the account afterwards.
+ * sessions. `sections`, when given, replaces the stored list in the same step. Like the API, a
+ * `user` must end up with at least one: a stored list that grants none is refused unless `sections`
+ * replaces it. Returns the sections the account really has afterwards.
  */
 export async function setUserRole(
   c: Collections,
   username: string,
   role: UserRole,
-  options: { services?: readonly ServiceId[] } = {},
-): Promise<ServiceId[]> {
+  options: { sections?: readonly SectionId[] } = {},
+): Promise<SectionId[]> {
   const existing = await c.users.findOne({ username }, { collation: USERNAME_COLLATION });
   if (!existing) throw new Error(`There is no user "${username}".`);
 
@@ -214,20 +243,14 @@ export async function setUserRole(
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     throw new Error(
-      `A user needs at least one service: add --services personal,... ` +
-        `(one or more of ${SERVICE_IDS.join(', ')})`,
+      'A user needs at least one section: add --services personal,management.sales,... ' +
+        '(whole services or single sections)',
     );
   }
-  const { next, changed } = change;
+  const { $set, $unset } = change.update;
   await c.users.updateOne(
     { _id: existing._id },
-    {
-      $set: {
-        role,
-        updatedAt: new Date(),
-        ...(changed.services && { services: next.services }),
-      },
-    },
+    { $set: { role, updatedAt: new Date(), ...$set }, $unset },
   );
-  return servicesOf(next);
+  return change.sections;
 }

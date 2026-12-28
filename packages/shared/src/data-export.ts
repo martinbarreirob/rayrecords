@@ -1,5 +1,5 @@
-import { addDays, isValidDateOnly } from './dates';
-import type { ServiceId } from './services';
+import { MONTH_NAMES, addDays, daysBetween, isValidDateOnly } from './dates';
+import type { SectionId, ServiceId } from './services';
 
 /*
  * The export module, common to every service: what a table looks like, which blocks each service
@@ -59,12 +59,17 @@ export const EXPORT_BLOCK_IDS = [
   'management.vat',
   'management.invoices',
   'management.tickets',
+  'appointments.list',
+  'appointments.services',
+  'appointments.clients',
 ] as const;
 export type ExportBlockId = (typeof EXPORT_BLOCK_IDS)[number];
 
 export interface ExportBlockDef {
   id: ExportBlockId;
   service: ServiceId;
+  /** The section that gives the block: whoever has it may export it, and nobody else. */
+  section: SectionId;
   /** As the screen, the sheet and the PDF section name it. */
   label: string;
   /** The word of the block in a file name: «cierres». */
@@ -80,6 +85,7 @@ export const EXPORT_BLOCKS: readonly ExportBlockDef[] = [
   {
     id: 'management.closes',
     service: 'management',
+    section: 'management.exports',
     label: 'Cierres de caja',
     fileWord: 'cierres',
     hint: 'Un cierre por fila, con todo lo que entró en caja y lo facturado aparte.',
@@ -88,6 +94,7 @@ export const EXPORT_BLOCKS: readonly ExportBlockDef[] = [
   {
     id: 'management.vat',
     service: 'management',
+    section: 'management.exports',
     label: 'Resumen de ventas por IVA',
     fileWord: 'iva',
     hint: 'Por día y tipo: primer y último ticket, base, cuota y total. Sin las facturas.',
@@ -97,6 +104,7 @@ export const EXPORT_BLOCKS: readonly ExportBlockDef[] = [
   {
     id: 'management.invoices',
     service: 'management',
+    section: 'management.exports',
     label: 'Facturas emitidas',
     fileWord: 'facturas',
     hint: 'Una a una, con el cliente; las rectificativas restan.',
@@ -105,9 +113,37 @@ export const EXPORT_BLOCKS: readonly ExportBlockDef[] = [
   {
     id: 'management.tickets',
     service: 'management',
+    section: 'management.exports',
     label: 'Detalle de tickets',
     fileWord: 'tickets',
     hint: 'Cada ticket con su cierre, forma de pago e IVA. Para revisiones.',
+    defaultOn: false,
+  },
+  {
+    id: 'appointments.list',
+    service: 'appointments',
+    section: 'appointments.exports',
+    label: 'Citas',
+    fileWord: 'citas',
+    hint: 'Una por fila, con su cliente, servicio, precio y estado.',
+    defaultOn: true,
+  },
+  {
+    id: 'appointments.services',
+    service: 'appointments',
+    section: 'appointments.exports',
+    label: 'Ingresos por servicio',
+    fileWord: 'servicios',
+    hint: 'Atendidas, faltas y cancelaciones de cada uno, con el precio de las atendidas.',
+    defaultOn: true,
+  },
+  {
+    id: 'appointments.clients',
+    service: 'appointments',
+    section: 'appointments.exports',
+    label: 'Clientes',
+    fileWord: 'clientes',
+    hint: 'Quién tuvo cita en esos días, con su contacto y sus visitas.',
     defaultOn: false,
   },
 ];
@@ -123,9 +159,9 @@ export function exportBlocksOf(service: ServiceId): ExportBlockDef[] {
   return EXPORT_BLOCKS.filter((block) => block.service === service);
 }
 
-/** The services that have something to export. */
-export const EXPORT_SERVICES: readonly ServiceId[] = [
-  ...new Set(EXPORT_BLOCKS.map((block) => block.service)),
+/** The sections that give something to export. */
+export const EXPORT_SECTIONS: readonly SectionId[] = [
+  ...new Set(EXPORT_BLOCKS.map((block) => block.section)),
 ];
 
 /** The word of a service in a file name. */
@@ -133,6 +169,7 @@ export const EXPORT_SERVICE_WORDS: Readonly<Record<ServiceId, string>> = {
   personal: 'personal',
   management: 'gestion',
   restaurant: 'restauracion',
+  appointments: 'citas',
 };
 
 /** The most days one export spans, so it is generated on the spot (longer ones: phase 3). */
@@ -166,18 +203,11 @@ export function exportMonths(from: string, to: string): ExportMonth[] {
   return months;
 }
 
-/** How many days `from` to `to` span, both included. */
-export function exportDays(from: string, to: string): number {
-  return (
-    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
-  );
-}
-
 /** Why the days cannot be exported, or `null`. */
 export function exportPeriodProblem(from: string, to: string): string | null {
   if (!isValidDateOnly(from) || !isValidDateOnly(to)) return 'Las fechas no son válidas';
   if (from > to) return 'La primera fecha va antes que la segunda';
-  if (exportDays(from, to) > MAX_EXPORT_DAYS) return 'Como mucho, un año de una vez';
+  if (daysBetween(from, to) > MAX_EXPORT_DAYS) return 'Como mucho, un año de una vez';
   return null;
 }
 
@@ -268,21 +298,6 @@ export function exportPlan(selection: ExportSelection): ExportPlan {
     : (parts[0]?.path ?? '');
   return { fileName, zip, parts };
 }
-
-const MONTH_NAMES = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-];
 
 export const QUARTER_ORDINALS = ['1.er', '2.º', '3.er', '4.º'];
 

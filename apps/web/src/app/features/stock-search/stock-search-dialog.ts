@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import type { Product } from '@rayrecords/shared';
 import { ApiClient } from '../../core/api/api-client';
+import { AuthStore } from '../../core/auth/auth.store';
+import { IfCan } from '../../core/auth/if-can';
 import { apiErrorMessage } from '../../core/api/errors';
 import { formatCents } from '../../core/format';
 import { highlightSegments, moveSelection } from '../../core/palette/palette-logic';
@@ -18,7 +20,7 @@ import { CartStore } from '../management/sales/cart.store';
  */
 @Component({
   selector: 'app-stock-search-dialog',
-  imports: [Icon],
+  imports: [IfCan, Icon],
   host: { '(document:keydown)': 'onKeydown($event)' },
   styleUrl: '../palette/palette-dialog.scss',
   styles: `
@@ -45,15 +47,11 @@ import { CartStore } from '../management/sales/cart.store';
       opacity: 0.55;
     }
 
-    .row.add {
-      margin-top: var(--space-2);
-      border-top: 1px solid var(--line);
-      border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-    }
-
-    .row.add app-icon {
-      margin-right: var(--space-2);
-      color: var(--accent);
+    .row.add .label {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      color: var(--accent-text);
     }
   `,
   template: `
@@ -67,7 +65,7 @@ import { CartStore } from '../management/sales/cart.store';
           aria-label="Buscar en el stock"
           (mousedown)="keepInputFocus($event)"
         >
-          <div class="search">
+          <div class="query">
             <app-icon name="search" />
             <input
               #field
@@ -99,52 +97,58 @@ import { CartStore } from '../management/sales/cart.store';
           </div>
 
           <div class="results" id="stock-listbox" role="listbox" aria-label="Productos">
-            @for (row of rows(); track row.product.id; let i = $index) {
-              @let product = row.product;
-              <div
-                class="row"
-                role="option"
-                [id]="'stock-option-' + product.id"
-                [class.active]="i === active()"
-                [class.disabled]="!row.sellable"
-                [attr.aria-selected]="i === active()"
-                [attr.aria-disabled]="!row.sellable"
-                (mousemove)="active.set(i)"
-                (click)="pick(product)"
-              >
-                <span class="label">
-                  <b>
-                    @for (part of row.segments; track $index) {
-                      <span [class.hit]="part.match">{{ part.text }}</span>
-                    }
-                  </b>
-                  @if (product.sku) {
-                    <span class="hint"> · {{ product.sku }}</span>
-                  }
-                </span>
-                <span class="meta">
-                  <span>{{ product.openPrice ? 'Libre' : money(product.priceCents) }}</span>
-                  @if (!product.noStock) {
-                    <span [class.out]="product.quantity === 0">
-                      {{ product.quantity === 0 ? 'Agotado' : product.quantity + ' uds.' }}
+            @if (rows().length) {
+              <div class="group" role="presentation">
+                @for (row of rows(); track row.product.id; let i = $index) {
+                  @let product = row.product;
+                  <div
+                    class="row"
+                    role="option"
+                    [id]="'stock-option-' + product.id"
+                    [class.active]="i === active()"
+                    [class.disabled]="!row.sellable"
+                    [attr.aria-selected]="i === active()"
+                    [attr.aria-disabled]="!row.sellable"
+                    (mousemove)="active.set(i)"
+                    (click)="pick(product)"
+                  >
+                    <span class="label">
+                      <b>
+                        @for (part of row.segments; track $index) {
+                          <span [class.hit]="part.match">{{ part.text }}</span>
+                        }
+                      </b>
+                      @if (product.sku) {
+                        <span class="hint"> · {{ product.sku }}</span>
+                      }
                     </span>
-                  }
-                </span>
+                    <span class="meta">
+                      <span>{{ product.openPrice ? 'Libre' : money(product.priceCents) }}</span>
+                      @if (!product.noStock) {
+                        <span [class.out]="product.quantity === 0">
+                          {{ product.quantity === 0 ? 'Agotado' : product.quantity + ' uds.' }}
+                        </span>
+                      }
+                    </span>
+                  </div>
+                }
               </div>
             }
-            <div
-              class="row add"
-              role="option"
-              id="stock-option-add"
-              [class.active]="active() === addIndex()"
-              [attr.aria-selected]="active() === addIndex()"
-              (mousemove)="active.set(addIndex())"
-              (click)="addProduct()"
-            >
-              <span class="label">
-                <app-icon name="plus" />
-                <b>Añadir un producto al stock</b>
-              </span>
+            <div *appIfCan="'/gestion/stock'" class="group" role="presentation">
+              <div
+                class="row add"
+                role="option"
+                id="stock-option-add"
+                [class.active]="active() === addIndex()"
+                [attr.aria-selected]="active() === addIndex()"
+                (mousemove)="active.set(addIndex())"
+                (click)="addProduct()"
+              >
+                <span class="label">
+                  <app-icon name="plus" />
+                  <b>Añadir un producto al stock</b>
+                </span>
+              </div>
             </div>
             <div class="status" [class.error]="!!error()" aria-live="polite">
               {{ statusMessage() }}
@@ -166,6 +170,7 @@ export class StockSearchDialog {
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
   private readonly cart = inject(CartStore);
+  private readonly auth = inject(AuthStore);
 
   private request: Subscription | null = null;
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
@@ -188,9 +193,12 @@ export class StockSearchDialog {
     }));
   });
   protected readonly addIndex = computed(() => this.hits().length);
+  /** Adding a product is done in the stock: the row is only for who has it. */
+  private readonly canAdd = computed(() => this.auth.can('management.stock'));
   protected readonly activeId = computed(() => {
     const hit = this.hits()[this.active()];
-    return hit ? `stock-option-${hit.id}` : 'stock-option-add';
+    if (hit) return `stock-option-${hit.id}`;
+    return this.canAdd() ? 'stock-option-add' : null;
   });
   protected readonly statusMessage = computed(() => {
     if (this.error()) return this.error();
@@ -245,7 +253,7 @@ export class StockSearchDialog {
 
   protected onKeydown(event: KeyboardEvent): void {
     if (!this.service.isOpen() || event.isComposing) return;
-    const count = this.hits().length + 1;
+    const count = this.hits().length + (this.canAdd() ? 1 : 0);
     switch (event.key) {
       case 'Escape':
         event.preventDefault();
@@ -261,7 +269,7 @@ export class StockSearchDialog {
         event.preventDefault();
         const hit = this.hits()[this.active()];
         if (hit) this.pick(hit);
-        else this.addProduct();
+        else if (this.canAdd()) this.addProduct();
         break;
       }
     }

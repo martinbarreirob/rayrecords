@@ -3,7 +3,6 @@ import {
   makeMatcher,
   applyMove,
   columnHue,
-  columnKey,
   createRequest,
   defaultColumn,
   draftCard,
@@ -168,21 +167,6 @@ describe('board-logic: J and K traversal', () => {
     expect(neighbourId(items, columns, 'a', -1)).toBeNull();
     expect(neighbourId(items, columns, 'e', 1)).toBeNull();
     expect(neighbourId([], columns, null, 1)).toBeNull();
-  });
-});
-
-describe('board-logic: column keys', () => {
-  it('converts the name to camelCase without accents or symbols', () => {
-    expect(columnKey('Por hacer', [])).toBe('porHacer');
-    expect(columnKey('En revisión', [])).toBe('enRevision');
-    expect(columnKey('  ¡Listo!  ', [])).toBe('listo');
-  });
-
-  it('avoids repeated keys and keys that do not start with a letter', () => {
-    expect(columnKey('Hecho', ['hecho'])).toBe('hecho2');
-    expect(columnKey('Hecho', ['hecho', 'hecho2'])).toBe('hecho3');
-    expect(columnKey('2026', [])).toBe('col2026');
-    expect(columnKey('???', [])).toBe('col');
   });
 });
 

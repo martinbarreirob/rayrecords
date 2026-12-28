@@ -2,19 +2,18 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  afterNextRender,
   afterRenderEffect,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
-  DEFAULT_TIME_ZONE,
   MAX_GIFT_VOUCHERS,
   MAX_GIFT_VOUCHER_CENTS,
   documentNumberLabel,
@@ -30,6 +29,7 @@ import {
   type Ticket,
   type CreateCompensationVoucher,
   type TicketCustomer,
+  type AppointmentCharge,
 } from '@rayrecords/shared';
 import { TicketCustomerDialog } from '../tickets/ticket-customer-dialog';
 import { BusinessStore } from '../../../core/business/business.store';
@@ -50,12 +50,20 @@ import {
 } from './exchange-logic';
 import { forkJoin } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
+import { IfCan } from '../../../core/auth/if-can';
 import { apiErrorMessage } from '../../../core/api/errors';
-import { centsToField, eurosToCents, formatCents, formatSignedCents } from '../../../core/format';
+import {
+  centsToField,
+  eurosToCents,
+  formatCents,
+  formatDate,
+  formatSignedCents,
+} from '../../../core/format';
 import { NumericInput } from '../../../core/ui/numeric-input';
 import { PageHeader } from '../../../core/ui/page-header';
-import { pageScrollTop } from '../../../core/ui/page-scroll';
+import { trackPointerDrag } from '../../../core/ui/pointer-drag';
 import { ScrollFade } from '../../../core/ui/scroll-fade';
+import { FitViewport } from '../../../core/ui/fit-viewport';
 import { CategoryBadge } from '../../categories/category-badge';
 import { AllCategoryStore } from '../../categories/all-category';
 import { UNCATEGORIZED_LOOK } from '../../categories/uncategorized';
@@ -65,21 +73,20 @@ import { StockSearchService } from '../../../core/stock-search/stock-search.serv
 import { CartStore, type ParkedSale } from './cart.store';
 import {
   FEW_TILES,
+  backOnSale,
   bentoTiles,
   cartRows,
   cartTotal,
   pricedRows,
   stockWithReturns,
   categoryTabs,
-  quantityInCart,
   stepCategory,
   unitsByProduct,
   type CartRow,
-  type TileSize,
 } from './sales-logic';
 import { Icon } from '../../../core/ui/icon';
 import { Toast } from '../../../core/ui/toast';
-import { injectIsPhone, prefersReducedMotion } from '../../../core/ui/viewport';
+import { closeOffPhone, injectIsPhone, prefersReducedMotion } from '../../../core/ui/viewport';
 import { TicketPrinter } from '../../../core/print/ticket-printer';
 
 /** Pixels the finger must travel before a press on the cart bar counts as a drag. */
@@ -87,15 +94,13 @@ const DRAG_SLOP = 6;
 /** Pixels of drag that are enough to open or close the sheet. */
 const DRAG_COMMIT = 60;
 
+/** Cards drawn at once: a long catalogue is drawn as it is scrolled, so every category opens fast. */
+const TILES_STEP = 60;
+/** How far below the edge the next cards are drawn, so nobody sees them arrive. */
+const TILES_AHEAD = '800px';
+
 /** The amounts a gift voucher is usually sold for. */
 const GIFT_VOUCHER_PRESETS = [10_00, 20_00, 30_00, 50_00, 100_00];
-
-const DAY = new Intl.DateTimeFormat('es-ES', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: DEFAULT_TIME_ZONE,
-});
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -111,6 +116,7 @@ function clamp(value: number, min: number, max: number): number {
 @Component({
   selector: 'app-sales-page',
   imports: [
+    IfCan,
     Toast,
     Icon,
     NumericInput,
@@ -126,11 +132,8 @@ function clamp(value: number, min: number, max: number): number {
     CompensationVoucherDialog,
     AmountDialog,
   ],
-  host: {
-    class: 'page',
-    '[style.--sales-top]': 'top() + "px"',
-    '(window:resize)': 'measure()',
-  },
+  hostDirectives: [FitViewport],
+  host: { class: 'page', '(window:resize)': 'measureStrip()' },
   // The cart goes first: the phone rules for it are in the page file and must come later.
   styleUrls: ['./sales-cart.scss', './sales-page.scss'],
   template: `
@@ -142,24 +145,24 @@ function clamp(value: number, min: number, max: number): number {
     >
       <button
         type="button"
-        class="btn compensation"
+        class="btn icon-phone"
         aria-label="Generar vale"
         title="Un vale para el cliente sin cobrar nada"
         (click)="openCompensation()"
       >
         <app-icon name="ticket" />
-        <span class="compensation-label">Generar vale</span>
+        <span class="label">Generar vale</span>
       </button>
       <button
         type="button"
-        class="btn compensation gift-voucher"
+        class="btn icon-phone"
         aria-label="Cheque regalo"
         [title]="giftVoucherBlock() || 'Vende un vale pagado por adelantado, para regalar'"
         [disabled]="!!giftVoucherBlock() || saving()"
         (click)="giftVoucherOpen.set(true)"
       >
         <app-icon name="gift" />
-        <span class="compensation-label">Cheque regalo</span>
+        <span class="label">Cheque regalo</span>
       </button>
       <app-add-button
         label="Buscar producto"
@@ -192,6 +195,7 @@ function clamp(value: number, min: number, max: number): number {
                 }
               </span>
               <a
+                *appIfCan="'/gestion/tickets'"
                 class="see-ticket"
                 routerLink="/gestion/tickets"
                 [queryParams]="{ ticket: last.id }"
@@ -204,16 +208,22 @@ function clamp(value: number, min: number, max: number): number {
           }
         </app-toast>
         <nav class="categories" aria-label="Categorías">
-          <div #strip class="cat-strip" role="group" aria-label="Elegir categoría">
+          <div
+            #strip
+            class="cat-strip"
+            appScrollFade="x"
+            role="group"
+            aria-label="Elegir categoría"
+          >
             @for (tab of tabs(); track tab.id) {
               <button
                 type="button"
-                class="cat"
+                class="chip cat"
                 [attr.data-cat]="tab.id"
                 [attr.aria-pressed]="category() === tab.id"
                 (click)="pick(tab.id)"
               >
-                <app-category-badge [look]="tab.look ?? tab.category ?? uncategorized" />
+                <app-category-badge size="md" [look]="tab.look ?? tab.category ?? uncategorized" />
                 {{ tab.label }}
               </button>
             }
@@ -241,70 +251,69 @@ function clamp(value: number, min: number, max: number): number {
         <div class="tiles" appScrollFade [attr.aria-busy]="loading()">
           @if (loading() && !products().length) {
             <p class="sr-only" role="status">Cargando productos…</p>
-            <ul class="bento skel-in" aria-hidden="true">
+            <ul class="bento ghosts" aria-hidden="true">
               @for (size of ghostTiles; track $index) {
                 <li class="skeleton ghost-tile" [class]="size"></li>
               }
             </ul>
-          } @else if (tiles().length) {
+          } @else if (cards().length) {
             <!-- A new list per category, so each switch plays the enter animation. -->
             @for (key of [category()]; track key) {
               <ul class="bento swap" [class.few]="few()" [attr.data-from]="from()">
-                @for (tile of tiles(); track tile.product.id) {
-                  @let size = tileSize(tile.size);
+                @for (card of cards(); track card.product.id) {
+                  @let count = inCart().get(card.product.id) ?? 0;
+                  @let free = card.units > count;
                   <li
                     class="tile"
-                    [class]="size"
-                    [class.out]="unitsOnSale(tile.product) === 0"
-                    [class.dragging]="draggingId() === tile.product.id"
-                    [attr.draggable]="canAdd(tile.product) ? 'true' : null"
-                    (dragstart)="onDragStart($event, tile.product)"
+                    [class.wide]="card.wide"
+                    [class.out]="!card.units"
+                    [class.dragging]="draggingId() === card.product.id"
+                    [attr.draggable]="free ? 'true' : null"
+                    (dragstart)="onDragStart($event, card.product)"
                     (dragend)="onDragEnd()"
                   >
-                    @if (size !== 'normal' || inCart(tile.product.id)) {
-                      <span class="tile-top">
-                        @if (size !== 'normal') {
-                          <span class="badge accent">Más vendido</span>
-                        }
-                        @if (inCart(tile.product.id); as count) {
-                          <span class="badge in-cart">
-                            {{ size === 'normal' ? '× ' + count : count + ' en el carrito' }}
-                          </span>
-                        }
-                      </span>
-                    }
-                    <span class="tile-name">{{ tile.product.name }}</span>
-                    <span class="tile-stock">
-                      @if (unitsOnSale(tile.product) === 0) {
-                        Agotado
-                      } @else if (!tile.product.noStock) {
-                        {{ tile.product.quantity }} en stock
+                    <span class="tile-name">{{ card.product.name }}</span>
+                    <span class="tile-info">
+                      <span class="tile-stock">{{ card.stock }}</span>
+                      @if (card.wide) {
+                        <span class="badge bare">Más vendido</span>
                       }
                     </span>
                     <span class="tile-foot">
-                      <span class="tile-price num">
-                        {{ tile.product.openPrice ? 'Libre' : money(tile.product.priceCents) }}
-                      </span>
-                      <button
-                        type="button"
-                        class="btn sm add"
-                        [class.icon]="!roomy(size)"
-                        [attr.aria-label]="'Añadir ' + tile.product.name + ' al carrito'"
-                        [title]="'Añadir al carrito'"
-                        [disabled]="!canAdd(tile.product)"
-                        (click)="add(tile.product)"
-                      >
-                        <app-icon name="plus" />
-                        @if (roomy(size)) {
-                          Añadir
+                      <span class="tile-price num">{{ card.price }}</span>
+                      <span class="tile-add">
+                        <button
+                          type="button"
+                          class="btn sm add"
+                          title="Añadir al carrito"
+                          [class.icon]="!card.roomy"
+                          [attr.aria-label]="'Añadir ' + card.product.name + ' al carrito'"
+                          [disabled]="!free"
+                          (click)="add(card.product)"
+                        >
+                          <app-icon name="plus" />
+                          @if (card.roomy) {
+                            Añadir
+                          }
+                        </button>
+                        @if (count) {
+                          <span
+                            class="badge success bare in-cart"
+                            [title]="count + ' en el carrito'"
+                          >
+                            × {{ count }}
+                          </span>
                         }
-                      </button>
+                      </span>
                     </span>
                   </li>
                 }
+                @if (tiles().length > drawn()) {
+                  <li #more class="more" aria-hidden="true"></li>
+                }
               </ul>
             }
-          } @else if (!products().length) {
+          } @else if (!shelf().length) {
             <p class="empty">
               Todavía no hay productos. Añádelos en la sección «Stock» para poder venderlos.
             </p>
@@ -322,8 +331,6 @@ function clamp(value: number, min: number, max: number): number {
         class="cart"
         aria-labelledby="cart-title"
         [class.sheet-open]="sheetOpen()"
-        [class.sheet-dragging]="dragging()"
-        [style.--sheet-drag]="dragOffset() + 'px'"
         [class.drop-ready]="draggingId() !== null"
         [class.drop-over]="over()"
         (keydown.escape)="onEscape()"
@@ -342,9 +349,6 @@ function clamp(value: number, min: number, max: number): number {
             [attr.aria-label]="sheetOpen() ? 'Cerrar el carrito' : 'Abrir el carrito'"
             (click)="onToggleClick()"
             (pointerdown)="onGripDown($event)"
-            (pointermove)="onGripMove($event)"
-            (pointerup)="onGripUp()"
-            (pointercancel)="onGripCancel()"
           >
             <span class="sheet-grip" aria-hidden="true"></span>
             <span class="sheet-summary">
@@ -362,7 +366,7 @@ function clamp(value: number, min: number, max: number): number {
           }
           <button
             type="button"
-            class="btn sm primary redeem"
+            class="btn sm redeem"
             title="Un ticket, un ticket regalo o un vale que trae el cliente"
             [disabled]="saving()"
             (click)="openRedeem('')"
@@ -418,7 +422,7 @@ function clamp(value: number, min: number, max: number): number {
                     caso especial.
                   </p>
                 }
-                <p class="pick-hint muted">
+                <p class="muted">
                   {{
                     rectifying()
                       ? 'Marca lo que se quita del ticket.'
@@ -432,7 +436,6 @@ function clamp(value: number, min: number, max: number): number {
                     <li class="return" [class.on]="!!choice" [class.done]="left === 0">
                       <input
                         type="checkbox"
-                        class="return-check"
                         [attr.aria-label]="(rectifying() ? 'Quitar ' : 'Devolver ') + line.name"
                         [disabled]="left === 0 || saving()"
                         [checked]="!!choice"
@@ -457,7 +460,7 @@ function clamp(value: number, min: number, max: number): number {
                         <div class="return-options">
                           @if (left > 1) {
                             <span
-                              class="stepper mini"
+                              class="stepper"
                               role="group"
                               [attr.aria-label]="'Unidades de ' + line.name + ' que devuelve'"
                             >
@@ -487,7 +490,7 @@ function clamp(value: number, min: number, max: number): number {
                             </span>
                           }
                           <span
-                            class="segmented seg"
+                            class="segmented sm"
                             role="group"
                             [attr.aria-label]="'Estado de ' + line.name"
                           >
@@ -522,6 +525,26 @@ function clamp(value: number, min: number, max: number): number {
                     </li>
                   }
                 </ul>
+              </section>
+            }
+
+            @if (cart.appointment(); as appointment) {
+              <section class="inset-card" aria-label="Cita que se cobra">
+                <header class="inset-card-head">
+                  <strong>Cita de {{ appointment.name }}</strong>
+                  <button
+                    type="button"
+                    class="btn ghost icon inset-card-close"
+                    aria-label="No cobrar la cita"
+                    [disabled]="saving()"
+                    (click)="cart.appointment.set(null)"
+                  >
+                    <app-icon name="x" />
+                  </button>
+                  <span class="inset-card-meta muted">
+                    {{ appointment.serviceName }} · quedará como atendida
+                  </span>
+                </header>
               </section>
             }
 
@@ -625,7 +648,7 @@ function clamp(value: number, min: number, max: number): number {
                     <span class="line-total num">{{ money(row.totalCents) }}</span>
                     <button
                       type="button"
-                      class="btn ghost icon danger line-remove"
+                      class="btn ghost icon sm line-remove"
                       title="Quitar"
                       [attr.aria-label]="'Quitar ' + row.name + ' del carrito'"
                       (click)="cart.remove(row.productId)"
@@ -643,7 +666,7 @@ function clamp(value: number, min: number, max: number): number {
                     <span class="line-total num">{{ money(cents) }}</span>
                     <button
                       type="button"
-                      class="btn ghost icon danger line-remove"
+                      class="btn ghost icon sm line-remove"
                       title="Quitar"
                       [attr.aria-label]="'Quitar el cheque regalo de ' + money(cents)"
                       (click)="cart.removeGiftVoucher($index)"
@@ -664,45 +687,40 @@ function clamp(value: number, min: number, max: number): number {
 
             <div class="tail">
               @if (exchange() || voucherUse() || rectifying()) {
-                <dl class="breakdown">
+                <dl class="sum-list">
                   <div>
-                    <dt class="muted">{{ rectifying() ? 'Se añade' : 'Nuevo' }}</dt>
+                    <dt>{{ rectifying() ? 'Se añade' : 'Nuevo' }}</dt>
                     <dd class="num">{{ money(total().totalCents) }}</dd>
                   </div>
                   @if (exchange()) {
                     <div>
-                      <dt class="muted">{{ rectifying() ? 'Se quita' : 'Devuelto' }}</dt>
+                      <dt>{{ rectifying() ? 'Se quita' : 'Devuelto' }}</dt>
                       <dd class="num">−{{ money(returned()) }}</dd>
                     </div>
                   }
                   @if (voucherUse()) {
                     <div>
-                      <dt class="muted">Vale {{ voucher()?.code }}</dt>
+                      <dt>Vale {{ voucher()?.code }}</dt>
                       <dd class="num">−{{ money(voucherUse()) }}</dd>
                     </div>
                   }
                   @if (giftVouchersCents()) {
                     <div>
-                      <dt class="muted">Cheques regalo</dt>
+                      <dt>Cheques regalo</dt>
                       <dd class="num">{{ money(giftVouchersCents()) }}</dd>
                     </div>
                   }
                 </dl>
               }
               @if (balance().owedCents && !rectifying()) {
-                <p class="alert info owed" role="status">
+                <p class="alert info" role="status">
                   Quedan <strong class="num">{{ money(balance().owedCents) }}</strong> a favor del
                   cliente: se imprimen en un vale.
                 </p>
               }
               <div class="links">
                 @if (hasSale()) {
-                  <button
-                    type="button"
-                    class="link danger"
-                    [disabled]="saving()"
-                    (click)="clearCart()"
-                  >
+                  <button type="button" class="link" [disabled]="saving()" (click)="clearCart()">
                     Vaciar carrito
                   </button>
                 }
@@ -746,7 +764,7 @@ function clamp(value: number, min: number, max: number): number {
               <!-- With the data saved it looks filled and carries a pencil: it opens them to see or edit. -->
               <button
                 type="button"
-                class="btn opt invoice"
+                class="btn lg opt"
                 [class.filled]="!!customer()"
                 [title]="
                   customer()
@@ -766,7 +784,7 @@ function clamp(value: number, min: number, max: number): number {
               </button>
               <button
                 type="button"
-                class="btn opt"
+                class="btn lg opt"
                 title="Imprime además una copia sin precios para regalar"
                 [attr.aria-pressed]="giftOn()"
                 [disabled]="saving()"
@@ -781,68 +799,71 @@ function clamp(value: number, min: number, max: number): number {
       </aside>
     </div>
 
-    <app-redeem-dialog
-      [open]="redeemOpen()"
-      [lookup]="redeemLookup()"
-      (ticketLoaded)="loadTicket($event)"
-      (voucherLoaded)="loadVoucher($event)"
-      (closed)="redeemOpen.set(false)"
-    />
+    <!-- Fetched once the till is on screen, made when the first of them opens. -->
+    @defer (when asking(); prefetch on idle) {
+      <app-redeem-dialog
+        [open]="redeemOpen()"
+        [lookup]="redeemLookup()"
+        (ticketLoaded)="loadTicket($event)"
+        (voucherLoaded)="loadVoucher($event)"
+        (closed)="redeemOpen.set(false)"
+      />
 
-    <app-payment-dialog
-      [open]="paymentOpen()"
-      [dueCents]="abs(dueCents())"
-      [refund]="dueCents() < 0"
-      [busy]="saving()"
-      (paid)="generateTicket($event)"
-      (closed)="paymentOpen.set(false)"
-    />
+      <app-payment-dialog
+        [open]="paymentOpen()"
+        [dueCents]="abs(dueCents())"
+        [refund]="dueCents() < 0"
+        [busy]="saving()"
+        (paid)="generateTicket($event)"
+        (closed)="paymentOpen.set(false)"
+      />
 
-    <app-gift-dialog
-      [open]="giftOpen()"
-      [rows]="rows()"
-      [on]="wantsGift()"
-      (added)="setGift(true)"
-      (removed)="setGift(false)"
-      (closed)="giftOpen.set(false)"
-    />
+      <app-gift-dialog
+        [open]="giftOpen()"
+        [rows]="rows()"
+        [on]="wantsGift()"
+        (added)="setGift(true)"
+        (removed)="setGift(false)"
+        (closed)="giftOpen.set(false)"
+      />
 
-    <app-ticket-customer-dialog
-      [open]="customerOpen()"
-      [customer]="customer()"
-      [removable]="!!customer()"
-      (confirmed)="setCustomer($event)"
-      (removed)="setCustomer(null)"
-      (closed)="customerOpen.set(false)"
-    />
+      <app-ticket-customer-dialog
+        [open]="customerOpen()"
+        [customer]="customer()"
+        [removable]="!!customer()"
+        (confirmed)="setCustomer($event)"
+        (removed)="setCustomer(null)"
+        (closed)="customerOpen.set(false)"
+      />
 
-    <app-compensation-voucher-dialog
-      [open]="compensationOpen()"
-      [saving]="compensationSaving()"
-      [error]="compensationError()"
-      (confirmed)="createCompensation($event)"
-      (closed)="compensationOpen.set(false)"
-    />
+      <app-compensation-voucher-dialog
+        [open]="compensationOpen()"
+        [saving]="compensationSaving()"
+        [error]="compensationError()"
+        (confirmed)="createCompensation($event)"
+        (closed)="compensationOpen.set(false)"
+      />
 
-    <app-amount-dialog
-      heading="Cheque regalo"
-      hint="El cliente lo paga ahora y quien lo reciba lo gasta cuando quiera, de una vez o por partes. Se imprime con su código y su caducidad; el IVA se aplica al gastarlo."
-      [open]="giftVoucherOpen()"
-      [presets]="giftVoucherPresets"
-      [maxCents]="maxGiftVoucherCents"
-      (confirmed)="addGiftVoucher($event)"
-      (closed)="giftVoucherOpen.set(false)"
-    />
+      <app-amount-dialog
+        heading="Cheque regalo"
+        hint="El cliente lo paga ahora y quien lo reciba lo gasta cuando quiera, de una vez o por partes. Se imprime con su código y su caducidad; el IVA se aplica al gastarlo."
+        [open]="giftVoucherOpen()"
+        [presets]="giftVoucherPresets"
+        [maxCents]="maxGiftVoucherCents"
+        (confirmed)="addGiftVoucher($event)"
+        (closed)="giftVoucherOpen.set(false)"
+      />
 
-    <app-amount-dialog
-      label="Precio por unidad (€)"
-      hint="Este producto se vende al precio que escribas, con el IVA incluido."
-      [heading]="cart.asking()?.name ?? ''"
-      [open]="!!cart.asking()"
-      [startCents]="cart.asking()?.priceCents ?? 0"
-      (confirmed)="cart.addPriced($event)"
-      (closed)="cart.asking.set(null)"
-    />
+      <app-amount-dialog
+        label="Precio por unidad (€)"
+        hint="Este producto se vende al precio que escribas, con el IVA incluido."
+        [heading]="cart.asking()?.name ?? ''"
+        [open]="!!cart.asking()"
+        [startCents]="cart.asking()?.priceCents ?? 0"
+        (confirmed)="cart.addPriced($event)"
+        (closed)="cart.asking.set(null)"
+      />
+    }
   `,
 })
 export class SalesPage {
@@ -869,6 +890,8 @@ export class SalesPage {
   readonly cambio = input<string>();
   /** Query parameter: the number of a ticket to rectify (the «Rectificar» of Tickets links here). */
   readonly rectificar = input<string>();
+  /** The id of the appointment to charge, sent from the agenda. */
+  readonly cita = input<string>();
   /** The loaded ticket is being rectified: the sale makes a rectifying invoice of it. */
   protected readonly rectifying = this.cart.rectifying;
   /** While rectifying: the unit prices the cashier corrected, by product. */
@@ -879,12 +902,12 @@ export class SalesPage {
   protected readonly stockSearch = inject(StockSearchService);
 
   protected readonly money = formatCents;
+  protected readonly day = formatDate;
   protected readonly signed = formatSignedCents;
   protected readonly field = centsToField;
   protected readonly abs = Math.abs;
   protected readonly numberLabel = ticketNumberLabel;
   protected readonly unitsLeft = unitsLeft;
-  protected readonly unitsOnSale = unitsOnSale;
   /** «Cheque regalo»: vouchers sold for money, each with its amount. */
   protected readonly giftVouchers = this.cart.giftVouchers;
   protected readonly giftVoucherOpen = signal(false);
@@ -902,19 +925,24 @@ export class SalesPage {
     'normal',
   ];
 
-  /** What the page has above it: the layout fills exactly the rest of the window. */
-  protected readonly top = signal(0);
-
   // Data
   /** The stock as the server gave it. */
   private readonly stock = signal<Product[]>([]);
   /** What the till sells from: with the units given back to the shelf free to sell again. */
   protected readonly products = computed(() =>
-    stockWithReturns(this.stock(), this.exchange()?.returns ?? []),
+    stockWithReturns(
+      // A rectification corrects what was sold, also of a product that is off sale now.
+      this.rectifying() ? this.stock().map(backOnSale) : this.stock(),
+      this.exchange()?.returns ?? [],
+    ),
   );
+  /** What the cards offer: without the products that are off sale. */
+  protected readonly shelf = computed(() => this.products().filter((product) => !product.inactive));
   private readonly categories = signal<StockCategory[]>([]);
   private readonly sales = signal<ProductSales[]>([]);
   protected readonly loading = signal(true);
+  /** The appointment to charge, until the stock is there to ring it up. */
+  private readonly toCharge = signal<AppointmentCharge | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   /**
@@ -940,6 +968,17 @@ export class SalesPage {
     | { kind: 'voucher'; code: string; amountCents: number }
     | null
   >(null);
+  /** Some dialog is open: the first time, they are made. */
+  protected readonly asking = computed(
+    () =>
+      this.redeemOpen() ||
+      this.paymentOpen() ||
+      this.giftOpen() ||
+      this.customerOpen() ||
+      this.compensationOpen() ||
+      this.giftVoucherOpen() ||
+      !!this.cart.asking(),
+  );
   /** The dialog that makes a compensation voucher, and how its creation is going. */
   protected readonly compensationOpen = signal(false);
   protected readonly compensationSaving = signal(false);
@@ -953,13 +992,36 @@ export class SalesPage {
 
   private readonly allCategory = inject(AllCategoryStore);
   protected readonly tabs = computed(() =>
-    categoryTabs(this.categories(), this.products(), this.allCategory.look()),
+    categoryTabs(this.categories(), this.shelf(), this.allCategory.look()),
   );
   protected readonly tiles = computed(() =>
-    bentoTiles(this.products(), unitsByProduct(this.sales()), this.category()),
+    bentoTiles(this.shelf(), unitsByProduct(this.sales()), this.category()),
   );
   /** One or two products: they get the room of three columns instead of a lone small card. */
   protected readonly few = computed(() => this.tiles().length <= FEW_TILES);
+  /** How many cards are on the page; each category starts over. */
+  protected readonly drawn = linkedSignal({ source: this.category, computation: () => TILES_STEP });
+  private readonly more = viewChild<ElementRef<HTMLElement>>('more');
+  /** The cards as they are drawn. On a phone every one has the same size, whatever its sales. */
+  protected readonly cards = computed(() => {
+    const phone = this.phone();
+    const few = this.few();
+    return this.tiles()
+      .slice(0, this.drawn())
+      .map(({ product, size }) => {
+        const units = unitsOnSale(product);
+        const wide = !phone && size === 'wide';
+        return {
+          product,
+          units,
+          wide,
+          /** Room for the word «Añadir». */
+          roomy: wide || (few && !phone),
+          stock: !units ? 'Agotado' : product.noStock ? '' : `${product.quantity} en stock`,
+          price: product.openPrice ? 'Libre' : formatCents(product.priceCents),
+        };
+      });
+  });
   protected readonly rows = computed(() =>
     pricedRows(
       cartRows(this.cart.lines(), this.products()),
@@ -967,6 +1029,10 @@ export class SalesPage {
     ),
   );
   protected readonly total = computed(() => cartTotal(this.rows()));
+  /** Units in the cart, by product. */
+  protected readonly inCart = computed(
+    () => new Map(this.rows().map((row) => [row.productId, row.quantity])),
+  );
   /** What the gift vouchers cost: paid in the till, but outside the goods a voucher can pay. */
   protected readonly giftVouchersCents = computed(() =>
     this.giftVouchers().reduce((sum, cents) => sum + cents, 0),
@@ -1004,6 +1070,7 @@ export class SalesPage {
       !!this.loaded() ||
       !!this.voucher() ||
       !!this.customer() ||
+      !!this.cart.appointment() ||
       this.wantsGift(),
   );
   /** The gift copy lists what is taken: with no products there is none to print. */
@@ -1064,9 +1131,6 @@ export class SalesPage {
   // Phone: the cart is a bottom sheet and every card has the same size.
   protected readonly phone = injectIsPhone();
   protected readonly sheetOpen = signal(false);
-  /** While the bar is being dragged: how far the sheet is pulled from where it rests, in pixels. */
-  protected readonly dragOffset = signal(0);
-  protected readonly dragging = signal(false);
   protected readonly summary = computed(() => {
     const units = this.itemCount();
     return units ? `${units} ${units === 1 ? 'artículo' : 'artículos'}` : 'Vacío';
@@ -1074,7 +1138,8 @@ export class SalesPage {
   private readonly sheet = viewChild<ElementRef<HTMLElement>>('sheet');
   private readonly head = viewChild<ElementRef<HTMLElement>>('head');
   private readonly toggle = viewChild<ElementRef<HTMLElement>>('toggle');
-  private gripStart: { y: number; open: boolean } | null = null;
+  /** Stops following the finger that drags the sheet, while there is one. */
+  private stopDrag: (() => void) | undefined;
   private swallowClick = false;
 
   constructor() {
@@ -1108,16 +1173,78 @@ export class SalesPage {
         });
       });
     });
-    // Leaving the phone layout drops the sheet.
+    // An appointment sent from the agenda to be charged; the address forgets it too.
     effect(() => {
-      if (!this.phone()) untracked(() => this.closeSheet());
+      const id = this.cita();
+      if (!id) return;
+      untracked(() => {
+        this.api.appointmentCharge(id).subscribe({
+          next: (charge) => this.toCharge.set(charge),
+          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+        });
+        void this.router.navigate([], {
+          queryParams: { cita: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
     });
-    afterNextRender(() => this.measure());
-    // The categories arrive, or change, after the first measure.
+    effect(() => {
+      const charge = this.toCharge();
+      if (!charge || this.loading()) return;
+      untracked(() => {
+        this.toCharge.set(null);
+        this.chargeAppointment(charge);
+      });
+    });
+    closeOffPhone(this.phone, () => this.closeSheet());
+    inject(DestroyRef).onDestroy(() => this.stopDrag?.());
+    // The end of the drawn cards is near: the next ones.
+    effect((onCleanup) => {
+      const more = this.more()?.nativeElement;
+      this.drawn();
+      if (!more || typeof IntersectionObserver !== 'function') return;
+      const options: IntersectionObserverInit & { scrollMargin: string } = {
+        scrollMargin: TILES_AHEAD,
+      };
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting))
+          this.drawn.update((drawn) => drawn + TILES_STEP);
+      }, options);
+      observer.observe(more);
+      onCleanup(() => observer.disconnect());
+    });
     afterRenderEffect(() => {
       this.tabs();
       this.measureStrip();
     });
+  }
+
+  /** Rings an appointment up as a new sale, at its price; the one on the till is parked meanwhile. */
+  private chargeAppointment(charge: AppointmentCharge): void {
+    const product = this.product(charge.productId);
+    if (!product) {
+      this.error.set(`Lo que «${charge.serviceName}» es en la caja ya no está en el stock`);
+      return;
+    }
+    if (product.inactive) {
+      this.error.set(
+        `«${product.name}» está desactivado en el stock: actívalo para cobrar la cita`,
+      );
+      return;
+    }
+    if (this.hasSale()) {
+      if (this.cart.parked()) {
+        this.error.set('Termina la venta que hay en la caja antes de cobrar la cita');
+        return;
+      }
+      this.park();
+    }
+    this.printed.set(null);
+    this.cart.appointment.set(charge);
+    this.cart.add(product);
+    // A product with a price of its own keeps it; one with an open price takes the appointment's.
+    if (this.cart.asking() && charge.priceCents) this.cart.addPriced(charge.priceCents);
   }
 
   protected openRedeem(lookup: string): void {
@@ -1125,27 +1252,16 @@ export class SalesPage {
     this.redeemOpen.set(true);
   }
 
-  protected day(iso: string): string {
-    return DAY.format(new Date(iso));
-  }
-
   /** The product of a line of the loaded ticket, if it is still in the catalogue. */
   protected product(productId: string): Product | undefined {
     return this.products().find(({ id }) => id === productId);
-  }
-
-  protected measure(): void {
-    const rect = this.host.nativeElement.getBoundingClientRect();
-    // Rounded up, so a zoomed window (fractional header height) never scrolls by a fraction.
-    this.top.set(Math.max(0, Math.ceil(rect.top + pageScrollTop())));
-    this.measureStrip();
   }
 
   /**
    * Compares what the categories need with the whole bar, not with the strip: the strip gets
    * narrower when the arrows appear, and measuring it would make them flicker at the limit.
    */
-  private measureStrip(): void {
+  protected measureStrip(): void {
     const strip = this.strip()?.nativeElement;
     const bar = strip?.parentElement;
     if (!strip || !bar) return;
@@ -1194,13 +1310,9 @@ export class SalesPage {
 
   // Cart
 
-  protected inCart(productId: string): number {
-    return quantityInCart(this.rows(), productId);
-  }
-
   /** There is stock left beyond what the cart already holds. */
   protected canAdd(product: Product): boolean {
-    return unitsOnSale(product) > this.inCart(product.id);
+    return unitsOnSale(product) > (this.inCart().get(product.id) ?? 0);
   }
 
   /** Alt N: starts looking for what to sell. */
@@ -1242,16 +1354,6 @@ export class SalesPage {
       this.strip()?.nativeElement.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
   }
 
-  /** A card with room for the word "Añadir": a wide one, or any when there are few (never on a phone). */
-  protected roomy(size: TileSize): boolean {
-    return !this.phone() && (size !== 'normal' || this.few());
-  }
-
-  /** On a phone every card has the same size, whatever its sales. */
-  protected tileSize(size: TileSize): TileSize {
-    return this.phone() ? 'normal' : size;
-  }
-
   // Bottom sheet (phone)
 
   protected closeSheet(returnFocus = false): void {
@@ -1269,51 +1371,39 @@ export class SalesPage {
     this.sheetOpen.update((open) => !open);
   }
 
+  /**
+   * The sheet follows the finger between its two resting places: closed, with only the bar showing,
+   * and open. It is measured once and moved straight on its element, so a drag draws nothing else.
+   */
   protected onGripDown(event: PointerEvent): void {
-    if (!this.phone()) return;
-    this.gripStart = { y: event.clientY, open: this.sheetOpen() };
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-  }
-
-  protected onGripMove(event: PointerEvent): void {
-    const start = this.gripStart;
-    if (!start) return;
-    const delta = event.clientY - start.y;
-    if (!this.dragging() && Math.abs(delta) < DRAG_SLOP) return;
-    this.dragging.set(true);
-    // The sheet can only travel between its two resting places.
-    const travel = this.sheetTravel();
-    this.dragOffset.set(start.open ? clamp(delta, 0, travel) : clamp(delta, -travel, 0));
-  }
-
-  protected onGripUp(): void {
-    const start = this.gripStart;
-    this.gripStart = null;
-    if (!start || !this.dragging()) return;
-    const moved = Math.abs(this.dragOffset());
-    // Pulled far enough: it goes to the other state; otherwise it springs back.
-    if (moved > Math.min(DRAG_COMMIT, this.sheetTravel() / 3)) this.sheetOpen.set(!start.open);
-    this.endDrag();
-  }
-
-  protected onGripCancel(): void {
-    this.gripStart = null;
-    this.endDrag();
-  }
-
-  private endDrag(): void {
-    this.dragging.set(false);
-    this.dragOffset.set(0);
-    // The click that follows the release comes before any timer.
-    this.swallowClick = true;
-    setTimeout(() => (this.swallowClick = false));
-  }
-
-  /** How far the sheet moves between closed (only the bar) and open. */
-  private sheetTravel(): number {
-    const sheet = this.sheet()?.nativeElement.offsetHeight ?? 0;
-    const bar = this.head()?.nativeElement.offsetHeight ?? 0;
-    return Math.max(0, sheet - bar);
+    const sheet = this.sheet()?.nativeElement;
+    if (!this.phone() || !sheet) return;
+    const open = this.sheetOpen();
+    const travel = Math.max(0, sheet.offsetHeight - (this.head()?.nativeElement.offsetHeight ?? 0));
+    let dragging = false;
+    let offset = 0;
+    this.stopDrag?.();
+    this.stopDrag = trackPointerDrag({
+      move: ({ clientY }) => {
+        const delta = clientY - event.clientY;
+        if (!dragging && Math.abs(delta) < DRAG_SLOP) return;
+        dragging = true;
+        offset = open ? clamp(delta, 0, travel) : clamp(delta, -travel, 0);
+        sheet.classList.add('sheet-dragging');
+        sheet.style.translate = `0 ${offset}px`;
+      },
+      end: (commit) => {
+        if (!dragging) return;
+        // Pulled far enough: it goes to the other state; otherwise it springs back.
+        if (commit && Math.abs(offset) > Math.min(DRAG_COMMIT, travel / 3))
+          this.sheetOpen.set(!open);
+        sheet.classList.remove('sheet-dragging');
+        sheet.style.translate = '';
+        // The click that follows the release comes before any timer.
+        this.swallowClick = true;
+        setTimeout(() => (this.swallowClick = false));
+      },
+    });
   }
 
   protected add(product: Product): void {
@@ -1329,7 +1419,7 @@ export class SalesPage {
   protected typeQuantity(row: CartRow, input: HTMLInputElement): void {
     this.setQuantity(row, Number(input.value.trim()));
     // The typed text may have been corrected (letters, more than the stock) to the same number.
-    input.value = String(this.inCart(row.productId));
+    input.value = String(this.inCart().get(row.productId) ?? 0);
   }
 
   // Drag and drop
@@ -1374,7 +1464,7 @@ export class SalesPage {
   private lookUpToRectify(text: string): void {
     const number = ticketNumbersNamed(text);
     if (!number.length) return;
-    this.api.tickets({ number, limit: 2 }).subscribe({
+    this.api.lookUpTickets({ number }).subscribe({
       next: ([ticket, another]) => {
         if (!ticket) {
           this.error.set(`No hay ningún ticket con el número ${text}`);
@@ -1533,6 +1623,7 @@ export class SalesPage {
     this.wantsGift.set(parked.gift);
     this.rectifying.set(parked.rectifying);
     this.prices.set(parked.prices);
+    this.cart.appointment.set(parked.appointment);
     this.printed.set(null);
   }
 
@@ -1547,6 +1638,7 @@ export class SalesPage {
       gift: this.wantsGift(),
       rectifying: this.rectifying(),
       prices: this.prices(),
+      appointment: this.cart.appointment(),
     };
   }
 
@@ -1572,6 +1664,7 @@ export class SalesPage {
     const rectifying = this.rectifying();
     const prices = rectifying ? this.prices() : {};
     const giftVouchers = this.giftVouchers();
+    const appointment = this.cart.appointment();
     // What comes back of the loaded ticket: the returns of an exchange, or what a rectification takes off.
     const given = exchange && {
       ticketId: exchange.ticketId,
@@ -1595,6 +1688,7 @@ export class SalesPage {
           giftVouchers: giftVouchers.map((amountCents) => ({ amountCents })),
         }),
         ...(customer && { customer }),
+        ...(appointment && { appointmentId: appointment.id }),
         // A gift receipt lists what is taken: none without new products.
         ...(this.wantsGift() && rows.length > 0 && { gift: true }),
         ...(given && !rectifying && { exchange: given }),

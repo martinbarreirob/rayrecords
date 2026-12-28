@@ -119,10 +119,10 @@ describe('ListsPage: loading', () => {
 
   /** The tiles on screen, in order, as «name columns x rows». */
   const tiles = (el: HTMLElement) =>
-    [...el.querySelectorAll<HTMLElement>('.mosaic .cell')].map((cell) => {
+    [...el.querySelectorAll<HTMLElement>('app-tile-grid .cell')].map((cell) => {
       const name = cell.querySelector('h2 a')!.textContent!.trim();
       const span = (value: string) => value.split('span ')[1];
-      return `${name} ${span(cell.style.gridColumn)}x${span(cell.style.gridRow)}`;
+      return `${name} ${span(cell.style.gridColumn)}x${span(cell.style.getPropertyValue('--row'))}`;
     });
 
   const press = (cell: HTMLElement, key: string, shiftKey = false) =>
@@ -176,7 +176,7 @@ describe('ListsPage: loading', () => {
     lists$.next([list('Uno'), list('Dos'), list('Tres')]);
     fixture.detectChanges();
     const cell = (name: string) =>
-      [...el.querySelectorAll<HTMLElement>('.mosaic .cell')].find((c) =>
+      [...el.querySelectorAll<HTMLElement>('app-tile-grid .cell')].find((c) =>
         c.textContent!.includes(name),
       )!;
 
@@ -189,7 +189,7 @@ describe('ListsPage: loading', () => {
     el.querySelector<HTMLElement>('.arrange')!.click();
     fixture.detectChanges();
     expect(el.textContent).toContain('Arrastra una tarjeta');
-    expect(el.querySelector('.mosaic')!.classList).toContain('editing');
+    expect(el.querySelector('app-tile-grid .grid')!.classList).toContain('editing');
     expect(cell('Tres').querySelector('.resize')).not.toBeNull();
 
     // An arrow moves the tile one place; Shift and an arrow resize it.
@@ -227,7 +227,7 @@ describe('ListsPage: loading', () => {
     expect(tiles(el)).toEqual(['Uno 2x2', 'Dos 2x2', 'Eventos 1x1', 'Tres 1x1']);
     button('Hecho').click();
     fixture.detectChanges();
-    expect(el.querySelector('.mosaic')!.classList).not.toContain('editing');
+    expect(el.querySelector('app-tile-grid .grid')!.classList).not.toContain('editing');
   });
 
   it('empty is not loading: with no lists the notice shows and not the skeleton', () => {

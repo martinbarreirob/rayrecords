@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
-import { SERVICE_IDS } from '@rayrecords/shared';
+import { SERVICE_IDS, expandSections } from '@rayrecords/shared';
 import { TestBed } from '@angular/core/testing';
 import {
   Router,
@@ -21,6 +21,7 @@ const USER = {
   contrast: false,
   role: 'user' as const,
   services: [...SERVICE_IDS],
+  sections: expandSections([...SERVICE_IDS]),
   mustChangePassword: false,
 };
 

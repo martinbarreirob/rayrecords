@@ -1,27 +1,36 @@
-// RayRecords design tokens. Black and white: pure neutrals, a charcoal accent and a single typeface.
-// Everything else (own components and PrimeNG) is built on these variables.
+// RayRecords design tokens. Everything (own components and PrimeNG) is built on these variables.
+//
+// The look: a page in one tone and cards one step apart from it, with no borders and no shadows;
+// big radii, pill controls, one intense blue for the main action and the current thing, and
+// hairlines to split what lives inside a card.
+//
 // The theme is chosen with `data-theme="light|dark"` on <html> (see core/theme/theme.service.ts),
 // and `data-contrast="high"` adds high contrast on top of either one.
 
 :root {
   --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --text-2xs: 10px;
+  --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
-  --text-base: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
+  --text-base: 15px;
+  --text-lg: 17px; // the title of a card
+  --text-xl: 22px; // the title of a detail or a dialog
   --text-2xl: 28px;
-  --text-3xl: 40px;
+  --text-3xl: 34px; // the title of a screen and the big figures
 
-  --radius-sm: 8px;
-  --radius-control: 6px; // buttons and inputs
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
+  // Concentric: a block inside a card with 12px of padding takes 28 - 12 = 16.
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px; // a block inside a card, a textarea
+  --radius-lg: 20px; // a notice, a note, a small card
+  --radius-xl: 28px; // a card
+  --radius-option: 22px; // half a `--menu-row-height`: the highlight of an option is fully round
+  --radius-menu: 30px; // concentric with its options
+  --radius-dialog: 34px;
   --radius-pill: 999px;
-  // Big containers (the notes canvas, the list cards and tables): the same on every screen.
+  --radius-control: var(--radius-pill); // buttons, inputs, selects
+  // Big containers (cards, tables, the notes canvas): the same on every screen.
   --radius-container: var(--radius-xl);
 
   --space-1: 4px;
@@ -31,45 +40,119 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  --card-pad: 20px;
+  --gap: 16px; // between cards
   // Room the page keeps under its content; a screen that fits the window takes it back.
-  --page-pad-bottom: var(--space-7);
+  --page-pad-bottom: var(--space-6);
 
-  /* Wide and with slim sides, so a laptop screen goes to the content and not to the margins. */
-  --page-max: 1440px;
+  --page-max: 1840px;
+  // From the side bar, or the edge of the window, to the content.
   --page-gutter: 24px;
-  --nav-height: 52px;
-  --control-height: 36px;
+  --control-height: 44px;
+  --control-height-sm: 36px;
+  --control-height-lg: 48px; // the actions next to the title of a screen
+  --row-height: 52px; // a row of a main table
+  --table-head-height: 36px; // its labels
+  // A row of a floating menu, whatever draws it: a list of the browser, of PrimeNG or our own.
+  --menu-row-height: 44px;
+  --menu-pad: 20px; // from the edge of the menu to the text
+  // The air around the options, and what a hairline between two groups of them leaves on each side.
+  --menu-gap: 8px;
+  --option-pad: calc(var(--menu-pad) - var(--menu-gap));
+  --group-gap: 6px;
+  --menu-max-height: min(420px, 60vh);
   --touch-target: 44px;
 
-  --z-nav: 20;
-  // Small floating panels (the period picker) over the page but under the sticky bars.
-  --z-popover: 30;
+  // The side bar: icons at rest, names when it opens. `--rail-width` is what the page leaves free.
+  --bar-gap: 12px;
+  --bar-width: 68px;
+  --bar-open-width: 268px;
+  --rail-width: calc(var(--bar-width) + var(--bar-gap));
+  --topbar-height: 56px; // phone only
+
+  // Motion: a hover, something that comes or goes, something that travels.
+  --motion-fast: 0.12s;
+  --motion: 0.2s;
+  --motion-slow: 0.3s;
+  --ease: cubic-bezier(0.4, 0, 0.1, 1);
+
+  --z-nav: 40;
+  // Floating panels of a screen (the period picker, a sheet): over the side bar.
+  --z-popover: 45;
   --z-overlay: 1000;
-  // Above the cards of the notes canvas, whose own z-index grows as they are stacked.
-  --z-drag: 9500;
   // The floating notices, over the dialogs: some stay open after what they announce.
-  --z-toast: calc(var(--z-drag) - 1);
+  --z-toast: 9000;
   // Over everything on the page, in this order: the dialog of the element inspector, the menus of
   // app-dropdown (one can open inside that dialog) and the inspector's outline and button.
-  --z-inspector: calc(var(--z-drag) + 1);
-  --z-menu: calc(var(--z-drag) + 2);
-  --z-inspector-top: calc(var(--z-drag) + 3);
+  --z-inspector: 9100;
+  --z-menu: 9200;
+  --z-inspector-top: 9300;
 
-  // Hovered table row: halfway between the row and the header, so it never reads as a header.
-  // Built from the tokens below, so it follows the theme.
-  --row-hover: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  // What a control is painted with. Surfaces re-aim them (see core/ui/_surface.scss), so the same
+  // button or field reads well on the page, inside a card and inside a menu.
+  --control: var(--page-control);
+  --control-hover: var(--page-control-hover);
+  --control-press: var(--page-control-press);
+  --track: var(--page-track);
+  --tint: var(--page-tint); // a control that is on (a pressed filter)
+  --tint-text: var(--page-tint-text);
+
+  // The rows of a table: a card on the page, a block inside a card.
+  --rows: var(--surface);
+  --rows-hover: var(--surface-2);
+  --rows-control: var(--surface-2); // a badge or a button in a row
+  --rows-radius: var(--radius-container);
+  // The air over the first row and under the last one, so that round corners do not crowd them.
+  --rows-pad: 4px;
+
+  // A hovered row of a list is the first fill, never the colour of a card.
+  --row-hover: var(--surface-2);
+  // What floats over the page while it stays in use (the open side bar) parts from it with a wide,
+  // very soft shadow and a faint edge.
+  --float-shadow: 0 0 1px var(--float-edge), 0 12px 40px var(--float-tone);
+  // An open menu has no edge: it dims all the rest instead. The veil is a shadow of the menu itself,
+  // so it comes and goes with it, and no kind of menu needs an element behind.
+  --menu-shadow: 0 0 0 100vmax var(--menu-dim), 0 12px 40px var(--float-tone);
 
   // Light (default).
   color-scheme: light;
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --surface-2: #f3f3f3;
-  // Borders and text are kept low-contrast on purpose: only the buttons (--accent) carry the
-  // strong contrast. Three border weights: soft (table rules), line (cards, controls) and
-  // strong (hover, dashed).
-  --line: #e2e2e2;
-  --line-strong: #c9c9c9;
-  --line-soft: #ececec;
+  --bg: #e7e7ec;
+  --surface: #ffffff; // cards
+  --surface-2: #f0f0f4; // a fill inside a card: fields, blocks, soft buttons
+  --surface-3: #e4e4ea; // on top of that fill, and its hover
+  --surface-4: #d5d5dd; // pressed
+  --well: #ececf1; // sunken: a lane, an empty state, something off
+  --page-control: #ffffff;
+  --page-control-hover: #f4f4f7;
+  --page-control-press: #ececf0;
+  --page-track: #d5d5dd;
+  --page-tint: #a9cbff;
+  --page-tint-text: #00429e;
+  --card-track: #e8e8ed;
+  --thumb: #ffffff; // the chosen segment
+  --knob: #ffffff;
+  --menu: #ffffff;
+  --menu-fill: #f0f0f4;
+  --menu-fill-hover: #e4e4ea;
+  --menu-track: #ededf2;
+  --menu-hover: #ebebf0;
+  --menu-line: rgb(0 0 0 / 13%);
+  --menu-danger: var(--danger); // a destructive option, also on the grey of its hover
+  --menu-dim: rgb(20 20 26 / 20%);
+  --float-edge: rgb(20 20 40 / 30%);
+  --float-tone: rgb(20 20 40 / 18%);
+  // The arrow of a native select, which cannot hold an icon, in `--muted`; and its tick, a mask.
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2354545c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 10-10'/%3E%3C/svg%3E");
+  --disc: #6c6c77; // a mark with no colour of its own
+  --on-disc: #ffffff;
+  --canvas: #f1f1f5; // the notes canvas
+  --canvas-group: #d8d8df;
+  --canvas-bar: #e5e5eb;
+  --note: #ffffff;
+  // Hairlines only split what is inside a card; no card or control has a border.
+  --line: rgb(0 0 0 / 10%);
+  --line-strong: #6f6f7a; // the ring of a checkbox
 
   // Categorical palette (board columns, labels): `--hue-x` for dots and stripes,
   // `-soft` for the background and `-text` for text on that background (contrast >= 4.5).
@@ -101,40 +184,68 @@
   --label-blue: #1f6fe0;
   --label-purple: #5e6ad2;
   --label-pink: #ee72b1;
-  --text: #2f2f2f;
-  --muted: #737373;
-  --accent: #2b2b2b;
-  --accent-hover: #1a1a1a;
-  --accent-soft: #efefef;
+  --chart-bar: #8f8f9b;
+  --text: #1b1b1f;
+  --muted: #54545c;
+  --faint: #8b8b95; // decorative icons only, never text
+  --accent: #0a6cff; // fills: the main button, the current item
+  --accent-hover: #0060ea;
+  --accent-press: #0050c6;
+  --accent-text: #0057d0; // text and icons: links, the sorted column
+  --accent-soft: #dbe9ff; // the selected row
   --on-accent: #ffffff;
-  // Selected text: the classic blue, a little softer, that shows on every surface and row.
-  --selection: #c6dcfb;
-  --nav-bg: #f3f3f3;
-  --chrome-bg: #ffffff; // the browser's own bar color (theme-color), so a phone's top edge blends in
-  --nav-fg: #2f2f2f;
-  --danger: #b42318;
-  --danger-soft: #fdeceb;
-  --success: #1a7f4b;
-  --success-soft: #e6f4ec;
-  --warning: #9a5b00;
-  --warning-soft: #fdf1dc;
-  --overlay: rgb(20 20 20 / 45%);
+  // Selected text.
+  --selection: #b5d3ff;
+  --danger: #b01c17;
+  --danger-soft: #ffe1df;
+  --danger-fill: #d42a26; // a solid destructive button
+  --danger-solid: #e8463f; // dots and chart parts
+  --success: #116b36;
+  --success-soft: #d9f3e2;
+  --success-solid: #2bb35b;
+  --warning: #855000;
+  --warning-soft: #ffeccb;
+  --warning-solid: #f0a000;
+  --overlay: rgb(20 20 26 / 42%);
   // The parquet of the restaurant floor plan: a warm light neutral and joints barely darker.
   --floor: #f4efe8;
   --floor-joint: #e6ded3;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 5%);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 5%), 0 8px 24px rgb(0 0 0 / 7%);
-  --shadow-lg: 0 24px 64px rgb(0 0 0 / 25%);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121212;
-  --surface: #1a1a1a;
-  --surface-2: #242424;
-  --line: #313131;
-  --line-strong: #444444;
-  --line-soft: #292929;
+  --bg: #070709;
+  --surface: #232329;
+  --surface-2: #323239;
+  --surface-3: #404049;
+  --surface-4: #52525d;
+  --well: #17171b;
+  --page-control: #2d2d34;
+  --page-control-hover: #3a3a42;
+  --page-control-press: #484852;
+  --page-track: #232329;
+  --page-tint: #15366a;
+  --page-tint-text: #74b7ff;
+  --card-track: #323239;
+  --thumb: #5f5f6b;
+  --menu: #43434d;
+  --menu-fill: #565662;
+  --menu-fill-hover: #62626f;
+  --menu-track: #2e2e36;
+  --menu-hover: #565662;
+  --menu-line: rgb(255 255 255 / 20%);
+  --menu-danger: #ffc2bd;
+  --menu-dim: rgb(0 0 0 / 45%);
+  --float-edge: rgb(0 0 0 / 80%);
+  --float-tone: rgb(0 0 0 / 60%);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b0b0b9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --disc: #74747f;
+  --canvas: #19191d;
+  --canvas-group: #2a2a31;
+  --canvas-bar: #2a2a31;
+  --note: #3d3d46;
+  --line: rgb(255 255 255 / 11%);
+  --line-strong: #92929d;
   --hue-blue: #7aa2f7;
   --hue-blue-soft: #1d2740;
   --hue-blue-text: #a9c1fa;
@@ -156,49 +267,67 @@
   --label-grey: #95999f;
   --label-blue: #4c91f2;
   --label-purple: #7f8aec;
-  --text: #d8d8d8;
-  --muted: #9a9a9a;
-  --accent: #ededed;
-  --accent-hover: #ffffff;
-  --accent-soft: #2a2a2a;
-  --on-accent: #1a1a1a;
-  --selection: #2d4a78;
-  --nav-bg: #1e1e1e;
-  --chrome-bg: #121212;
-  --nav-fg: #d8d8d8;
-  --danger: #f4a09a;
-  --danger-soft: #3a1f1d;
-  --success: #7fd1a3;
-  --success-soft: #1a2e23;
-  --warning: #e8b86a;
-  --warning-soft: #33280f;
+  --chart-bar: #6e6e7a;
+  --text: #f5f5f7;
+  --muted: #b0b0b9;
+  --faint: #888893;
+  --accent-text: #74b7ff;
+  --accent-soft: #15366a;
+  --selection: #1f4d94;
+  --danger: #ff8a82;
+  --danger-soft: #502222;
+  --danger-fill: #d92d2a;
+  --danger-solid: #ff6157;
+  --success: #4cd97b;
+  --success-soft: #1b3f27;
+  --success-solid: #34c465;
+  --warning: #ffb938;
+  --warning-soft: #47350f;
+  --warning-solid: #ffb224;
   --overlay: rgb(0 0 0 / 60%);
   --floor: #211e1b;
   --floor-joint: #2c2824;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 40%);
-  --shadow-lg: 0 24px 64px rgb(0 0 0 / 60%);
 }
 
-// High contrast, for screens that wash out the soft greys: surfaces step further apart from the
-// page, every border is clearly visible (the soft one included), secondary text is darker and the
-// category colors deepen. Only colors change, never sizes, so nothing moves when it is switched.
+// High contrast, for screens that wash out the soft greys: the page steps further from the cards,
+// secondary text and hairlines are stronger and the category colors deepen. Only colors change,
+// never sizes nor borders, so nothing moves when it is switched.
 :root[data-contrast='high'] {
-  --bg: #ececec;
-  --surface: #ffffff;
-  --surface-2: #e0e0e0;
-  --row-hover: #d6d6d6;
-  --line: #8f8f8f;
-  --line-strong: #5c5c5c;
-  --line-soft: #a8a8a8;
-  --text: #111111;
-  --muted: #474747;
-  --accent: #111111;
-  --accent-hover: #000000;
-  --accent-soft: #dcdcdc;
-  --selection: #a8c8f8;
-  --nav-bg: #e0e0e0;
-  --nav-fg: #111111;
+  --bg: #d6d6de;
+  --surface-2: #e7e7ed;
+  --surface-3: #d6d6de;
+  --surface-4: #c3c3cd;
+  --well: #dedee5;
+  --page-control-hover: #ececf1;
+  --page-control-press: #dedee5;
+  --page-track: #bfbfca;
+  --page-tint: #8ebaff;
+  --page-tint-text: #002f73;
+  --card-track: #d8d8e0;
+  --menu-fill: #e7e7ed;
+  --menu-fill-hover: #d6d6de;
+  --menu-track: #e4e4ea;
+  --menu-hover: #dfdfe6;
+  --menu-line: rgb(0 0 0 / 32%);
+  --menu-dim: rgb(20 20 26 / 32%);
+  --float-edge: rgb(20 20 40 / 60%);
+  --float-tone: rgb(20 20 40 / 26%);
+  --disc: #55555f;
+  --canvas: #e6e6ec;
+  --canvas-group: #c4c4cf;
+  --canvas-bar: #d5d5dd;
+  --line: rgb(0 0 0 / 26%);
+  --line-strong: #4b4b55;
+  --chart-bar: #6b6b78;
+  --text: #050507;
+  --muted: #36363d;
+  --faint: #62626d;
+  --accent: #0058db;
+  --accent-hover: #004cbf;
+  --accent-press: #003f9f;
+  --accent-text: #0044a8;
+  --accent-soft: #c2daff;
+  --selection: #96c0ff;
   --hue-blue-soft: #d3e0fa;
   --hue-blue-text: #123a8c;
   --hue-green-soft: #cdebdb;
@@ -212,35 +341,57 @@
   --hue-teal-soft: #c9eaee;
   --hue-teal-text: #08505a;
   --danger: #8f1b12;
-  --danger-soft: #f9d6d3;
-  --success: #0f5e36;
-  --success-soft: #cfeadb;
-  --warning: #6e4100;
-  --warning-soft: #fae0b2;
+  --danger-soft: #ffcfcb;
+  --success: #0a5227;
+  --success-soft: #bfebcf;
+  --warning: #633b00;
+  --warning-soft: #ffdf9f;
   --floor: #efe7dc;
   --floor-joint: #cfc2b0;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 18%);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 18%), 0 8px 24px rgb(0 0 0 / 16%);
 }
 
 :root[data-theme='dark'][data-contrast='high'] {
   --bg: #000000;
-  --surface: #161616;
-  --surface-2: #2c2c2c;
-  --row-hover: #333333;
-  --line: #6e6e6e;
-  --line-strong: #9a9a9a;
-  --line-soft: #555555;
-  --text: #f5f5f5;
-  --muted: #c4c4c4;
-  --accent: #ffffff;
-  --accent-hover: #ffffff;
-  --accent-soft: #333333;
-  --on-accent: #000000;
-  --selection: #3a5e9e;
-  --nav-bg: #1f1f1f;
-  --nav-fg: #f5f5f5;
-  --chrome-bg: #000000;
+  --surface: #26262d;
+  --surface-2: #3a3a43;
+  --surface-3: #4b4b56;
+  --surface-4: #61616e;
+  --well: #131317;
+  --page-control: #34343d;
+  --page-control-hover: #44444e;
+  --page-control-press: #54545f;
+  --page-track: #26262d;
+  --page-tint: #1b478c;
+  --page-tint-text: #b8dbff;
+  --card-track: #3a3a43;
+  --thumb: #737381;
+  --menu: #4a4a56;
+  --menu-fill: #61616e;
+  --menu-fill-hover: #6d6d7b;
+  --menu-track: #2e2e36;
+  --menu-hover: #63636f;
+  --menu-line: rgb(255 255 255 / 38%);
+  --menu-danger: #ffd6d2;
+  --menu-dim: rgb(0 0 0 / 60%);
+  --float-edge: rgb(0 0 0 / 90%);
+  --float-tone: rgb(0 0 0 / 70%);
+  --disc: #74747f;
+  --canvas: #17171b;
+  --canvas-group: #303039;
+  --canvas-bar: #303039;
+  --note: #474752;
+  --line: rgb(255 255 255 / 26%);
+  --line-strong: #c3c3cd;
+  --chart-bar: #8f8f9c;
+  --text: #ffffff;
+  --muted: #d6d6dd;
+  --faint: #a9a9b4;
+  --accent: #0a6cff;
+  --accent-hover: #0060ea;
+  --accent-press: #0050c6;
+  --accent-text: #a3d0ff;
+  --accent-soft: #1b478c;
+  --selection: #2a62b8;
   --hue-blue-soft: #233562;
   --hue-blue-text: #c6d6fc;
   --hue-green-soft: #1b4129;
@@ -253,39 +404,38 @@
   --hue-violet-text: #ddd0fb;
   --hue-teal-soft: #164650;
   --hue-teal-text: #b2e8ef;
-  --danger: #ffb8b2;
-  --danger-soft: #4d2320;
-  --success: #a3e6c0;
-  --success-soft: #1d3d2b;
-  --warning: #f3cd8a;
-  --warning-soft: #4a3910;
+  --danger: #ffb3ad;
+  --danger-soft: #642a2a;
+  --success: #86edab;
+  --success-soft: #1f5030;
+  --warning: #ffd27d;
+  --warning-soft: #5b4412;
   --floor: #1c1a17;
   --floor-joint: #3b352e;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 60%);
-  --shadow-md:
-    0 1px 2px rgb(0 0 0 / 60%), 0 0 0 1px rgb(255 255 255 / 6%), 0 8px 24px rgb(0 0 0 / 60%);
+}
+
+/* The smaller the window, the closer the content gets to the bar and to the edges. */
+@media (width <= 1439px) {
+  :root {
+    --page-gutter: 16px;
+  }
+}
+
+@media (width <= 1023px) {
+  :root {
+    --page-gutter: 12px;
+    --card-pad: 16px;
+    --gap: 12px;
+  }
 }
 
 @media (width <= 767px) {
   :root {
-    --page-gutter: 16px;
-    /* Every control (button, field, switch) is one touch target tall, so a row never mixes heights. */
-    --control-height: var(--touch-target);
-    --text-3xl: 32px;
+    --control-height-sm: 40px;
+    --control-height-lg: var(--touch-target);
+    --text-3xl: 28px;
     --text-2xl: 24px;
-  }
-}
-
-/* The page grows with the window (see the responsive standard in docs/DESIGN.md): header and screens share it. */
-/* It stops growing early: on a large monitor long rows are hard to follow, so the margins take the rest. */
-@media (width >= 1440px) {
-  :root {
-    --page-gutter: 32px;
-  }
-}
-
-@media (width >= 1920px) {
-  :root {
-    --page-max: 1600px;
+    --radius-xl: 24px;
+    --radius-dialog: 28px;
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanIssue } from '@rayrecords/shared';
 import {
+  EDIT_INSETS,
   HISTORY_LIMIT,
   MAX_SCALE,
   MIN_SCALE,
@@ -12,6 +13,7 @@ import {
   cycleTable,
   deleteElements,
   duplicateElements,
+  fitNote,
   fitView,
   handlePositions,
   hitTest,
@@ -57,7 +59,7 @@ describe('view: screen and metres', () => {
   });
 
   it('fits the room centred with the margin, never past the zoom limits', () => {
-    const fitted = fitView({ widthM: 10, depthM: 5 }, { width: 548, height: 548 }, 24);
+    const fitted = fitView({ widthM: 10, depthM: 5 }, { width: 548, height: 548 });
     expect(fitted.scale).toBe(50);
     // Centred: the room's middle is the canvas middle.
     expect(planToScreen(fitted, { x: 5, y: 2.5 })).toEqual({ x: 274, y: 274 });
@@ -65,6 +67,27 @@ describe('view: screen and metres', () => {
       MIN_SCALE,
     );
     expect(fitView({ widthM: 3, depthM: 3 }, { width: 5000, height: 5000 }).scale).toBe(MAX_SCALE);
+  });
+
+  it('keeps the room clear of what floats over the canvas', () => {
+    const size = { width: 900, height: 500 };
+    const room = { widthM: 14, depthM: 10 };
+    const fitted = fitView(room, size, EDIT_INSETS);
+    const topLeft = planToScreen(fitted, { x: 0, y: 0 });
+    const bottomRight = planToScreen(fitted, { x: 14, y: 10 });
+    expect(topLeft.x).toBeGreaterThanOrEqual(EDIT_INSETS.left);
+    expect(topLeft.y).toBeCloseTo(EDIT_INSETS.top, 6);
+    expect(bottomRight.x).toBeLessThanOrEqual(size.width - EDIT_INSETS.right);
+    expect(bottomRight.y).toBeCloseTo(size.height - EDIT_INSETS.bottom, 6);
+  });
+
+  it('writes the party of a table as it fits on it', () => {
+    const wide = { shape: 'rect', widthM: 1.6, depthM: 0.8, rotation: 0 } as const;
+    expect(fitNote('Laura · 4', wide)).toBe('Laura · 4');
+    // Turned, the level text crosses the short side.
+    expect(fitNote('Laura · 4', { ...wide, rotation: 90 })).toBe('L · 4');
+    expect(fitNote('Maximilian · 12', { ...wide, widthM: 1.2 })).toBe('Maxi… · 12');
+    expect(fitNote('Ana · 2', { ...wide, shape: 'round', widthM: 0.7 })).toBe('A · 2');
   });
 
   it('zooms keeping the point under the pointer still', () => {

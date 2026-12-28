@@ -100,7 +100,7 @@ function lastPick(key: string, known: readonly string[]): string | null {
     .grid {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: var(--space-3) var(--space-4);
+      gap: var(--space-4);
     }
 
     .grid > * {
@@ -119,13 +119,9 @@ function lastPick(key: string, known: readonly string[]): string | null {
       grid-column: 1 / -1;
     }
 
-    .input[aria-invalid='true'] {
-      border-color: var(--danger);
-    }
-
     .help {
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
 
     /* How it is sold: two boxes to tick, each with what it changes under its name. */
@@ -138,25 +134,21 @@ function lastPick(key: string, known: readonly string[]): string | null {
     .mode {
       display: flex;
       align-items: flex-start;
-      gap: var(--space-2);
+      gap: var(--space-3);
       cursor: pointer;
-
-      input {
-        flex: none;
-        width: 16px;
-        height: 16px;
-        margin: 2px 0 0;
-        accent-color: var(--accent);
-      }
     }
 
     .mode-text {
       display: grid;
       gap: 2px;
+      font-weight: 500;
+    }
+
+    .mode-text .help {
+      font-weight: 400;
     }
 
     .input:disabled {
-      background: var(--surface-2);
       cursor: not-allowed;
     }
 
@@ -170,22 +162,10 @@ function lastPick(key: string, known: readonly string[]): string | null {
     }
 
     .vat-form {
-      display: flex;
-      flex-direction: column;
+      display: grid;
       gap: var(--space-4);
     }
 
-    .vat-form .alert {
-      margin: 0;
-    }
-
-    .vat-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
-    }
-
-    /* A figure the form works out: it reads as a field but cannot be typed in. */
     .supplier {
       display: inline-flex;
       align-items: center;
@@ -193,22 +173,14 @@ function lastPick(key: string, known: readonly string[]): string | null {
       min-width: 0;
     }
 
-    .supplier .name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .calculated {
+    /* A figure the form works out: it reads as a field, fainter, but cannot be typed in. */
+    .calculated,
+    .calculated:hover {
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      background: var(--surface-2);
+      background: color-mix(in srgb, var(--control) 50%, transparent);
       color: var(--muted);
-    }
-
-    :host ::ng-deep .p-select {
-      width: 100%;
     }
 
     @media (width <= 767px) {
@@ -230,18 +202,6 @@ function lastPick(key: string, known: readonly string[]): string | null {
 
       .mode {
         min-height: var(--touch-target);
-      }
-
-      .grid .input,
-      .vat-form .input,
-      .vat-actions .btn,
-      :host ::ng-deep .p-select {
-        min-height: var(--touch-target);
-      }
-
-      .grid .input,
-      .grid .textarea {
-        font-size: max(16px, var(--text-base));
       }
     }
   `,
@@ -366,7 +326,7 @@ function lastPick(key: string, known: readonly string[]): string | null {
               [color]="option.color"
               [textColor]="option.textColor"
             />
-            <span class="name">{{ option.name }}</span>
+            <span class="truncate">{{ option.name }}</span>
           </span>
         </ng-template>
       </div>
@@ -626,7 +586,7 @@ function lastPick(key: string, known: readonly string[]): string | null {
         @if (newVatInvalid()) {
           <p class="alert" role="alert">El IVA debe ser un número entero de 0 a 100</p>
         }
-        <div class="vat-actions">
+        <div class="dialog-foot">
           <button type="button" class="btn" (click)="vatOpen.set(false)">Cancelar</button>
           <button type="submit" class="btn primary" [disabled]="!newVat().trim()">Añadir</button>
         </div>

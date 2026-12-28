@@ -1,3 +1,4 @@
+import { SECTION_IDS, sectionsOf, type SectionId } from '@rayrecords/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../test/harness';
 import { setUserRole } from './users';
@@ -19,19 +20,11 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
     const before = await find('rolf');
     const sessions = await database.collections.sessions.countDocuments({ userId: before!._id });
 
-    expect(await setUserRole(database.collections, 'rolf', 'admin')).toEqual([
-      'personal',
-      'management',
-      'restaurant',
-    ]);
+    expect(await setUserRole(database.collections, 'rolf', 'admin')).toEqual(SECTION_IDS);
     expect((await find('rolf'))?.role).toBe('admin');
 
     // No stored list means every service, so a plain user keeps them all.
-    expect(await setUserRole(database.collections, 'rolf', 'user')).toEqual([
-      'personal',
-      'management',
-      'restaurant',
-    ]);
+    expect(await setUserRole(database.collections, 'rolf', 'user')).toEqual(SECTION_IDS);
     const after = await find('rolf');
     expect(after).toMatchObject({ role: 'user', passwordHash: before!.passwordHash });
     expect(after?.services).toBeUndefined();
@@ -56,7 +49,7 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
     await h!.createUser('empty', undefined, { role: 'admin' });
     await users().updateOne({ username: 'empty' }, { $set: { services: [] } });
     await expect(setUserRole(database.collections, 'empty', 'user')).rejects.toThrow(
-      /at least one service: add --services personal/,
+      /at least one section: add --services personal/,
     );
     // Nothing changed.
     expect((await find('empty'))?.role).toBe('admin');
@@ -64,11 +57,11 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
     // A list of unknown ids is just as empty.
     await users().updateOne({ username: 'empty' }, { $set: { services: ['chess'] } });
     await expect(setUserRole(database.collections, 'empty', 'user')).rejects.toThrow(
-      /at least one service/,
+      /at least one section/,
     );
 
-    // Promoting is fine: an admin has every service whatever is stored.
-    await expect(setUserRole(database.collections, 'empty', 'admin')).resolves.toHaveLength(3);
+    // Staying an admin is fine: the services an old account carries never applied to admins.
+    await expect(setUserRole(database.collections, 'empty', 'admin')).resolves.toEqual(SECTION_IDS);
   });
 
   it('sets the services in the same step, stored as the API stores them', async () => {
@@ -77,31 +70,50 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
 
     expect(
       await setUserRole(database.collections, 'mixed', 'user', {
-        services: ['restaurant', 'personal', 'personal'],
+        sections: ['restaurant.plan', 'management.sales', 'management.sales'],
       }),
-    ).toEqual(['personal', 'restaurant']);
+    ).toEqual(['management.sales', 'restaurant.plan']);
     expect(await find('mixed')).toMatchObject({
       role: 'user',
-      services: ['personal', 'restaurant'],
+      sections: ['management.sales', 'restaurant.plan'],
+      services: ['management', 'restaurant'],
     });
 
     // The user signs in with exactly those.
     const mixed = await h!.signIn('mixed');
     expect((await mixed.call('GET', '/auth/me')).body).toMatchObject({
       role: 'user',
-      services: ['personal', 'restaurant'],
+      sections: ['management.sales', 'restaurant.plan'],
+      services: ['management', 'restaurant'],
     });
   });
 
-  it('writes the services only when they really change', async () => {
-    await h!.createUser('same', undefined, { services: ['personal'] });
-    const before = await find('same');
-    expect(
-      await setUserRole(database.collections, 'same', 'user', { services: ['personal'] }),
-    ).toEqual(['personal']);
-    expect((await find('same'))?.services).toEqual(before?.services);
+  it('gives an admin a list too, and takes it away when it holds everything', async () => {
+    await h!.createUser('tester', undefined, { role: 'admin' });
+    const set = (sections: readonly SectionId[]) =>
+      setUserRole(database.collections, 'tester', 'admin', { sections });
+    expect(await set(['personal.notes'])).toEqual(['personal.notes']);
+    expect(await find('tester')).toMatchObject({ role: 'admin', sections: ['personal.notes'] });
+    expect(await set([])).toEqual([]);
+    expect(await set(SECTION_IDS)).toEqual(SECTION_IDS);
+    const doc = await find('tester');
+    expect(doc?.sections).toBeUndefined();
+    expect(doc?.services).toBeUndefined();
+  });
 
-    await setUserRole(database.collections, 'same', 'user', { services: ['management'] });
-    expect((await find('same'))?.services).toEqual(['management']);
+  it('writes the sections only when they really change', async () => {
+    await h!.createUser('same', undefined, { services: ['personal'] });
+    const personal = sectionsOf('personal');
+    expect(await setUserRole(database.collections, 'same', 'user', { sections: personal })).toEqual(
+      personal,
+    );
+    // Still the older shape: nothing was written.
+    expect((await find('same'))?.sections).toBeUndefined();
+
+    await setUserRole(database.collections, 'same', 'user', { sections: ['management.stock'] });
+    expect(await find('same')).toMatchObject({
+      sections: ['management.stock'],
+      services: ['management'],
+    });
   });
 });

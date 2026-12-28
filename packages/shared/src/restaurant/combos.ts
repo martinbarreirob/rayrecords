@@ -249,10 +249,16 @@ export interface PlanModel {
   blocked: Set<number>[];
 }
 
+const lastModels = new WeakMap<object, { gap: number; model: PlanModel }>();
+
 export function planModel(
   plan: Pick<PlanData, 'tables'>,
   settings: Pick<RestaurantSettings, 'joinGapM'>,
 ): PlanModel {
+  // A plan is asked for its model several times on every step of a drag. Plans are never changed in
+  // place, so its tables stand for it.
+  const known = lastModels.get(plan.tables);
+  if (known?.gap === settings.joinGapM) return known.model;
   const models = tableModels(plan);
   const adjacency = adjacencies(models, settings.joinGapM);
   const neighbours: number[][] = models.map(() => []);
@@ -260,13 +266,15 @@ export function planModel(
     neighbours[pair.a]!.push(pair.b);
     neighbours[pair.b]!.push(pair.a);
   }
-  return {
+  const model: PlanModel = {
     models,
     byId: new Map(models.map((m) => [m.table.id, m])),
     adjacency,
     neighbours,
     blocked: blockedChairs(models, neighbours),
   };
+  lastModels.set(plan.tables, { gap: settings.joinGapM, model });
+  return model;
 }
 
 /**

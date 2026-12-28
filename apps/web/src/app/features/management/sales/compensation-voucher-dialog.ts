@@ -15,52 +15,7 @@ import { eurosToCents, formatCents } from '../../../core/format';
   styles: `
     form {
       display: grid;
-      gap: var(--space-3);
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
-
-    .field {
-      display: grid;
-      gap: var(--space-1);
-      color: var(--muted);
-    }
-
-    .amount {
-      font-variant-numeric: tabular-nums;
-    }
-
-    .input[aria-invalid='true'] {
-      border-color: var(--danger);
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    @media (width <= 767px) {
-      .input {
-        min-height: var(--touch-target);
-        font-size: max(16px, var(--text-base));
-      }
-
-      .foot .btn {
-        min-height: var(--touch-target);
-      }
+      gap: var(--space-4);
     }
   `,
   template: `
@@ -73,7 +28,7 @@ import { eurosToCents, formatCents } from '../../../core/format';
       [style]="{ width: 'min(420px, 94vw)' }"
     >
       <form id="compensation-voucher-form" novalidate (submit)="submit($event)">
-        <p class="hint">
+        <p class="muted">
           El vale se entrega sin cobrar nada. Lo que se pague con él no cuenta como venta en el
           cierre de caja.
         </p>
@@ -81,7 +36,7 @@ import { eurosToCents, formatCents } from '../../../core/format';
           <span>Importe (€)</span>
           <input
             id="compensation-voucher-amount"
-            class="input amount"
+            class="input num"
             type="text"
             name="amount"
             inputmode="decimal"
@@ -111,7 +66,7 @@ import { eurosToCents, formatCents } from '../../../core/format';
       </form>
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (message() || error(); as text) {
             <p class="alert" role="alert">{{ text }}</p>
           }

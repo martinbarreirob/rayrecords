@@ -10,6 +10,8 @@ interface Stocked {
   quantity: number;
   /** The product does not work with stock (a service, a fee): it never runs out. */
   noStock?: boolean | undefined;
+  /** The product is off sale. */
+  inactive?: boolean | undefined;
 }
 
 /** `none` for a product that does not work with stock: it is neither in stock nor sold out. */
@@ -23,7 +25,11 @@ export function stockLevel(product: Stocked & { minQuantity: number }): StockLev
   return 'ok';
 }
 
-/** How many units can be sold: those in stock, or as many as a ticket takes without stock. */
+/**
+ * How many units can be sold: those in stock, or as many as a ticket takes without stock. None of
+ * a product that is off sale.
+ */
 export function unitsOnSale(product: Stocked): number {
+  if (product.inactive) return 0;
   return product.noStock ? MAX_UNITS : product.quantity;
 }

@@ -52,34 +52,17 @@ import {
   selector: 'app-list-settings',
   imports: [SideMenuDialog, ColumnEditor, Icon],
   styles: `
+    @use '../../core/ui/surface';
+
     .form {
       display: flex;
       flex-direction: column;
       gap: var(--space-4);
     }
 
-    .hint {
-      color: var(--muted);
-      font-size: var(--text-xs);
-    }
-
     h3 {
-      margin: 0;
-      font-size: var(--text-base);
-    }
-
-    fieldset {
-      min-width: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-
-    legend {
-      margin-bottom: var(--space-2);
-      padding: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
+      font-size: var(--text-lg);
+      font-weight: 600;
     }
 
     .icons {
@@ -94,69 +77,36 @@ import {
       justify-content: center;
       aspect-ratio: 1;
       padding: 0;
-      border: 1px solid transparent;
-      border-radius: var(--radius-md);
+      border: 0;
+      border-radius: 50%;
       background: transparent;
       color: var(--muted);
       font-size: 20px;
       cursor: pointer;
 
       &:hover {
-        background: var(--surface-2);
+        background: var(--control);
         color: var(--text);
       }
 
       &[aria-pressed='true'] {
-        border-color: var(--accent);
-        background: var(--accent-soft);
-        color: var(--text);
+        background: var(--tint);
+        color: var(--tint-text);
       }
     }
 
     .zone {
+      @include surface.inset;
+
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
-      padding: var(--space-4);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-
-      &.danger {
-        border-color: var(--danger);
-      }
-
-      p {
-        margin: 0;
-      }
     }
 
     .zone-actions {
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-2);
-    }
-
-    .btn.danger {
-      border-color: var(--danger);
-      color: var(--danger);
-    }
-
-    .btn.danger.solid {
-      background: var(--danger);
-      color: var(--surface);
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
     }
   `,
   template: `
@@ -287,14 +237,14 @@ import {
               </div>
             </section>
 
-            <section class="zone danger">
+            <section class="zone">
               <h3>Eliminar la lista</h3>
               <p class="warning">{{ warning() }}</p>
               <div class="zone-actions">
                 @if (confirmingDelete()) {
                   <button
                     type="button"
-                    class="btn danger solid confirm-delete"
+                    class="btn danger confirm-delete"
                     [disabled]="busy()"
                     (click)="remove()"
                   >
@@ -323,7 +273,7 @@ import {
         }
       }
 
-      <div dialogFooter class="foot">
+      <div dialogFooter class="dialog-foot">
         @if (error(); as message) {
           <p class="alert" role="alert">{{ message }}</p>
         }

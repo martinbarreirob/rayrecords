@@ -1,6 +1,12 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { ServiceId, UserRole } from '@rayrecords/shared';
+import {
+  type ServiceId,
+  type UserRole,
+  expandSections,
+  servicesOf,
+  type SectionId,
+} from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -16,7 +22,7 @@ describe('PaletteDialog and services (tester)', () => {
   let fixture: ComponentFixture<PaletteDialog>;
   let api: Record<string, ReturnType<typeof vi.fn>>;
 
-  async function setup(services: ServiceId[], role: UserRole = 'user') {
+  async function setup(access: (ServiceId | SectionId)[], role: UserRole = 'user') {
     api = {
       lists: vi.fn(() => of([])),
       noteBoard: vi.fn(() => of({ cards: [], groups: [] })),
@@ -36,7 +42,8 @@ describe('PaletteDialog and services (tester)', () => {
       theme: 'system',
       contrast: false,
       role,
-      services,
+      services: servicesOf(expandSections(access)),
+      sections: expandSections(access),
       mustChangePassword: false,
     });
     fixture = TestBed.createComponent(PaletteDialog);
@@ -128,6 +135,33 @@ describe('PaletteDialog and services (tester)', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true }));
     await fixture.whenStable();
   };
+
+  it('with sections alone asks for nothing the server would refuse', async () => {
+    await setup(['personal.expenses', 'management.sales']);
+    await type('cafe');
+    for (const call of ['lists', 'noteBoard', 'products', 'tickets', 'listsLayout']) {
+      expect(api[call], call).not.toHaveBeenCalled();
+    }
+    expect(api['transactions']).toHaveBeenCalled();
+  });
+
+  it('without the lists, what is written is a note as it is typed', async () => {
+    await setup(['personal.notes']);
+    await type('/compra: leche');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.destination')?.textContent).toContain('Nota suelta');
+    expect(el.querySelector('.title')?.textContent).toContain('compra: leche');
+    expect(api['lists']).not.toHaveBeenCalled();
+  });
+
+  it('without the notes, a capture must name a list', async () => {
+    await setup(['personal.lists']);
+    await type('/una idea suelta');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.destination')?.textContent).toContain('Falta la lista');
+    expect(el.querySelector<HTMLButtonElement>('.send button')?.disabled).toBe(true);
+    expect(api['noteBoard']).not.toHaveBeenCalled();
+  });
 
   it('the chips follow the services', async () => {
     await setup(['personal', 'management', 'restaurant']);

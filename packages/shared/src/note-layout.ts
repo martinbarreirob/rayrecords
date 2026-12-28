@@ -16,12 +16,21 @@ export interface Point {
 
 /** Estimated card height (the real height depends on the text). Only used to find free spots. */
 export const CARD_ESTIMATED_HEIGHT = 104;
-const GAP = 16;
+/** Free space kept between two things of the canvas. */
+export const NOTE_GAP = 16;
+/** Free space kept between what is dragged and the border of the canvas. */
+export const NOTE_EDGE = 8;
 const MARGIN = 24;
 const CANVAS_WIDTH = 1_240;
 
-function overlaps(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/** Are two rectangles closer than the gaps? With none, do they overlap: touching does not count. */
+export function closer(a: Rect, b: Rect, gapX: number, gapY: number): boolean {
+  return (
+    a.x < b.x + b.w + gapX &&
+    b.x < a.x + a.w + gapX &&
+    a.y < b.y + b.h + gapY &&
+    b.y < a.y + a.h + gapY
+  );
 }
 
 /**
@@ -35,8 +44,8 @@ export function nextFreePosition(
   size: { w: number; h: number } = { w: NOTE_CARD_WIDTH, h: CARD_ESTIMATED_HEIGHT },
   canvasWidth: number = CANVAS_WIDTH,
 ): Point {
-  const stepX = size.w + GAP;
-  const stepY = size.h + GAP;
+  const stepX = size.w + NOTE_GAP;
+  const stepY = size.h + NOTE_GAP;
   // Even if the window is narrower than a card, one column always fits.
   const width = Math.min(NOTE_COORD_MAX, Math.max(canvasWidth, MARGIN + size.w));
   const lastY = Math.max(MARGIN, ...occupied.map((r) => r.y + r.h)) + stepY;
@@ -44,7 +53,7 @@ export function nextFreePosition(
   for (let y = MARGIN; y <= Math.min(lastY, NOTE_COORD_MAX); y += stepY) {
     for (let x = MARGIN; x + size.w <= width; x += stepX) {
       const candidate = { x, y, w: size.w, h: size.h };
-      if (!occupied.some((r) => overlaps(candidate, r))) return { x, y };
+      if (!occupied.some((r) => closer(candidate, r, NOTE_GAP, NOTE_GAP))) return { x, y };
     }
   }
   return { x: MARGIN, y: Math.min(lastY, NOTE_COORD_MAX) };
@@ -101,11 +110,11 @@ export function arrangeInGrid(items: readonly Placeable[], canvasWidth: number):
   for (const item of readingOrder(items)) {
     if (x > MARGIN && x + item.w > width - MARGIN) {
       x = MARGIN;
-      y += rowHeight + GAP;
+      y += rowHeight + NOTE_GAP;
       rowHeight = 0;
     }
     placements.push({ id: item.id, x: clampCoord(x), y: clampCoord(y) });
-    x += item.w + GAP;
+    x += item.w + NOTE_GAP;
     rowHeight = Math.max(rowHeight, item.h);
   }
   return placements;
@@ -116,47 +125,117 @@ export function toAbsolute(point: Point, group: Point): Point {
   return { x: point.x + group.x, y: point.y + group.y };
 }
 
-/** Canvas coordinates -> group-relative, always within the allowed bounds. */
-export function toRelative(point: Point, group: Point): Point {
-  return {
-    x: clampCoord(point.x - group.x),
-    y: clampCoord(point.y - group.y),
-  };
-}
-
 export function clampCoord(value: number): number {
   return Math.min(NOTE_COORD_MAX, Math.max(0, Math.round(value)));
 }
 
-/** Group under a canvas point. If several overlap, the last one in the list (the top one) wins. */
-export function groupAtPoint<G extends Rect & { id: string }>(
-  groups: readonly G[],
-  point: Point,
-  excludeId?: string,
-): G | null {
-  for (let i = groups.length - 1; i >= 0; i--) {
-    const group = groups[i]!;
-    if (group.id === excludeId) continue;
-    if (
-      point.x >= group.x &&
-      point.x <= group.x + group.w &&
-      point.y >= group.y &&
-      point.y <= group.y + group.h
-    ) {
-      return group;
-    }
-  }
-  return null;
+/** Smallest rectangle containing all of them. Returns `null` if there are none. */
+export function boundingBox(rects: readonly Rect[]): Rect | null {
+  if (rects.length === 0) return null;
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  return {
+    x,
+    y,
+    w: Math.max(...rects.map((r) => r.x + r.w)) - x,
+    h: Math.max(...rects.map((r) => r.y + r.h)) - y,
+  };
 }
 
-/** Smallest rectangle containing all of them, with padding. Returns `null` if there are none. */
-export function boundingBox(rects: readonly Rect[], padding = 0): Rect | null {
-  if (rects.length === 0) return null;
-  const x1 = Math.min(...rects.map((r) => r.x));
-  const y1 = Math.min(...rects.map((r) => r.y));
-  const x2 = Math.max(...rects.map((r) => r.x + r.w));
-  const y2 = Math.max(...rects.map((r) => r.y + r.h));
-  return { x: x1 - padding, y: y1 - padding, w: x2 - x1 + padding * 2, h: y2 - y1 + padding * 2 };
+/**
+ * Where everything goes so that nothing is on top of anything: read from top to bottom, what would
+ * touch something already placed is pushed down until it clears it by NOTE_GAP. Things side by side
+ * but closer than that are moved apart sideways, unless something else is in the way. What already
+ * fits does not move, so settling twice changes nothing.
+ */
+export function settle(items: readonly Placeable[]): Map<string, Rect> {
+  const placed = new Map<string, Rect>();
+  for (const { id, x, y, w, h } of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const rect = { x, y, w, h };
+    const above = [...placed.values()].filter((r) => x < r.x + r.w && r.x < x + w);
+    for (let hit; (hit = above.find((r) => closer(rect, r, 0, NOTE_GAP)));) {
+      rect.y = hit.y + hit.h + NOTE_GAP;
+    }
+    placed.set(id, rect);
+  }
+  // Each step moves one thing to a free place, so there are fewer too close and it ends.
+  const rects = [...placed.values()];
+  for (let moved = true; moved;) {
+    moved = rects.some((rect) => {
+      const near = (at: Rect) => rects.find((r) => r !== rect && closer(at, r, NOTE_GAP, NOTE_GAP));
+      const beside = near(rect);
+      if (!beside) return false;
+      const x = rect.x < beside.x ? beside.x - rect.w - NOTE_GAP : beside.x + beside.w + NOTE_GAP;
+      if (x < 0 || near({ ...rect, x })) return false;
+      rect.x = x;
+      return true;
+    });
+  }
+  return placed;
+}
+
+/**
+ * Moves `parts` together among `obstacles`: the function it returns takes the offset wanted and
+ * gives the nearest one that keeps NOTE_GAP from every obstacle and stays inside the canvas. Held
+ * against something, the parts slide along it; wanted beyond it, they jump to the other side. With
+ * no free place at all they stay where they were. The obstacles are worked out once, so asking on
+ * every move of the pointer is cheap.
+ */
+export function freeMover(
+  parts: readonly Rect[],
+  obstacles: readonly Rect[],
+  canvas: { w: number; h: number },
+): (wanted: Point) => Point {
+  const frame = boundingBox(parts);
+  if (!frame) return (wanted) => wanted;
+  const minX = NOTE_EDGE - frame.x;
+  const minY = NOTE_EDGE - frame.y;
+  // Something bigger than the canvas goes to its top left corner.
+  const maxX = Math.max(minX, canvas.w - NOTE_EDGE - frame.w - frame.x);
+  const maxY = Math.max(minY, canvas.h - NOTE_EDGE - frame.h - frame.y);
+  /** Offsets that would bring a part too close to an obstacle; their borders are allowed. */
+  const blocked = parts.flatMap((part) =>
+    obstacles.map((o) => ({
+      left: o.x - NOTE_GAP - part.w - part.x,
+      right: o.x + o.w + NOTE_GAP - part.x,
+      top: o.y - NOTE_GAP - part.h - part.y,
+      bottom: o.y + o.h + NOTE_GAP - part.y,
+    })),
+  );
+  const edges = [...new Set(blocked.flatMap((b) => [b.top, b.bottom]))].filter(
+    (y) => y >= minY && y <= maxY,
+  );
+
+  return (wanted) => {
+    const x = Math.min(maxX, Math.max(minX, Math.round(wanted.x)));
+    const y = Math.min(maxY, Math.max(minY, Math.round(wanted.y)));
+    let best: Point = { x: 0, y: 0 };
+    let nearest = Infinity;
+    // The nearest free place is at the height wanted or against the top or bottom of an obstacle.
+    for (const row of [y, ...edges.sort((a, b) => Math.abs(a - y) - Math.abs(b - y))]) {
+      const away = (row - y) ** 2;
+      if (away >= nearest) break;
+      const inRow = blocked.filter((b) => row > b.top && row < b.bottom);
+      for (const side of ['left', 'right'] as const) {
+        let at = x;
+        for (let hit; (hit = inRow.find((b) => at > b.left && at < b.right));) at = hit[side];
+        const distance = away + (at - x) ** 2;
+        if (at >= minX && at <= maxX && distance < nearest) {
+          nearest = distance;
+          best = { x: at, y: row };
+        }
+      }
+    }
+    return best;
+  };
+}
+
+/** The widest `box` can get from its left side before it reaches a neighbour or the border. */
+export function widthLimit(box: Rect, obstacles: readonly Rect[], canvasWidth: number): number {
+  const beside = obstacles.filter(
+    (o) => o.x >= box.x + box.w && o.y < box.y + box.h + NOTE_GAP && box.y < o.y + o.h + NOTE_GAP,
+  );
+  return Math.min(canvasWidth - NOTE_EDGE, ...beside.map((o) => o.x - NOTE_GAP)) - box.x;
 }
 
 /** Is it still visible? Open cards always; done cards for 24 h after `doneAt`. */

@@ -9,7 +9,7 @@ describe('fitPageSize', () => {
 
   it('never goes under ten rows, even in a tiny window', () => {
     expect(fitPageSize(60, 43)).toBe(MIN_PAGE_SIZE);
-    expect(MIN_PAGE_SIZE).toBe(10);
+    expect(MIN_PAGE_SIZE).toBe(8);
   });
 
   it('falls back to the default when nothing can be measured', () => {

@@ -1,26 +1,27 @@
 # Roadmap
 
-Status as of November 2026. This document is the source of truth for **what is done, what is missing and what is still to be decided**. The [README](../README.md) only summarizes; the design lives in [ARCHITECTURE.md](ARCHITECTURE.md).
+Status as of December 2026. This document is the source of truth for **what is done, what is missing and what is still to be decided**. The [README](../README.md) only summarizes; the design lives in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Legend: `[x]` done and verified · `[ ]` pending · **(decision)** something to resolve before or during.
 
 ## Summary
 
-| Phase | Content                                                                         | Status                   |
-| ----- | ------------------------------------------------------------------------------- | ------------------------ |
-| 1     | Skeleton: monorepo, shared contracts, parser, deployment, seeder, Angular shell | Done                     |
-| 2     | Authentication and API foundation                                               | Done                     |
-| 3     | Lists, items and notes, with quick capture wired up                             | Done                     |
-| 3b    | Notes as a free-form canvas: cards, groups, done cards hidden after 24 h        | Done (migration pending) |
-| 4     | Expenses and accounts                                                           | Done                     |
-| 5     | Calendar                                                                        | Done                     |
-| 6     | Aesthetics and token system                                                     | Done (license key unset) |
-| —     | User administration: roles, services, account security                          | Done                     |
-| —     | Restaurant: floor plan, reservations, table planner                             | Done (first version)     |
-| —     | Exports: one module, blocks per service (accountant first)                      | Phase 1 done             |
-| —     | Appointments: bookings and clients for clinics and salons (new service)         | Idea                     |
-| 7     | Production rollout and operations                                               | To do                    |
-| —     | Optional (passkeys, public demo, etc.)                                          | No date                  |
+| Phase | Content                                                                         | Status                           |
+| ----- | ------------------------------------------------------------------------------- | -------------------------------- |
+| 1     | Skeleton: monorepo, shared contracts, parser, deployment, seeder, Angular shell | Done                             |
+| 2     | Authentication and API foundation                                               | Done                             |
+| 3     | Lists, items and notes, with quick capture wired up                             | Done                             |
+| 3b    | Notes as a free-form canvas: cards, groups, done cards hidden after 24 h        | Done (migration pending)         |
+| 4     | Expenses and accounts                                                           | Done                             |
+| 5     | Calendar                                                                        | Done                             |
+| 6     | Aesthetics and token system                                                     | Done (license key unset)         |
+| —     | User administration: roles, services, account security                          | Done                             |
+| —     | Restaurant: floor plan, reservations, table planner                             | Done (first version)             |
+| —     | Exports: one module, blocks per service (accountant first)                      | Phase 1 done                     |
+| —     | Appointments: agenda and online booking for hair salons (new service)           | First version done, not released |
+| —     | Redesign: side bar, tone instead of lines, main tables                          | Done, not released yet           |
+| 7     | Production rollout and operations                                               | To do                            |
+| —     | Optional (passkeys, public demo, etc.)                                          | No date                          |
 
 Phases 1 to 6 are implemented end to end: API with integration tests, and screens with the final design. What remains is production rollout (phase 7) and the optional items.
 
@@ -90,13 +91,13 @@ Goal: use the app daily to capture and look things up. The API is complete and t
 
 **Phase 3b — Notes as a free-form canvas (done)**
 
-Chosen design: the "Folio" direction (top navigation, capture at the top, cards below). The other two were discarded.
+Chosen design: cards on a free canvas. The other two directions were discarded.
 
 - [x] `note_cards` and `note_groups` collections; `/api/note-cards` and `/api/note-groups` API (see [API.md](API.md)); 16 integration tests.
 - [x] Geometry and time as pure functions in `shared` (`nextFreePosition`, coordinate conversion, group under a point, `isVisible`) with tests.
 - [x] Desktop canvas: create (double click or `N`), edit, move (position is saved), multi-select with Shift, group with Ctrl+G, move and resize groups, drop inside and outside a group, dissolve, Alt+arrows.
-- [x] Mark as done (checkbox or `X`): `doneAt` is stored and **after exactly 24 h** the card stops being shown. It stays in the DB and can be recovered from "Terminadas" (Done).
-- [x] Mobile (< 768 px): list ordered by position, with collapsible groups and a "done" checkbox.
+- [x] Mark as done (in its editor or with `X`): `doneAt` is stored and **after exactly 24 h** the card stops being shown. It stays in the DB and can be recovered from "Terminadas" (Done).
+- [x] Mobile (< 768 px): list ordered by position, with collapsible groups.
 - [x] Quick capture: anything that does not fit creates a card in the first free slot; "Deshacer" (Undo) deletes it.
 - [x] **Decided**: when a group is dissolved its cards stay loose where they were; a group whose cards are all done stays until it is deleted.
 - [ ] **On deploy**: run `migrate-notes` once to convert the old daily notes (one card per note, starting with the date). Not done: it has not been run against the real data.
@@ -140,11 +141,11 @@ Goal: import the bank statement, categorize it and see where the money goes.
 
 ## Phase 6 — Aesthetics and token system (done; PrimeNG license key still to be set)
 
-Full contract in [DESIGN.md](DESIGN.md). Chosen direction: "Folio" (light top navigation, one typeface, one indigo accent, light and dark theme).
+Full contract in [DESIGN.md](DESIGN.md). The look is the one of the redesign of 2026-12-28 (below).
 
-- [x] **Decided**: custom CSS with tokens (`apps/web/src/styles/`) + **PrimeNG 22 only for the complex parts** (`p-table`, `p-select`, `p-datepicker`, `p-dialog`, `p-confirmdialog`, `p-checkbox`, `p-toggleswitch`). PrimeNG is styled with the tokens (`styles/_primeng.scss`) and its configuration is declared **in the lists, expenses and accounts routes** (`core/theme/provide-primeng.ts`), not at bootstrap: initial bundle of 358 kB versus 574 kB.
-- [x] Self-hosted Inter typeface, light/dark theme that starts from the system on every visit (`ThemeService`, not stored, no flash on load), responsive design (under 768 px).
-- [x] Shell: top bar and command palette (Ctrl+K) with real search, commands, quick capture with "/" (preview of the target list) and Shift+N · L · C · G · U shortcuts (body loaded lazily).
+- [x] **Decided**: custom CSS with tokens (`apps/web/src/styles/`) + **PrimeNG 22 only for the complex parts** (`p-table`, `p-select`, `p-datepicker`, `p-dialog`, `p-confirmdialog`, `p-checkbox`, `p-toggleswitch`). PrimeNG is styled with the tokens (`styles/_primeng.scss`) and its configuration is declared **in the routes that use it** (`core/theme/provide-primeng.ts`), not at bootstrap, which keeps it out of the initial bundle.
+- [x] Self-hosted Inter typeface, light/dark theme saved on the account, light until one is chosen (`ThemeService`, no flash on load), responsive design (under 768 px).
+- [x] Shell: side bar and command palette (Ctrl+K) with real search, commands, quick capture with "/" (preview of the target list) and Shift+N · L · C · G shortcuts (body loaded lazily).
 - [x] Screens: notes (canvas), lists and Kanban (drag with CDK and keyboard), calendar (month/agenda), expenses (category chips, table with in-cell editing and bulk actions, summary, import, rules), accounts and sign-in.
 - [x] Accessibility: visible focus, labels, 44 px touch targets on mobile, keyboard support for everything important.
 - [x] **Decided**: **PrimeNG 22 license** with the free Community key (personal use, yearly renewal at primeui.dev). The plumbing is in place: `PRIMEUI_LICENSE` is read at build time and passed to `providePrimeNG({ license })` (see [DEVELOPMENT.md](DEVELOPMENT.md#primeui-license-key)).
@@ -165,7 +166,7 @@ A second area next to the personal one, under `/gestion`: dashboard, stock, sale
 - [x] The whole app draws its icons with `<app-icon>` (Tabler); PrimeIcons is only left inside PrimeNG's own widgets. The icon module is in the initial bundle, which grew from 367 to 381 kB.
 - [x] Expense categories work like the stock ones: the user manages them (icon, icon color, square color, rename, delete) in the same manager, opened from the expenses header, and they show with their badge in the movements table and chips, the summary, the rules, the import preview and the review. The old form with a manual key is gone. Run `pnpm --filter @rayrecords/api sync-catalog` (or the seeder in development) so the default categories get their look.
 - [x] Expenses reorganised as one view (option A of the layout study): Resumen removed, the totals card over the category list on the left and the movements table on the right. Month-by-month charts and the per-category-and-month table are gone with it (the API endpoint `GET /api/expenses/summary` stays).
-- [x] Receipts print from the browser (printing, phase A): the receipt is data in `shared` (`buildReceipt`), drawn as an 80 mm or 58 mm HTML page and printed from a hidden frame (`core/print`). "Imprimir ticket" in Ventas creates the ticket, prints it and empties the cart, staying on the sale (a notice links to the ticket); Tickets has "Imprimir" to print one again and "Formato de ticket" (now a screen of its own, see below) with a live preview (a lifted sheet of paper) for the content of the receipt (logo, title, address and shop data, tax id, closing line) and the roll width. The business and its logo live on the account (`GET/PUT /api/business`, `user.business`; the logo is scaled to 384 px, reduced to 16 greys and re-encoded in the browser until it fits 48 KB, and the server re-checks it) and show in the user menu (the app bar keeps the RayRecords brand); only the roll width stays in the browser's `localStorage`. The seeder and `create-demo` give the demo user a fictional business ("Ray Complementos") with a logo. For no print dialog, open Chrome with `--kiosk-printing`; the cutter is set in the printer driver.
+- [x] Receipts print from the browser (printing, phase A): the receipt is data in `shared` (`buildReceipt`), drawn as an 80 mm or 58 mm HTML page and printed from a hidden frame (`core/print`). "Imprimir ticket" in Ventas creates the ticket, prints it and empties the cart, staying on the sale (a notice links to the ticket); Tickets has "Imprimir" to print one again and "Formato de ticket" (now a screen of its own, see below) with a live preview (a lifted sheet of paper) for the content of the receipt (logo, title, address and shop data, tax id, closing line) and the roll width. The business and its logo live on the account (`GET/PUT /api/business`, `user.business`; the logo is scaled to 384 px, reduced to 16 greys and re-encoded in the browser until it fits 48 KB, and the server re-checks it) and show in the user menu (the side bar keeps the RayRecords brand); only the roll width stays in the browser's `localStorage`. The seeder and `create-demo` give the demo user a fictional business ("Ray Complementos") with a logo. For no print dialog, open Chrome with `--kiosk-printing`; the cutter is set in the printer driver.
 - [ ] Thermal printer, phase B (once the printer is at hand): a local agent on `127.0.0.1` (token, CORS to the app's origin) that takes the same `Receipt` and sends raw ESC/POS (CP858 for the euro sign and accents, cut, cash drawer). The web would pick it as another strategy in `TicketPrinter`. Other options weighed: WebUSB (needs a WinUSB driver on Windows) and WebSerial (only for printers with a COM port).
 - [ ] Tickets has no paging beyond the newest 200 (the export reaches 5000).
 - [x] Dashboard (`/gestion/dashboard`): headline figures (sales against the previous period with tickets and average ticket, profit and margin, today, stock value at price and at cost), sales per day, stock left of the best sellers, best sellers, sales by category and the last tickets, for 7, 30 or 90 days. One request (`GET /api/dashboard`); the charts are plain boxes, no chart library.
@@ -176,7 +177,7 @@ A second area next to the personal one, under `/gestion`: dashboard, stock, sale
 - [x] Receipts as simplified invoices: number (padded), issue date, each line with its reference, unit price, VAT rate and VAT amount, quantity and total, and the base and VAT of each rate. A ticket can be made out to a customer who asks for an invoice (name, tax id and address), when selling or afterwards. Tickets filter by date and by invoice and export to CSV (one row per ticket or per line, `;` and decimal commas for Spanish spreadsheets).
 - [x] Dashboard as a grid of widgets the user arranges like the lists mosaic: move, resize (1 to 4 columns, 1 to 3 rows), take off and add from a list; the arrangement is kept on the account (`/api/dashboard/layout`). New widgets: sales by manufacturer, purchases of the period and products to restock. Rows lead on: the stock of the best sellers to the stock sorted by sales and to the tickets of a product, a manufacturer to its stock.
 - [x] Gift tickets, phase 1 of 3 (gift, exchange, voucher): the cart has two ticks, "Factura" (left) and "Regalo" (right). A gift sale gets a random `giftCode` (`RG-XXXXXX`) and prints two copies in one job, one page each: the customer's, with prices (and the invoice data if asked), and the gift copy, with the items and quantities but no price, VAT, total or customer, plus the code and the last day it is accepted. The exchange period (15 days by default, 0 for none) and a note for the gift copy live on the account's business, are set in "Formato de ticket" (which previews both copies) and the search in Tickets finds a gift ticket by its code. Phase 2 (exchange in one ticket with negative lines) and phase 3 (vouchers) are open: see the questions below.
-- [x] Gift tickets, phase 2 of 3: exchange in one ticket. "Cambio de un ticket" in the cart looks a ticket up by number or gift code (`GET /api/tickets?number=` and `?giftCode=`), lists what is left to return of each line and lets the cashier choose units and whether each goes back to the stock ("Reponer al stock", off for a defective one). The returns sit above the cart, are valued at what the customer paid (the original line's price, VAT and cost, not the product's current ones) and are taken off the total: the cart shows "A cobrar". The exchange is one ticket in the normal series, with `returns[]` and `exchangeOf`, printed with a "Devolución del ticket n.º N" block; the original ticket counts the units given back (`returnedQuantity`, compare-and-swap, so a unit cannot be returned twice). Past the exchange period (15 days by default) it only warns; the cashier decides. The dashboard and the best-seller ranking subtract the returns. A ticket can also be made a gift afterwards ("Hacer regalo" in Tickets, `PATCH` with `gift: true`).
+- [x] Gift tickets, phase 2 of 3: exchange in one ticket. "Cambio de un ticket" in the cart looks a ticket up by number or gift code (`GET /api/tickets/lookup`, by `number` or `giftCode`), lists what is left to return of each line and lets the cashier choose units and whether each goes back to the stock ("Reponer al stock", off for a defective one). The returns sit above the cart, are valued at what the customer paid (the original line's price, VAT and cost, not the product's current ones) and are taken off the total: the cart shows "A cobrar". The exchange is one ticket in the normal series, with `returns[]` and `exchangeOf`, printed with a "Devolución del ticket n.º N" block; the original ticket counts the units given back (`returnedQuantity`, compare-and-swap, so a unit cannot be returned twice). Past the exchange period (15 days by default) it only warns; the cashier decides. The dashboard and the best-seller ranking subtract the returns. A ticket can also be made a gift afterwards ("Hacer regalo" in Tickets, `PATCH` with `gift: true`).
 - [x] Gift tickets, phase 3: vouchers. Money is never given back: when an exchange returns more than it takes (or takes nothing) the rest is a voucher (`vouchers`, code `VL-XXXXXX`) printed as a third copy with its amount and expiry (180 days by default, set in days with a note in "Formato de ticket", which previews it). "Pagar con vale" in the cart looks it up (`GET /api/vouchers/:code`), shows balance and expiry and pays as much as the sale costs; the rest stays on the voucher. An expired voucher only warns: the cashier can accept it. For tax, the voucher is a means of payment and not a sale: the exchange ticket takes the VAT of the returned goods off, the voucher carries none, and the sale it pays for charges its VAT in full (see the open question on tax compliance).
 - [x] Ticket format screen: "Formato de ticket" in Tickets opens `/gestion/tickets/formato`, headed by the breadcrumb "Tickets / Formato de ticket" (PageHeader `crumb`, as in Listas). A menu on the left groups the settings (business data and printing, then, apart, the gift receipt with its default exchange period and the voucher with its default validity); the preview of the receipt stays on the right, as tall as the window allows and scrolling inside, and picking the gift or voucher section switches it to that copy. There is no save button: business data are saved to the account half a second after the last change (and at once when the screen is left), roll width and text go to the browser at once, and each form says so with its state.
 - [x] Tickets list: the table reaches the bottom of the window and scrolls inside under a fixed header (`core/ui/fill-height`); numbers show in full (`000051`) and the search finds them as shown, also an old number beyond the newest 200, asked for apart (`GET /api/tickets?number=`). The chosen ticket shows its date right after the number, the gift code on a row of its own under them, and is at least 26rem tall.
@@ -215,7 +216,6 @@ A third area, «Restauración» (`/restauracion`), for users with the `restauran
 - [x] Reservas: the book by day and service, search, status actions with undo, dialog with live availability.
 - [x] Servicio: table states over time, timeline, proposal diff with apply, assignment by drag and drop with conflicts explained, layout suggestion with ghosts, figures before and after and «Guardar como plano».
 - [x] Ajustes: services, durations, clearances and planner weights.
-- [x] Phone top bar fits four areas (short labels, tighter spacing when there are more than three).
 - [x] Tables assigned by hand without dragging: a table picker in the reservation dialog and «Asignar mesa» in Servicio (keyboard and touch).
 - [ ] Pinch zoom on the plan (the phone has zoom buttons, and a drag pans also from a table).
 - [ ] A styled unsaved-changes dialog instead of the browser's.
@@ -234,17 +234,23 @@ One module for every service: period, formats (Excel, PDF, CSV), packaging (one 
 - [x] **(decision)** Libraries: `exceljs`, `pdfkit`, `archiver` (API only). To look at again for the desktop build.
 - [ ] **(decision, with the accountant)** The questions in [EXPORTS.md](EXPORTS.md) §2.5: VAT regime, summary layout, format or import template, purchases, vouchers, card totals.
 
-## Appointments area (new service, idea)
+## Appointments area (first version)
 
-A fourth service for businesses that work by appointment and keep a record of their clients: physiotherapists, dentists, hair salons, beauty, psychologists. Working names: service id `appointments`, label «Citas», area `/citas`. Not started; this section is the scope to agree before designing it.
+A fourth service, `appointments` («Citas», `/citas`), with a public booking page per business (`/:slug`). **Decided** (2026-12): it starts with hair salons, one professional. How it works in [APPOINTMENTS.md](APPOINTMENTS.md).
 
-- [ ] **(decision)** Name and scope: one service for all these trades, or a base («Citas») with presets per trade (clinic, salon). Its own service like `restaurant`, so a business can have it with or without `management`.
-- [ ] Agenda by professional and room or chair: day and week views, durations per service, breaks and opening hours, double-booking rules. The restaurant's availability and board logic are the closest thing to reuse.
-- [ ] Clients: record with contact, tax id for invoices, consents, visit history. Health data are a special category under the GDPR: access by role, no clinical notes in exports, retention and deletion rules.
-- [ ] Services catalogue: name, duration, price, VAT rate or exemption (health services are usually exempt, hair and beauty pay 21 %).
-- [ ] Charging: from the appointment to a ticket or an invoice, reusing the till of `management` when the business has it, or a light one of its own. Income tax withholding when invoicing a company.
-- [ ] Reminders (email or SMS) and no-show tracking; online booking later.
-- [ ] Exports: the `appointments` provider of the export module (agenda, attendance, income, invoices, clients).
+- [x] Phase 1, the agenda: services, weekly hours and exceptions, appointments by hand, blocks, statuses.
+- [x] Phase 2, the public page: booking with free times, confirmation and change emails, cancelling by private link, calendar file, limits against abuse.
+- [x] Privacy notice of each business, automatic deletion of old client data (24 months by default) and erasing one client when they ask.
+- [x] Reminder by email the day before.
+- [x] Clients: record with visit history and a note.
+- [x] Charging: from the appointment to a ticket in the till of `management`.
+- [x] Exports: the `appointments` provider (appointments, income by service, clients).
+- [ ] **(before a real business)** Legal review of the privacy notice, and a processing agreement.
+- [ ] A Resend key of its own for RayRecords (it shares the account of another project).
+- [ ] **(decision)** Several professionals, with their own hours and logins: whether the client picks one, and what each may see.
+- [ ] **(decision)** WhatsApp or SMS: a provider and who pays for each message.
+- [ ] Clinics (physiotherapists, dentists) need more: health data are a special category under the GDPR, with consents.
+- [ ] Idea: a directory of professionals inside RayRecords.
 
 ## User administration
 
@@ -266,6 +272,19 @@ Roles, services per user, account security and the administration screens. Detai
 - [ ] Two-factor authentication or passkeys (the `credentials` collection is already there; passkeys need HTTPS).
 - [ ] Shared business accounts with staff roles: several people working on the same stock, tickets and cash (a cashier who sells but does not close the till, a manager who sees the dashboard). Needs data shared between accounts instead of one prefix per user, so it is a data-model change, not only roles.
 - [ ] Self-service «¿Has olvidado la contraseña?» (it needs email delivery first; today the login says to ask an admin).
+
+## Redesign (done on 2026-12-28, not released yet)
+
+Full contract in [DESIGN.md](DESIGN.md).
+
+- [x] The look: a page in one tone and cards one step apart from it, no borders or shadows, pills and circles, one blue. Dark and light, each with high contrast.
+- [x] Shell: one side bar with every section, icons at rest and names when it opens, which can be pinned; a top bar and a drawer on a phone.
+- [x] Main tables (`core/ui/data-table/`): sorting, columns to show or hide and widths to drag, remembered in the browser. Stock, Tickets, Compras, Proveedores and Usuarios use it.
+- [x] Notes: cards and groups never overlap, a group has one options button, a note has a title and a description and can belong to a list (then it is that list entry), and it is marked as done from its editor.
+- [x] Permissions by section (`services.ts` in `shared`): what each user, admins included, may open inside Personal, Gestión, Restauración and Citas, applied by the API and the screens. See [ADMIN.md](ADMIN.md).
+- [x] Public booking pages at `/:slug`, just the name of the business.
+- [x] Lighter: dialogs load when they are needed, Ventas draws the cards in steps, one set of motion times and keyframes for the whole app.
+- [x] Citas, second version: each day of the agenda carries its hours (the screen Horario is gone), services as cards with a colour, and the public page with its rules and a live preview. See [APPOINTMENTS.md](APPOINTMENTS.md).
 
 ## Phase 7 — Production rollout and operations
 

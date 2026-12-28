@@ -1,6 +1,14 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import type { AdminCreateUser, AdminUserDetail, AdminUserSummary } from '@rayrecords/shared';
+import {
+  type AdminCreateUser,
+  type AdminUserDetail,
+  type AdminUserSummary,
+  expandSections,
+  SECTION_IDS,
+  SERVICE_IDS,
+  sectionsOf,
+} from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
@@ -13,6 +21,7 @@ function summary(overrides: Partial<AdminUserSummary>): AdminUserSummary {
     username: 'ana',
     role: 'user',
     services: ['personal'],
+    sections: expandSections(['personal']),
     status: 'active',
     createdAt: '2026-11-01T00:00:00.000Z',
     activeSessions: 1,
@@ -28,6 +37,7 @@ const USERS = [
     id: '2'.repeat(24),
     username: 'luis',
     services: ['management'],
+    sections: expandSections(['management']),
     locked: true,
     passwordResetRequestedAt: '2026-12-10T09:00:00.000Z',
   }),
@@ -35,14 +45,15 @@ const USERS = [
     id: '3'.repeat(24),
     username: 'martin',
     role: 'admin',
-    services: ['personal', 'management', 'restaurant'],
+    services: [...SERVICE_IDS],
+    sections: [...SECTION_IDS],
     lastLoginAt: '2026-12-09T08:00:00.000Z',
   }),
 ];
 
 function detail(input: AdminCreateUser): AdminUserDetail {
   return {
-    ...summary({ id: '9'.repeat(24), username: input.username, services: input.services }),
+    ...summary({ id: '9'.repeat(24), username: input.username, sections: input.sections ?? [] }),
     ...(input.displayName && { displayName: input.displayName }),
     activeSessions: 0,
     failedLogins: 0,
@@ -82,11 +93,20 @@ describe('UsersPage', () => {
   type Fixture = ComponentFixture<UsersPage>;
   const el = (fixture: Fixture) => fixture.nativeElement as HTMLElement;
   const names = (fixture: Fixture) =>
-    [...el(fixture).querySelectorAll('tbody .name a')].map((a) => a.textContent?.trim());
+    [...el(fixture).querySelectorAll('tbody a.name')].map((a) => a.textContent?.trim());
   const dialog = () => document.querySelector<HTMLElement>('.new-user-dialog');
 
+  /** The menu of filters, opened if it was not. */
+  function filters(fixture: Fixture): HTMLElement {
+    if (!document.querySelector('.filter-fields')) {
+      el(fixture).querySelector<HTMLButtonElement>('app-filter-menu button')!.click();
+      fixture.detectChanges();
+    }
+    return document.querySelector<HTMLElement>('.filter-fields')!;
+  }
+
   function select(fixture: Fixture, id: string, value: string): void {
-    const box = el(fixture).querySelector<HTMLSelectElement>(id)!;
+    const box = filters(fixture).querySelector<HTMLSelectElement>(id)!;
     box.value = value;
     box.dispatchEvent(new Event('change'));
     fixture.detectChanges();
@@ -140,7 +160,7 @@ describe('UsersPage', () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const byUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    el(fixture).querySelector<HTMLAnchorElement>('tbody .name a')!.click();
+    el(fixture).querySelector<HTMLAnchorElement>('tbody a.name')!.click();
     expect(byUrl).toHaveBeenCalledTimes(1);
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -164,16 +184,16 @@ describe('UsersPage', () => {
     expect(names(fixture)).toEqual(['martin', 'Ana García']);
     select(fixture, '#users-service', 'restaurant');
     expect(names(fixture)).toEqual(['martin']);
-    const options = [...el(fixture).querySelectorAll('#users-service option')].map((o) =>
+    const options = [...filters(fixture).querySelectorAll('#users-service option')].map((o) =>
       o.textContent?.trim(),
     );
-    expect(options.slice(1)).toEqual(['Personal', 'Gestión', 'Restauración']);
+    expect(options.slice(1)).toEqual(['Personal', 'Gestión', 'Restauración', 'Citas']);
   });
 
   it('with no match offers to clear the filters', async () => {
     const { fixture } = await setup();
     typeIn(el(fixture), '.search input', 'nadie', fixture);
-    const clear = el(fixture).querySelector<HTMLButtonElement>('.empty .btn')!;
+    const clear = el(fixture).querySelector<HTMLButtonElement>('.none .btn')!;
     expect(clear.textContent).toContain('Quitar filtros');
     clear.click();
     fixture.detectChanges();
@@ -189,8 +209,9 @@ describe('UsersPage', () => {
       'new-user-service-personal',
       'new-user-service-management',
       'new-user-service-restaurant',
+      'new-user-service-appointments',
     ]);
-    expect(cards.map((input) => input.checked)).toEqual([true, false, false]);
+    expect(cards.map((input) => input.checked)).toEqual([true, false, false, false]);
 
     typeIn(box, '#new-user-username', 'Rosa', fixture);
     typeIn(box, 'input[name="displayName"]', 'Rosa Pérez', fixture);
@@ -202,7 +223,7 @@ describe('UsersPage', () => {
       username: 'rosa',
       displayName: 'Rosa Pérez',
       role: 'user',
-      services: ['personal'],
+      sections: sectionsOf('personal'),
       access: { mode: 'invite' },
     });
     const link = dialog()!.querySelector<HTMLInputElement>('#new-user-invite')!;
@@ -221,7 +242,7 @@ describe('UsersPage', () => {
     expect(again.querySelector('#new-user-username')).not.toBeNull();
   });
 
-  it('an admin gets every service: the cards are checked and fixed, with a note', async () => {
+  it('an admin starts with every service on, and a note about the administration', async () => {
     const { fixture, api } = await setup();
     const box = await openDialog(fixture);
     typeIn(box, '#new-user-username', 'jefa', fixture);
@@ -232,9 +253,9 @@ describe('UsersPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const cards = [...dialog()!.querySelectorAll<HTMLInputElement>('app-service-cards input')];
-    expect(cards.every((input) => input.checked && input.disabled)).toBe(true);
+    expect(cards.every((input) => input.checked && !input.disabled)).toBe(true);
     expect(dialog()!.querySelector('app-service-cards')?.textContent).toContain(
-      'Un administrador tiene todos los servicios',
+      'un administrador la tiene siempre',
     );
 
     document.querySelector<HTMLButtonElement>('.new-user-dialog button[type="submit"]')!.click();
@@ -243,7 +264,7 @@ describe('UsersPage', () => {
     expect(api.createUser).toHaveBeenCalledWith(
       expect.objectContaining({
         role: 'admin',
-        services: ['personal', 'management', 'restaurant'],
+        sections: SECTION_IDS,
       }),
     );
   });
@@ -325,7 +346,7 @@ describe('UsersPage', () => {
       b.textContent?.trim(),
     );
     expect(badges).toEqual(['Bloqueado', 'Pide contraseña']);
-    expect(el(fixture).querySelector<HTMLSelectElement>('#users-status')?.value).toBe(
+    expect(filters(fixture).querySelector<HTMLSelectElement>('#users-status')?.value).toBe(
       'reset-requested',
     );
   });

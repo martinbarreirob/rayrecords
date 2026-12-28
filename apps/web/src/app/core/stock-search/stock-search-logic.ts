@@ -8,18 +8,19 @@ import { scoreAny, sortByScore } from '../palette/palette-logic';
 export const STOCK_SEARCH_LIMIT = 30;
 
 /**
- * Products matching `query` by name, reference or notes, best first. With no query, all of them
- * by name. Capped at `limit`.
+ * Products on sale matching `query` by name, reference or notes, best first. With no query, all of
+ * them by name. Capped at `limit`.
  */
 export function searchStock(
   query: string,
   products: readonly Product[],
   limit = STOCK_SEARCH_LIMIT,
 ): Product[] {
+  const onSale = products.filter((product) => !product.inactive);
   if (!query.trim()) {
-    return [...products].sort(byName).slice(0, limit);
+    return onSale.sort(byName).slice(0, limit);
   }
-  const scored = products
+  const scored = onSale
     .map((product) => ({
       product,
       score: scoreAny(query, [product.name, product.sku ?? '', product.notes ?? '']),

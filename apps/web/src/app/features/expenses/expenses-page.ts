@@ -52,6 +52,8 @@ export const VIEW_SWITCH_MS = 300;
     RulesPanel,
   ],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
     :host {
       display: block;
     }
@@ -62,46 +64,28 @@ export const VIEW_SWITCH_MS = 300;
 
     /* A view fades in once the placeholder is gone. */
     .view-in {
-      animation: view-in 0.3s ease-out;
+      animation: fade-in var(--motion) var(--ease);
     }
 
-    @keyframes view-in {
-      from {
-        opacity: 0;
-      }
+    /* The pending count: smaller than a badge, it sits inside the tab. */
+    .tabs .badge {
+      min-height: 22px;
+      padding: 0 7px;
+      font-size: var(--text-xs);
     }
 
-    .tabs > button {
-      position: relative;
-    }
-
-    /* The five views fit at 375 px: full width, centred and easy to tap. The pending count
-       floats over the corner of «Revisar» so the tab keeps a single line. */
-    @media (width <= 767px) {
-      /* On a phone the header lays its actions out as items of its own row (split): the views
-         take a full row of their own under the title. */
+    /* On a phone the header lays its actions out as items of its own row (split): the views take a
+       full row of their own under the title, and the four fit at 375 px. */
+    @include bp.below(tablet) {
       .tabs {
         display: flex;
         flex: 1 1 100%;
-        justify-content: center;
-        width: 100%;
       }
 
       .tabs > button {
-        flex: 1;
-        min-height: calc(var(--touch-target) - 6px);
+        gap: var(--space-1);
         padding: 0 var(--space-1);
-        font-size: var(--text-xs);
-        white-space: nowrap;
-      }
-
-      .tabs .badge {
-        position: absolute;
-        top: -6px;
-        right: -2px;
-        padding: 0 5px;
-        font-size: 10px;
-        line-height: 16px;
+        font-size: var(--text-sm);
       }
     }
   `,
@@ -118,7 +102,7 @@ export const VIEW_SWITCH_MS = 300;
             >
               {{ entry.label }}
               @if (entry.id === 'review' && pending() > 0) {
-                <span class="badge warning" [attr.aria-label]="pending() + ' pendientes'">
+                <span class="badge warning bare" [attr.aria-label]="pending() + ' pendientes'">
                   {{ pending() }}
                 </span>
               }
@@ -137,7 +121,7 @@ export const VIEW_SWITCH_MS = 300;
         <div class="view-in">
           @switch (view()) {
             @case ('movements') {
-              <app-movements-panel />
+              <app-movements-panel [uncategorised]="pending()" />
             }
             @case ('review') {
               <app-review-panel />

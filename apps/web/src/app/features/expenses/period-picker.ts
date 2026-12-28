@@ -1,4 +1,14 @@
-import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { DEFAULT_TIME_ZONE, monthOf, todayIn } from '@rayrecords/shared';
 import { periodLabel, type Period } from './movements-logic';
 import {
@@ -41,33 +51,35 @@ const MONTH_NAMES = [
     '(keydown.escape)': 'close()',
   },
   template: `
-    <div class="pp">
-      <button
-        type="button"
-        class="btn pp-trigger"
-        aria-haspopup="dialog"
-        [attr.aria-expanded]="open()"
-        (click)="toggle()"
+    <button
+      type="button"
+      class="btn pp-trigger"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="open()"
+      (click)="toggle()"
+    >
+      <app-icon name="calendar" />
+      <span>{{ label() }}</span>
+      <app-icon name="chevron-down" />
+    </button>
+
+    @if (open()) {
+      <div
+        #pop
+        class="pp-pop"
+        role="dialog"
+        [style.left.px]="shift()"
+        [attr.aria-label]="single() ? 'Elegir mes' : 'Elegir periodo'"
       >
-        <app-icon name="calendar" />
-        <span>{{ label() }}</span>
-        <app-icon name="chevron-down" />
-      </button>
+        <div class="pp-presets">
+          @for (preset of presets(); track preset.id) {
+            <button type="button" class="chip" (click)="apply(preset.period)">
+              {{ preset.label }}
+            </button>
+          }
+        </div>
 
-      @if (open()) {
-        <div
-          class="pp-pop card"
-          role="dialog"
-          [attr.aria-label]="single() ? 'Elegir mes' : 'Elegir periodo'"
-        >
-          <div class="pp-presets">
-            @for (preset of presets(); track preset.id) {
-              <button type="button" class="pp-preset" (click)="apply(preset.period)">
-                {{ preset.label }}
-              </button>
-            }
-          </div>
-
+        <div class="pp-dates">
           <div class="pp-year">
             <button
               type="button"
@@ -95,8 +107,7 @@ const MONTH_NAMES = [
             @for (name of monthNames; track $index) {
               <button
                 type="button"
-                class="pp-month"
-                [class.in-range]="selected($index)"
+                class="btn pp-month"
                 [class.is-anchor]="anchor() === monthKey($index)"
                 [attr.aria-pressed]="selected($index)"
                 (click)="pick($index)"
@@ -116,8 +127,8 @@ const MONTH_NAMES = [
             </p>
           }
         </div>
-      }
-    </div>
+      </div>
+    }
   `,
 })
 export class PeriodPicker {
@@ -137,6 +148,9 @@ export class PeriodPicker {
   protected readonly monthNames = MONTH_NAMES;
   protected readonly open = signal(false);
   protected readonly anchor = signal<string | null>(null);
+  private readonly pop = viewChild<ElementRef<HTMLElement>>('pop');
+  /** How far the panel moves from the button's left edge to stay inside the page. */
+  protected readonly shift = signal(0);
   protected readonly year = signal(Number(todayIn(DEFAULT_TIME_ZONE).slice(0, 4)));
 
   protected readonly label = computed(() => {
@@ -148,6 +162,24 @@ export class PeriodPicker {
     const current = monthOf(todayIn(DEFAULT_TIME_ZONE));
     return this.single() ? singleMonthPresets(current) : periodPresets(current, this.allowAll());
   });
+
+  constructor() {
+    afterRenderEffect({
+      earlyRead: () => {
+        const pop = this.pop()?.nativeElement;
+        if (pop) this.shift.set(this.measureShift(pop));
+      },
+    });
+  }
+
+  /** Under the button, or lined up with its right edge where the panel would leave the gutter. */
+  private measureShift(pop: HTMLElement): number {
+    const root = document.documentElement;
+    const gutter = parseFloat(getComputedStyle(root).getPropertyValue('--page-gutter')) || 0;
+    const trigger = this.host.nativeElement.getBoundingClientRect();
+    if (trigger.left + pop.offsetWidth <= root.clientWidth - gutter) return 0;
+    return Math.max(gutter - trigger.left, trigger.width - pop.offsetWidth);
+  }
 
   protected toggle(): void {
     if (this.open()) {

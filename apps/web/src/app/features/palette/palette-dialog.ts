@@ -14,8 +14,11 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
   DEFAULT_LIST_ALIASES,
+  DEFAULT_TIME_ZONE,
   parseQuickCapture,
+  todayIn,
   type CaptureResponse,
+  type CaptureResult,
   type List,
   type NoteCard,
   type Product,
@@ -36,6 +39,7 @@ import {
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
 import { AuthStore } from '../../core/auth/auth.store';
+import { CAPTURE_ACCESS } from '../../core/nav/areas';
 import {
   PALETTE_FILTERS,
   captureResult,
@@ -69,7 +73,7 @@ import {
   suggestPrefixes,
   type PrefixOption,
 } from '../capture/capture-prefix';
-import { describeCapture, previewCapture } from '../capture/capture-preview';
+import { LIST_REQUIRED, describeCapture, previewCapture } from '../capture/capture-preview';
 import { ListsStore } from '../lists/lists.store';
 import { PaletteCapture, type CaptureFeedback } from './palette-capture';
 import {
@@ -125,18 +129,19 @@ export class PaletteDialog {
   private readonly api = inject(ApiClient);
   private readonly auth = inject(AuthStore);
   private readonly bus = inject(RefreshBus);
-  private readonly listsStore = inject(ListsStore);
   private readonly theme = inject(ThemeService);
   private readonly stockSearch = inject(StockSearchService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  /** The lists already loaded by the rest of the app; created only for who has them. */
+  private readonly listsStore = signal<ListsStore | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly listEl = viewChild<ElementRef<HTMLElement>>('list');
 
-  /** The chips of the services the user has (Todo and Comandos always). */
-  protected readonly filters = computed(() => paletteFilters(this.auth.user()?.services ?? []));
+  /** The chips of what the user may use (Todo and Comandos always). */
+  protected readonly filters = computed(() => paletteFilters(this.auth.user()));
   protected readonly query = signal('');
   protected readonly filter = signal<PaletteFilter>('all');
   private readonly selected = signal(0);
@@ -156,9 +161,27 @@ export class PaletteDialog {
   protected readonly statusError = signal('');
   protected readonly goHint = computed(() => goHint(this.auth.user()));
 
-  /** Writing a note or task needs somewhere to put it: the personal service (lists and notes). */
+  /** Writing a note or task needs somewhere to put it: the lists or the notes. */
   protected canCapture(): boolean {
-    return this.auth.can('personal');
+    return this.auth.can(...CAPTURE_ACCESS);
+  }
+
+  /** How the server will read `text`: without the lists nothing is a prefix, all of it is a note. */
+  private parse(text: string): CaptureResult {
+    if (this.auth.can('personal.lists'))
+      return parseQuickCapture(text, { aliases: this.aliases() });
+    const note = text.trim();
+    return note
+      ? { kind: 'daily_note', date: todayIn(DEFAULT_TIME_ZONE), text: note, reason: 'no_prefix' }
+      : { kind: 'empty', reason: 'blank' };
+  }
+
+  private previewOf(text: string) {
+    return previewCapture(this.parse(text), this.captureLists(), {
+      text,
+      prefixes: this.prefixes(),
+      notes: this.auth.can('personal.notes'),
+    });
   }
 
   /** What is typed to search. In capture mode it is what will be saved, not a search: it stays empty. */
@@ -182,21 +205,21 @@ export class PaletteDialog {
 
   /** Lists used to parse the input: the palette's, or the store's until they load. */
   private readonly captureLists = computed(
-    () => this.data()?.lists ?? this.listsStore.lists() ?? null,
+    () => this.data()?.lists ?? this.listsStore()?.lists() ?? null,
   );
   private readonly aliases = computed(
     () =>
       this.captureLists()?.flatMap((list) => (list.captureAlias ? [list.captureAlias] : [])) ??
       DEFAULT_LIST_ALIASES,
   );
-  protected readonly prefixes = computed(() => prefixOptions(this.captureLists()));
+  /** The prefixes a capture may start with (none without the lists). */
+  protected readonly prefixes = computed(() =>
+    this.auth.can('personal.lists') ? prefixOptions(this.captureLists()) : [],
+  );
 
   /** How what is typed in capture mode is interpreted, with warnings and where it will go. */
   protected readonly preview = computed(() => {
-    if (this.mode() !== 'capture') return null;
-    const text = this.query();
-    const result = parseQuickCapture(text, { aliases: this.aliases() });
-    return previewCapture(result, this.captureLists(), { text, prefixes: this.prefixes() });
+    return this.mode() === 'capture' ? this.previewOf(this.query()) : null;
   });
   protected readonly suggestions = computed(() =>
     this.mode() === 'capture' ? suggestPrefixes(this.query(), this.prefixes()) : [],
@@ -230,14 +253,21 @@ export class PaletteDialog {
       ...searchCommands(query, {
         themeLabel: this.theme.label(),
         username: this.auth.user()?.username ?? '',
-        services: this.auth.user()?.services ?? [],
+        sections: this.auth.user()?.sections ?? [],
         admin: this.auth.user()?.role === 'admin',
       }),
     );
     // What was typed matches nothing: offer to save it as a capture (only with somewhere to put it).
-    if (query && results.length === 0 && !this.searching() && this.canCapture()) {
-      const parsed = parseQuickCapture(query, { aliases: this.aliases() });
-      results.push(captureResult(query, describeCapture(parsed, this.captureLists() ?? lists)));
+    if (
+      query &&
+      results.length === 0 &&
+      !this.searching() &&
+      this.canCapture() &&
+      this.previewOf(query)?.notice !== LIST_REQUIRED
+    ) {
+      results.push(
+        captureResult(query, describeCapture(this.parse(query), this.captureLists() ?? lists)),
+      );
     }
     return groupResults(results, this.filter());
   });
@@ -313,7 +343,7 @@ export class PaletteDialog {
         debounceTime(SEARCH_DEBOUNCE_MS),
         distinctUntilChanged((a, b) => a.query === b.query && a.lists === b.lists),
         switchMap(({ query, lists }) =>
-          searchRemote(this.api, query, lists!, this.auth.can('personal')),
+          searchRemote(this.api, query, lists!, this.auth.can('personal.expenses')),
         ),
         takeUntilDestroyed(),
       )
@@ -346,28 +376,31 @@ export class PaletteDialog {
 
     // An earlier opening's answers are dropped, not just ignored when they arrive.
     // Only what the user may use is asked for: the rest would answer 403.
+    const withLists = this.auth.can('personal.lists');
+    this.listsStore.set(withLists ? this.injector.get(ListsStore) : null);
     this.loads?.unsubscribe();
     this.loads = forkJoin({
-      lists: this.auth.can('personal')
+      lists: withLists
         ? this.api.lists().pipe(catchError(() => of([] as List[])))
         : of([] as List[]),
-      cards: this.auth.can('personal')
+      cards: this.auth.can('personal.notes')
         ? this.api.noteBoard().pipe(
             map((board) => board.cards),
             catchError(() => of([] as NoteCard[])),
           )
         : of([] as NoteCard[]),
     }).subscribe((data) => this.data.set(data));
-    if (this.auth.can('management')) {
-      this.loads.add(
-        forkJoin({
-          products: this.api.products().pipe(catchError(() => of([] as Product[]))),
-          tickets: this.api
-            .tickets({ limit: TICKETS_LIMIT })
-            .pipe(catchError(() => of([] as Ticket[]))),
-        }).subscribe((data) => this.management.set(data)),
-      );
-    }
+    // Each result opens its own screen: having the products to sell them is not having the stock.
+    this.loads.add(
+      forkJoin({
+        products: this.auth.can('management.stock')
+          ? this.api.products().pipe(catchError(() => of([] as Product[])))
+          : of([] as Product[]),
+        tickets: this.auth.can('management.tickets')
+          ? this.api.tickets({ limit: TICKETS_LIMIT }).pipe(catchError(() => of([] as Ticket[])))
+          : of([] as Ticket[]),
+      }).subscribe((data) => this.management.set(data)),
+    );
   }
 
   // --- Interaction ---------------------------------------------------------------------------
@@ -612,7 +645,7 @@ export class PaletteDialog {
   private save(text: string): void {
     if (this.saving() || !this.canCapture()) return;
     const typed = text.trim();
-    const parsed = parseQuickCapture(typed, { aliases: this.aliases() });
+    const parsed = this.parse(typed);
     if (this.mode() !== 'capture') this.enterCapture(typed);
 
     if (parsed.kind === 'empty') {
@@ -621,6 +654,10 @@ export class PaletteDialog {
           ? 'Falta el título: escribe algo después del prefijo.'
           : 'Escribe una nota o una tarea.',
       );
+      return;
+    }
+    if (this.previewOf(typed)?.notice === LIST_REQUIRED) {
+      this.statusError.set(LIST_REQUIRED);
       return;
     }
 

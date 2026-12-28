@@ -1,14 +1,17 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   NOTE_CARD_WIDTH,
   clampCoord,
   isVisible,
   stackOrder,
+  toAbsolute,
   type CreateNoteCard,
   type CreateNoteGroup,
+  type List,
   type MoveNoteCards,
   type NoteCard,
   type NoteGroup,
+  type Placement,
   type Point,
   type UpdateNoteCard,
   type UpdateNoteGroup,
@@ -16,17 +19,12 @@ import {
 import { Observable, tap } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
-import { mergeFinished } from './note-board.logic';
+import { mergeFinished, removedNotice } from './note-board.logic';
 
-/** How many changes can be undone and how long the «Deshacer» notice lasts. */
+/** How many changes can be undone. */
 const UNDO_DEPTH = 30;
-const UNDO_NOTICE_MS = 8_000;
 /** Maximum cards accepted by one batch move request. */
 const MOVE_BATCH = 200;
-
-interface UndoEntry {
-  run: () => void;
-}
 
 /**
  * State of the notes canvas. Actions are optimistic: the screen shows the change at once and, if the
@@ -36,14 +34,15 @@ interface UndoEntry {
 @Injectable()
 export class NoteBoardStore {
   private readonly api = inject(ApiClient);
-  private readonly undoStack: UndoEntry[] = [];
-  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly undoStack: (() => void)[] = [];
 
-  /** Text of the «… · Deshacer» notice while it applies; `null` when it no longer does. */
+  /** Text of the «… · Deshacer» notice; `null` when there is nothing to offer. */
   readonly undoNotice = signal<string | null>(null);
 
   readonly cards = signal<NoteCard[]>([]);
   readonly groups = signal<NoteGroup[]>([]);
+  /** The lists a note can belong to; empty while they load, or when the user has none. */
+  readonly lists = signal<List[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
   /** Screen clock: as it advances, cards done more than 24 h ago disappear on their own. */
@@ -51,17 +50,16 @@ export class NoteBoardStore {
   /** Done more than 24 h ago; `null` until the «Terminadas» view is requested. */
   readonly doneOld = signal<NoteCard[] | null>(null);
 
-  readonly visibleCards = computed(() =>
-    this.cards().filter((card) => isVisible(card.doneAt, this.now())),
+  /** The same list while no card comes, goes or changes, so the clock alone redraws nothing. */
+  readonly visibleCards = computed(
+    () => this.cards().filter((card) => isVisible(card.doneAt, this.now())),
+    { equal: (a, b) => a.length === b.length && a.every((card, i) => card === b[i]) },
   );
+  /** There is nothing on the canvas. */
+  readonly empty = computed(() => this.visibleCards().length === 0 && this.groups().length === 0);
   /** Finished: done more than 24 h ago (those from the server and those that just expired here). */
   readonly finished = computed(() => mergeFinished(this.cards(), this.doneOld(), this.now()));
-  /** Loose cards, back to front. */
-  readonly looseCards = computed(() =>
-    this.visibleCards()
-      .filter((card) => card.groupId === null)
-      .sort((a, b) => a.z - b.z),
-  );
+  readonly looseCards = computed(() => this.visibleCards().filter((card) => card.groupId === null));
   readonly cardsByGroup = computed(() => {
     const map = new Map<string, NoteCard[]>();
     for (const card of this.visibleCards()) {
@@ -74,12 +72,15 @@ export class NoteBoardStore {
     for (const [id, list] of map) map.set(id, stackOrder(list));
     return map;
   });
-  /** For the mobile list: by position (top→bottom, left→right). */
-  readonly byPosition = (cards: readonly NoteCard[]): NoteCard[] =>
-    [...cards].sort((a, b) => a.y - b.y || a.x - b.x);
+  private readonly listById = computed(() => new Map(this.lists().map((list) => [list.id, list])));
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.noticeTimer));
+  /** The list of a note, if it belongs to one. */
+  listOf(card: Pick<NoteCard, 'listId'>): List | undefined {
+    return card.listId === undefined ? undefined : this.listById().get(card.listId);
+  }
+
+  cardsIn(groupId: string): NoteCard[] {
+    return this.cardsByGroup().get(groupId) ?? [];
   }
 
   tick(): void {
@@ -88,32 +89,19 @@ export class NoteBoardStore {
 
   // ---------- Undo ----------
 
-  /** Stores how to revert a change. With `notice`, «Deshacer» is also offered for a few seconds. */
-  record(run: () => void, notice?: string): void {
-    this.undoStack.push({ run });
+  /** Stores how to revert a change; with `notice`, «Deshacer» is also offered on screen. */
+  record(run: () => void, notice: string | null = null): void {
+    this.undoStack.push(run);
     if (this.undoStack.length > UNDO_DEPTH) this.undoStack.shift();
-    clearTimeout(this.noticeTimer);
-    if (notice === undefined) {
-      this.undoNotice.set(null);
-      return;
-    }
     this.undoNotice.set(notice);
-    this.noticeTimer = setTimeout(() => this.undoNotice.set(null), UNDO_NOTICE_MS);
   }
 
   /** Reverts the last recorded change. Returns `false` if there was nothing to undo. */
   undo(): boolean {
-    const entry = this.undoStack.pop();
-    clearTimeout(this.noticeTimer);
+    const run = this.undoStack.pop();
     this.undoNotice.set(null);
-    if (!entry) return false;
-    entry.run();
-    return true;
-  }
-
-  dismissUndoNotice(): void {
-    clearTimeout(this.noticeTimer);
-    this.undoNotice.set(null);
+    run?.();
+    return run !== undefined;
   }
 
   load(keepError = false): void {
@@ -131,6 +119,11 @@ export class NoteBoardStore {
     });
   }
 
+  /** Without them (no access, no network) the notes still work, with no list to choose. */
+  loadLists(): void {
+    this.api.lists().subscribe({ next: (lists) => this.lists.set(lists), error: () => undefined });
+  }
+
   /** Server rejected an optimistic change: warn, reload the real state, keep the notice. */
   private fail(error: unknown, fallback: string): void {
     this.error.set(apiErrorMessage(error, fallback));
@@ -141,6 +134,10 @@ export class NoteBoardStore {
     this.cards.update((list) => list.map((c) => (c.id === card.id ? card : c)));
   }
 
+  createFailed(error: unknown): void {
+    this.error.set(apiErrorMessage(error, 'No se pudo crear la nota'));
+  }
+
   createCard(input: CreateNoteCard): Observable<NoteCard> {
     return this.api
       .createNoteCard(input)
@@ -149,23 +146,49 @@ export class NoteBoardStore {
 
   /** Applies the change locally and sends it; if it fails, reloads. */
   patchCard(id: string, patch: UpdateNoteCard): void {
-    const now = new Date().toISOString();
+    const { done, listId, itemId, ...fields } = patch;
     this.cards.update((list) =>
       list.map((card) => {
         if (card.id !== id) return card;
-        const { done, ...fields } = patch;
-        return {
-          ...card,
-          ...fields,
-          ...(done === true && { doneAt: card.doneAt ?? now }),
-          ...(done === false && { doneAt: null }),
-        };
+        const next = { ...card, ...fields };
+        if (done !== undefined)
+          next.doneAt = done ? (card.doneAt ?? new Date().toISOString()) : null;
+        if (listId) next.listId = listId;
+        if (listId === null) {
+          delete next.listId;
+          delete next.itemId;
+        }
+        return next;
       }),
     );
     this.api.updateNoteCard(id, patch).subscribe({
       next: (card) => this.replaceCard(card),
       error: (error: unknown) => this.fail(error, 'No se pudo guardar la nota'),
     });
+  }
+
+  /** Marks notes as done or reopens them, undoable. */
+  setDone(cards: readonly NoteCard[], done: boolean): void {
+    const changed = cards.filter((card) => (card.doneAt !== null) !== done);
+    if (changed.length === 0) return;
+    for (const card of changed) this.patchCard(card.id, { done });
+    this.record(() => changed.forEach((card) => this.patchCard(card.id, { done: !done })));
+  }
+
+  /** Saves what was changed in a note, in one request; finishing or taking it off its list can be undone. */
+  edit(card: NoteCard, patch: UpdateNoteCard): void {
+    this.patchCard(card.id, patch);
+    const untied = patch.listId === null ? card.itemId : undefined;
+    const back: UpdateNoteCard = {
+      ...(patch.done !== undefined && { done: !patch.done }),
+      ...(untied && { itemId: untied }),
+    };
+    if (Object.keys(back).length === 0) return;
+    const name = this.listOf(card)?.name;
+    this.record(
+      () => this.patchCard(card.id, back),
+      untied ? `Fuera de la lista; su entrada sigue en ${name ? `«${name}»` : 'ella'}` : null,
+    );
   }
 
   /**
@@ -202,44 +225,40 @@ export class NoteBoardStore {
   }
 
   /**
-   * «Ordenar»: applies the new positions of loose cards and groups as ONE undoable operation (with a
-   * notice). Only what really changes place is sent. Returns `false` if there was nothing to move.
+   * Leaves loose cards and groups at the given places as ONE undoable operation; a card that was in
+   * a group comes out of it. Only what really changes is sent. Returns `false` if nothing did.
    */
-  arrange(placements: readonly { id: string; x: number; y: number }[]): boolean {
+  place(placements: readonly Placement[], notice?: string): boolean {
     const groups = new Map(this.groups().map((g) => [g.id, g]));
     const cards = new Map(this.cards().map((c) => [c.id, c]));
     const cardMoves: MoveNoteCards['moves'] = [];
     const cardsBefore: MoveNoteCards['moves'] = [];
-    const groupMoves: { id: string; x: number; y: number }[] = [];
-    const groupsBefore: { id: string; x: number; y: number }[] = [];
+    const groupMoves: Placement[] = [];
+    const groupsBefore: Placement[] = [];
 
-    for (const p of placements) {
-      const group = groups.get(p.id);
-      const card = cards.get(p.id);
-      if (group && (group.x !== p.x || group.y !== p.y)) {
-        groupMoves.push({ id: p.id, x: p.x, y: p.y });
-        groupsBefore.push({ id: p.id, x: group.x, y: group.y });
-      } else if (card && card.groupId === null && (card.x !== p.x || card.y !== p.y)) {
-        cardMoves.push({ id: p.id, x: p.x, y: p.y, groupId: null });
-        cardsBefore.push({ id: p.id, x: card.x, y: card.y, groupId: null });
+    for (const { id, x, y } of placements) {
+      const group = groups.get(id);
+      const card = cards.get(id);
+      if (group && (group.x !== x || group.y !== y)) {
+        groupMoves.push({ id, x, y });
+        groupsBefore.push({ id, x: group.x, y: group.y });
+      } else if (card && (card.groupId !== null || card.x !== x || card.y !== y)) {
+        cardMoves.push({ id, x, y, groupId: null });
+        cardsBefore.push({ id, x: card.x, y: card.y, groupId: card.groupId });
       }
     }
     if (cardMoves.length === 0 && groupMoves.length === 0) return false;
 
-    const apply = (cardList: MoveNoteCards['moves'], groupList: typeof groupMoves) => {
+    const apply = (cardList: MoveNoteCards['moves'], groupList: readonly Placement[]) => {
       // The server accepts up to 200 moves per request.
       for (let i = 0; i < cardList.length; i += MOVE_BATCH) {
         this.moveCards({ moves: cardList.slice(i, i + MOVE_BATCH) });
       }
-      for (const m of groupList) this.patchGroup(m.id, { x: m.x, y: m.y });
+      for (const { id, x, y } of groupList) this.patchGroup(id, { x, y });
     };
     apply(cardMoves, groupMoves);
-    this.record(() => apply(cardsBefore, groupsBefore), 'Notas ordenadas');
+    this.record(() => apply(cardsBefore, groupsBefore), notice);
     return true;
-  }
-
-  removeCard(id: string): void {
-    this.removeCards([id]);
   }
 
   /**
@@ -258,18 +277,19 @@ export class NoteBoardStore {
     if (options.undoable === false) return;
     this.record(
       () => gone.forEach((card) => this.restoreCard(card)),
-      gone.length === 1 ? 'Nota borrada' : `${gone.length} notas borradas`,
+      removedNotice(gone, (card) => this.listOf(card)?.name),
     );
   }
 
-  /** Recreates a deleted card (the server gives it a new id) with its width and state. */
-  private restoreCard(card: NoteCard): void {
-    const groupId = this.groups().some((g) => g.id === card.groupId) ? card.groupId : null;
-    this.createCard({ text: card.text, x: card.x, y: card.y, groupId }).subscribe({
+  /** Recreates a deleted card (the server gives it a new id) with its width, state and list. */
+  private restoreCard(card: NoteCard, group = card.groupId): void {
+    const { text, x, y, itemId } = card;
+    const groupId = this.groups().some((g) => g.id === group) ? group : null;
+    this.createCard({ text, x, y, groupId, ...(itemId && { itemId }) }).subscribe({
       next: (created) => {
         const patch: UpdateNoteCard = {
           ...(card.w !== NOTE_CARD_WIDTH && { w: card.w }),
-          ...(card.doneAt !== null && { done: true }),
+          ...(card.doneAt !== null && !created.doneAt && { done: true }),
         };
         if (Object.keys(patch).length > 0) this.patchCard(created.id, patch);
       },
@@ -291,10 +311,26 @@ export class NoteBoardStore {
     });
   }
 
+  /** Deletes a group with the notes seen in it; can be undone. */
+  removeGroup(group: NoteGroup): void {
+    const members = this.cardsIn(group.id);
+    const gone = new Set(members.map((card) => card.id));
+    this.groups.update((list) => list.filter((g) => g.id !== group.id));
+    this.cards.update((list) => list.filter((card) => !gone.has(card.id)));
+    this.api.deleteNoteGroup(group.id, true).subscribe({
+      next: (released) => released.forEach((card) => this.replaceCard(card)),
+      error: (error: unknown) => this.fail(error, 'No se pudo borrar el grupo'),
+    });
+    this.record(
+      () => this.restoreGroup(group, (id) => members.forEach((card) => this.restoreCard(card, id))),
+      'Grupo borrado',
+    );
+  }
+
   /**
    * Dissolves a group; its cards become loose where they were. Can be undone. Since cards in the group
-   * are stacked, `positions` carries each one's real place on the canvas (if missing, it is computed
-   * from their stored coordinates).
+   * are stacked, `positions` carries each one's real place on the canvas; without it (a phone has no
+   * canvas) it is worked out from their stored coordinates.
    */
   dissolveGroup(id: string, positions: ReadonlyMap<string, Point> = new Map()): void {
     const group = this.groups().find((g) => g.id === id);
@@ -323,24 +359,28 @@ export class NoteBoardStore {
       },
       error: (error: unknown) => this.fail(error, 'No se pudo disolver el grupo'),
     });
-    this.record(() => this.restoreGroup(group, members), 'Grupo disuelto');
+    this.record(
+      () =>
+        this.restoreGroup(group, (groupId) => {
+          const moves = members
+            .filter((card) => this.cards().some((c) => c.id === card.id))
+            .map((card) => ({ id: card.id, x: card.x, y: card.y, groupId }));
+          if (moves.length > 0) this.moveCards({ moves });
+        }),
+      'Grupo disuelto',
+    );
   }
 
   private releasedAt(card: NoteCard, group: Point, positions: ReadonlyMap<string, Point>): Point {
-    const at = positions.get(card.id) ?? { x: card.x + group.x, y: card.y + group.y };
-    return { x: clampCoord(at.x), y: clampCoord(at.y) };
+    const { x, y } = positions.get(card.id) ?? toAbsolute(card, group);
+    return { x: clampCoord(x), y: clampCoord(y) };
   }
 
-  /** Recreates a dissolved group and gives it back its cards (the group id changes). */
-  private restoreGroup(group: NoteGroup, members: readonly NoteCard[]): void {
+  /** Recreates a group that is gone (its id changes) and fills it. */
+  private restoreGroup(group: NoteGroup, fill: (id: string) => void): void {
     const { title, x, y, w, h } = group;
     this.createGroup({ title, x, y, w, h }).subscribe({
-      next: (created) => {
-        const moves = members
-          .filter((card) => this.cards().some((c) => c.id === card.id))
-          .map((card) => ({ id: card.id, x: card.x, y: card.y, groupId: created.id }));
-        if (moves.length > 0) this.moveCards({ moves });
-      },
+      next: (created) => fill(created.id),
       error: (error: unknown) => this.fail(error, 'No se pudo recuperar el grupo'),
     });
   }
@@ -388,7 +428,10 @@ export class NoteBoardStore {
     );
     this.api.updateNoteCard(card.id, { done: false }).subscribe({
       next: (updated) => this.replaceCard(updated),
-      error: (error: unknown) => this.fail(error, 'No se pudo recuperar la nota'),
+      error: (error: unknown) => {
+        this.fail(error, 'No se pudo recuperar la nota');
+        this.loadDoneOld();
+      },
     });
   }
 }

@@ -19,21 +19,8 @@ import { DialogModule } from 'primeng/dialog';
   imports: [DialogModule, FormsModule],
   styles: `
     form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-    }
-
-    .foot {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
+      display: grid;
+      gap: var(--space-4);
     }
   `,
   template: `
@@ -49,7 +36,7 @@ import { DialogModule } from 'primeng/dialog';
     >
       <form id="plan-name-form" (submit)="$event.preventDefault(); submit()">
         @if (hint()) {
-          <p class="hint">{{ hint() }}</p>
+          <p class="muted">{{ hint() }}</p>
         }
         <div class="field">
           <label for="plan-name">Nombre</label>
@@ -70,7 +57,7 @@ import { DialogModule } from 'primeng/dialog';
         }
       </form>
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
           <button
             type="submit"

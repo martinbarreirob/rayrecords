@@ -163,8 +163,10 @@ export function summarize(
     stock.units += product.quantity;
     stock.valueCents += product.quantity * product.priceCents;
     stock.costValueCents += product.quantity * (product.costCents ?? 0);
-    // One that does not work with stock never runs out: it counts with those that are fine.
-    if (level === 'out') stock.out += 1;
+    // One that does not work with stock never runs out, and one off sale is not missed: they count
+    // with those that are fine.
+    if (product.inactive) stock.ok += 1;
+    else if (level === 'out') stock.out += 1;
     else if (level === 'low') stock.low += 1;
     else stock.ok += 1;
   }
@@ -201,7 +203,7 @@ export function summarize(
       totalCents: purchases.reduce((sum, purchase) => sum + purchase.totalCents, 0),
     },
     lowStock: products
-      .filter((product) => ['out', 'low'].includes(stockLevel(product)))
+      .filter((product) => !product.inactive && ['out', 'low'].includes(stockLevel(product)))
       .sort((a, b) => a.quantity - b.quantity || a.name.localeCompare(b.name, 'es'))
       .slice(0, LOW_STOCK)
       .map((product) => ({

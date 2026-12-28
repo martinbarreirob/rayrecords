@@ -1,8 +1,8 @@
 import { Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
-import { BOARD_COLORS, COLUMN_ICONS, type ColumnIcon } from '@rayrecords/shared';
+import { BOARD_COLORS, COLUMN_ICONS, defaultIcon, type ColumnIcon } from '@rayrecords/shared';
 import { Dropdown } from '../../core/ui/dropdown';
 import { columnHue, hueStyle, isHexColor } from './board-logic';
-import { STATUS_LABELS, StatusIcon, defaultIcon } from './status-icon';
+import { STATUS_LABELS, StatusIcon } from './status-icon';
 
 const COLOR_NAMES: Record<string, string> = {
   blue: 'Azul',
@@ -39,7 +39,6 @@ const COLOR_NAMES: Record<string, string> = {
       height: 18px;
       border-radius: 50%;
       background: var(--hue, var(--line-strong));
-      box-shadow: 0 0 0 1px var(--line-strong);
     }
 
     .icons {
@@ -51,22 +50,23 @@ const COLOR_NAMES: Record<string, string> = {
     .tones {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-2);
-      padding: var(--space-2);
+      gap: var(--space-3);
+      padding: var(--space-4) 20px;
     }
 
     .preset {
-      width: 24px;
-      height: 24px;
+      width: 28px;
+      height: 28px;
       padding: 0;
-      border: 2px solid var(--surface);
+      border: 0;
       border-radius: 50%;
       background: var(--hue);
-      box-shadow: 0 0 0 1px var(--line-strong);
       cursor: pointer;
 
       &[aria-selected='true'] {
-        box-shadow: 0 0 0 2px var(--text);
+        box-shadow:
+          0 0 0 2px var(--menu),
+          0 0 0 4px var(--text);
       }
     }
 
@@ -74,24 +74,23 @@ const COLOR_NAMES: Record<string, string> = {
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      padding: var(--space-2);
-      border-top: 1px solid var(--line-soft);
+      margin: 0 20px;
+      padding: var(--space-3) 0;
+      border-top: 1px solid var(--line);
       color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     .rgb input[type='color'] {
-      width: 36px;
+      width: 40px;
       height: 32px;
       padding: 0;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-control);
+      border: 0;
       background: none;
       cursor: pointer;
     }
 
     .rgb .hex {
-      width: 96px;
+      width: 112px;
       font-variant-numeric: tabular-nums;
     }
   `,

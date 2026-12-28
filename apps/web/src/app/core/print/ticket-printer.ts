@@ -1,14 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import {
-  buildReceipt,
-  DEFAULT_TIME_ZONE,
-  type CashClose,
-  type Ticket,
-  type Voucher,
-} from '@rayrecords/shared';
+import { buildReceipt, type CashClose, type Ticket, type Voucher } from '@rayrecords/shared';
 import { cashCloseHtml } from './cash-close-html';
 import { voucherHtml } from './voucher-html';
-import { formatCents } from '../format';
+import { formatCents, formatDate, formatDateTime } from '../format';
 import { BusinessStore } from '../business/business.store';
 import { PrintSettingsStore } from './print-settings';
 import { DOTS_PER_MM, printableLogo, type PrintableLogo } from './printable-logo';
@@ -24,27 +18,11 @@ import {
 /** A frame that never gets its `afterprint` (the dialog was closed some odd way) is removed anyway. */
 const FRAME_LIFETIME_MS = 60_000;
 
-const DATE = new Intl.DateTimeFormat('es-ES', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: DEFAULT_TIME_ZONE,
-});
-
-const DAY = new Intl.DateTimeFormat('es-ES', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: DEFAULT_TIME_ZONE,
-});
-
 /** The language of a receipt: euros and the date of the app's time zone. */
 export const RECEIPT_FORMAT: ReceiptFormat = {
   money: formatCents,
-  date: (iso) => DATE.format(new Date(iso)).replace(/\./g, ''),
-  day: (iso) => DAY.format(new Date(iso)).replace(/\./g, ''),
+  date: formatDateTime,
+  day: formatDate,
 };
 
 /**

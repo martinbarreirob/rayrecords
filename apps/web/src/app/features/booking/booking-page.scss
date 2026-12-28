@@ -1,0 +1,88 @@
+@use '../../core/ui/surface';
+@use './booking' as booking;
+
+@include booking.frame;
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.picked {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.status {
+  text-align: center;
+
+  &:empty {
+    display: none;
+  }
+}
+
+h2,
+h3 {
+  scroll-margin-top: var(--space-4);
+}
+
+h3 {
+  margin: var(--space-4) 0 var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-lg);
+  font-weight: 600;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--space-2);
+
+  .btn {
+    padding: 0;
+  }
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  // Under 16px a phone zooms the page in when the field takes the focus.
+  .input {
+    font-size: 16px;
+  }
+}
+
+.problem {
+  color: var(--danger);
+  font-size: var(--text-sm);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.trap {
+  position: absolute;
+  left: -9999px;
+}
+
+.summary {
+  @include surface.inset;
+
+  line-height: 22px;
+}

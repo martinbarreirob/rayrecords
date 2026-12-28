@@ -1,33 +1,20 @@
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Manufacturer, Product, ProductSales, StockCategory } from '@rayrecords/shared';
-import { ConfirmationService, type MenuItem } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { Menu, MenuModule } from 'primeng/menu';
-import { PaginatorModule, type PaginatorState } from 'primeng/paginator';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
+import { ConfirmationService } from 'primeng/api';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { Select } from 'primeng/select';
 import { forkJoin } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
-import { formatCents, formatUnits } from '../../../core/format';
+import { formatCents, formatUnits, shownLabel } from '../../../core/format';
 import { AddButton } from '../../../core/ui/add-button';
+import { DATA_TABLE } from '../../../core/ui/data-table/data-table';
+import { TableColumns } from '../../../core/ui/data-table/table-columns';
+import { createTable } from '../../../core/ui/data-table/table-model';
 import { PageHeader } from '../../../core/ui/page-header';
-import { DEFAULT_PAGE_SIZE, fitPageSize } from '../../../core/ui/page-size';
 import {
   CategoriesDialog,
   type CategoryOps,
@@ -41,19 +28,14 @@ import {
 } from '../../categories/all-category';
 import { CategoryLabel } from '../../categories/category-label';
 import { CategorySelect, type CategoryOption } from '../../categories/category-select';
+import { CategoryBadge } from '../../categories/category-badge';
+import { UNCATEGORIZED_LOOK } from '../../categories/uncategorized';
 import { ProductDialog } from './product-dialog';
 import { ProductSheet } from './product-sheet';
 import type { SheetState } from '../../../core/ui/bottom-sheet';
-
-/** Used until the real heights can be measured (first paint). */
-const ROW_FALLBACK = 41;
-const CARD_BORDER = 2;
-/** Fewest rows the desktop table pages by; `.table-area` keeps room for them (see the styles). */
-const MIN_ROWS = 5;
-/** Rows per page on a phone, where the page scrolls instead of fitting the window. */
-const MOBILE_PAGE_SIZE = 8;
 import {
   LEVEL_CHOICES,
+  STOCK_COLUMNS,
   NO_CATEGORY,
   stockTotals,
   priceText,
@@ -67,14 +49,17 @@ import {
   type ManufacturerFilter,
   type ProductRow,
 } from './stock-logic';
+import { FilterMenu } from '../../../core/ui/filter-menu';
 import { Icon } from '../../../core/ui/icon';
-import { injectIsPhone } from '../../../core/ui/viewport';
+import { RowMenu } from '../../../core/ui/row-menu';
+import { closeOffPhone, injectIsPhone } from '../../../core/ui/viewport';
 import { byName } from '../../../core/text';
 import { NoticeService } from '../../../core/ui/notice.service';
 import { withManufacturer } from '../manufacturers/manufacturers-logic';
+import { dangerQuestion } from '../../../core/ui/confirmations';
 
 /**
- * The whole stock in one table, with a search box and a folding filter panel. Products are added
+ * The whole stock in one table, with a search box and a menu of filters. Products are added
  * and edited in a dialog; categories are the user's own and are managed in another one.
  */
 @Component({
@@ -82,41 +67,50 @@ import { withManufacturer } from '../manufacturers/manufacturers-logic';
   imports: [
     Icon,
     FormsModule,
-    TableModule,
-    SelectModule,
-    ConfirmDialogModule,
-    MenuModule,
+    DATA_TABLE,
+    TableColumns,
+    FilterMenu,
+    Select,
+    ConfirmDialog,
+    RowMenu,
     PageHeader,
     AddButton,
     ProductDialog,
     ProductSheet,
     CategoriesDialog,
     CategoryLabel,
+    CategoryBadge,
     CategorySelect,
-    PaginatorModule,
   ],
   providers: [ConfirmationService],
-  host: {
-    class: 'page',
-    '(document:click)': 'onDocumentClick($event)',
-    '(document:keydown.escape)': 'filtersOpen.set(false)',
-  },
+  host: { class: 'page' },
   styleUrl: './stock-page.scss',
   template: `
-    <app-page-header title="Stock" eyebrow="Gestión" [hideEyebrowOnMobile]="true">
+    <app-page-header
+      title="Stock"
+      eyebrow="Gestión"
+      [hideEyebrowOnMobile]="true"
+      [stretchActions]="true"
+    >
       <button type="button" class="btn categories-btn" (click)="categoriesOpen.set(true)">
         <app-icon name="tag" />
         Categorías
       </button>
-      <app-add-button label="Nuevo producto" (pressed)="openCreate()" />
+      <app-add-button
+        label="Nuevo producto"
+        icon="plus"
+        [fillOnMobile]="true"
+        (pressed)="openCreate()"
+      />
     </app-page-header>
 
     @if (error(); as message) {
       <p class="alert" role="alert">{{ message }}</p>
     }
 
-    <div class="toolbar">
+    <div class="list-toolbar">
       <label class="search">
+        <app-icon name="search" />
         <span class="sr-only">Buscar en el stock</span>
         <input
           class="input"
@@ -128,28 +122,8 @@ import { withManufacturer } from '../manufacturers/manufacturers-logic';
           (ngModelChange)="setQuery($event)"
         />
       </label>
-      <div class="filters-wrap">
-        <button
-          type="button"
-          class="btn filters-toggle"
-          aria-label="Filtros"
-          aria-controls="stock-filters"
-          [attr.aria-expanded]="filtersOpen()"
-          (click)="filtersOpen.set(!filtersOpen())"
-        >
-          <app-icon name="adjustments-horizontal" />
-          <span class="label">Filtros</span>
-          @if (filterCount(); as count) {
-            <span class="badge accent">{{ count }}</span>
-          }
-          <app-icon class="caret" [name]="!filtersOpen() ? 'chevron-down' : 'chevron-up'" />
-        </button>
-        <section
-          id="stock-filters"
-          class="filters"
-          aria-label="Filtros del stock"
-          [hidden]="!filtersOpen()"
-        >
+      <app-filter-menu [count]="filterCount()" (cleared)="clearFilters()">
+        @defer (on idle) {
           <div class="field">
             <span id="stock-filter-category">Categoría</span>
             <app-category-select
@@ -177,7 +151,7 @@ import { withManufacturer } from '../manufacturers/manufacturers-logic';
               />
             </div>
           }
-          <div class="field">
+          <div class="field wide">
             <span id="stock-filter-level">Estado</span>
             <div class="segmented" role="group" aria-labelledby="stock-filter-level">
               @for (choice of levels; track choice.id) {
@@ -191,18 +165,8 @@ import { withManufacturer } from '../manufacturers/manufacturers-logic';
               }
             </div>
           </div>
-          @if (filterCount() || query()) {
-            <button type="button" class="btn ghost clear-in-panel" (click)="clearFilters()">
-              Quitar filtros
-            </button>
-          }
-        </section>
-      </div>
-      @if (filterCount() || query()) {
-        <button type="button" class="btn ghost clear-toolbar" (click)="clearFilters()">
-          Quitar filtros
-        </button>
-      }
+        }
+      </app-filter-menu>
       <span class="spacer"></span>
       <p class="shown muted" aria-live="polite">
         <span>{{ shownLabel() }}</span>
@@ -212,179 +176,113 @@ import { withManufacturer } from '../manufacturers/manufacturers-logic';
           </span>
         }
       </p>
+      <app-table-columns [table]="table" />
     </div>
 
-    <div #area class="table-area">
-      <div
-        class="table-card"
-        [class.is-empty]="isEmpty()"
-        [class.is-refreshing]="loading() && rows().length > 0"
-        [attr.aria-busy]="loading()"
-      >
-        <p-table
-          [value]="visible()"
-          dataKey="id"
-          [sortField]="sort().field"
-          [sortOrder]="sort().order"
-          [paginator]="true"
-          [rows]="pageSize()"
-          [(first)]="first"
-          [rowHover]="true"
-          styleClass="stock-table"
+    <app-data-table
+      label="Lista de productos"
+      loadingText="Cargando el stock…"
+      paged
+      pressable
+      [table]="table"
+      [rows]="visible()"
+      [loading]="loading()"
+      [resetOn]="filters()"
+      (rowPress)="openRow($event)"
+    >
+      <ng-template [appCell]="table" column="name" let-row>
+        <button
+          type="button"
+          class="row-key name"
+          [class.muted]="row.inactive"
+          [title]="row.notes ?? row.name"
         >
-          <ng-template #header>
-            <tr>
-              <th class="c-name" pSortableColumn="name">
-                <span class="th-sort">Producto <p-sorticon field="name" /></span>
-              </th>
-              <th class="c-cat" pSortableColumn="categoryName">
-                <span class="th-sort">Categoría <p-sorticon field="categoryName" /></span>
-              </th>
-              <th class="c-qty num" pSortableColumn="quantity">
-                <span class="th-sort">Cantidad <p-sorticon field="quantity" /></span>
-              </th>
-              <th class="c-sold num" pSortableColumn="soldUnits">
-                <span class="th-sort">Vendidos <p-sorticon field="soldUnits" /></span>
-              </th>
-              <th class="c-cost num" pSortableColumn="costCents">
-                <span class="th-sort">Compra <p-sorticon field="costCents" /></span>
-              </th>
-              <th class="c-price num" pSortableColumn="priceCents">
-                <span class="th-sort">PVP <p-sorticon field="priceCents" /></span>
-              </th>
-              <th class="c-margin num" pSortableColumn="marginCents">
-                <span class="th-sort">Margen <p-sorticon field="marginCents" /></span>
-              </th>
-              <th class="c-value num" pSortableColumn="valueCents">
-                <span class="th-sort">Valor <p-sorticon field="valueCents" /></span>
-              </th>
-              <th class="c-actions"><span class="sr-only">Acciones</span></th>
-            </tr>
-          </ng-template>
-
-          <ng-template #body let-row>
-            <tr
-              class="st-row"
-              [attr.role]="phone() ? 'button' : null"
-              [attr.tabindex]="phone() ? 0 : null"
-              (click)="onRowClick(row, $event)"
-              (keydown.enter)="onRowClick(row, $event)"
-            >
-              <td class="c-name">
-                <span class="name" [title]="row.notes ?? row.name">{{ row.name }}</span>
-                @if (row.sku) {
-                  <span class="sku">{{ row.sku }}</span>
-                }
-              </td>
-              <td class="c-cat">
-                <span class="cat" [class.cat-none]="row.category === null">
-                  <app-category-label
-                    [look]="row.category"
-                    [name]="row.categoryName"
-                    [size]="phone() ? 'md' : 'sm'"
-                  />
-                </span>
-              </td>
-              <td class="c-qty num">
-                @if (row.level === 'out') {
-                  <span class="badge danger">Agotado</span>
-                } @else if (row.level === 'low') {
-                  <span class="badge warning">Bajo</span>
-                }
-                @if (row.level === 'none') {
-                  <span class="muted" title="No lleva stock: se vende sin límite">Sin stock</span>
-                } @else {
-                  <span class="qty">{{ units(row.quantity) }}</span>
-                }
-              </td>
-              <td class="c-sold num">{{ units(row.soldUnits) }}</td>
-              <td class="c-cost num">{{ money(row.costCents) }}</td>
-              <td class="c-price num">{{ price(row) }}</td>
-              <td class="c-margin num">{{ row.openPrice ? '—' : margin(row) }}</td>
-              <td class="c-value num">
-                {{ row.level === 'none' ? '—' : money(row.valueCents) }}
-              </td>
-              <!-- Phone only: the row is an icon and two lines (name and price; stock and total). -->
-              <td class="c-phone">
-                <div class="ph-line">
-                  <span class="ph-name">{{ row.name }}</span>
-                  <span class="ph-price">{{ price(row) }}</span>
-                </div>
-                <div class="ph-line">
-                  @if (row.level === 'none') {
-                    <span class="ph-qty"><span class="ph-unit">No lleva stock</span></span>
-                  } @else {
-                    <span class="ph-qty">
-                      {{ units(row.quantity) }}
-                      <span class="ph-unit">{{ row.quantity === 1 ? 'unidad' : 'unidades' }}</span>
-                    </span>
-                    <span class="ph-total">{{ money(row.valueCents) }}</span>
-                  }
-                </div>
-              </td>
-              <td class="c-actions">
-                <button
-                  type="button"
-                  class="btn ghost icon"
-                  aria-haspopup="menu"
-                  [attr.aria-label]="'Opciones: ' + row.name"
-                  (click)="openMenu($event, row, menu)"
-                >
-                  <app-icon name="dots" />
-                </button>
-              </td>
-            </tr>
-          </ng-template>
-
-          <ng-template #emptymessage>
-            @if (loading()) {
-              <tr class="ghost-status">
-                <td colspan="9"><span class="sr-only" role="status">Cargando el stock…</span></td>
-              </tr>
-              @for (width of ghostRows; track $index) {
-                <tr class="st-row skel-in" aria-hidden="true">
-                  <td class="c-name">
-                    <span class="skeleton ghost-name" [style.width.%]="width"></span>
-                  </td>
-                  <td class="c-cat"><span class="skeleton ghost-pill"></span></td>
-                  <td class="c-qty num"><span class="skeleton ghost-num"></span></td>
-                  <td class="c-sold num"><span class="skeleton ghost-num"></span></td>
-                  <td class="c-cost num"><span class="skeleton ghost-num"></span></td>
-                  <td class="c-price num"><span class="skeleton ghost-num"></span></td>
-                  <td class="c-margin num"><span class="skeleton ghost-num"></span></td>
-                  <td class="c-value num"><span class="skeleton ghost-num"></span></td>
-                  <td class="c-actions"></td>
-                  <td class="c-phone">
-                    <span class="skeleton ghost-name" [style.width.%]="width"></span>
-                    <span class="skeleton ghost-name" [style.width.%]="width - 20"></span>
-                  </td>
-                </tr>
-              }
-            } @else {
-              <tr class="empty-row">
-                <td colspan="9" class="empty-cell" [style.height.px]="emptyHeight()">
-                  @if (rows().length === 0) {
-                    <strong>Todavía no hay productos.</strong>
-                    <span>
-                      Añade el primero con
-                      <button type="button" class="link" (click)="openCreate()">
-                        Nuevo producto</button
-                      >.
-                    </span>
-                  } @else {
-                    <strong>Ningún producto coincide.</strong>
-                    <span>Prueba con otra búsqueda o cambia los filtros.</span>
-                    <button type="button" class="btn sm" (click)="clearFilters()">
-                      Quitar filtros
-                    </button>
-                  }
-                </td>
-              </tr>
+          {{ row.name }}
+        </button>
+        @if (row.sku) {
+          <span class="sku">{{ row.sku }}</span>
+        }
+      </ng-template>
+      <ng-template [appCell]="table" column="cat" let-row>
+        <app-category-label
+          size="sm"
+          [class.muted]="row.category === null"
+          [look]="row.category"
+          [name]="row.categoryName"
+        />
+      </ng-template>
+      <ng-template [appCell]="table" column="qty" let-row>
+        <span class="qty">
+          @if (row.inactive) {
+            <span class="badge" title="Desactivado: no aparece en Ventas">Inactivo</span>
+          }
+          @if (row.level === 'none') {
+            <span class="muted" title="No lleva stock: se vende sin límite">Sin stock</span>
+          } @else {
+            @if (row.inactive) {
+              <!-- Nobody has to buy more of what is not sold. -->
+            } @else if (row.level === 'out') {
+              <span class="badge danger">Agotado</span>
+            } @else if (row.level === 'low') {
+              <span class="badge warning">Bajo</span>
             }
-          </ng-template>
-        </p-table>
-      </div>
-    </div>
+            {{ units(row.quantity) }}
+          }
+        </span>
+      </ng-template>
+      <ng-template [appCell]="table" column="sold" let-row>{{ units(row.soldUnits) }}</ng-template>
+      <ng-template [appCell]="table" column="cost" let-row>{{ money(row.costCents) }}</ng-template>
+      <ng-template [appCell]="table" column="price" let-row>{{ price(row) }}</ng-template>
+      <ng-template [appCell]="table" column="margin" let-row>{{
+        row.openPrice ? '—' : margin(row)
+      }}</ng-template>
+      <ng-template [appCell]="table" column="value" let-row>{{
+        row.level === 'none' ? '—' : money(row.valueCents)
+      }}</ng-template>
+      <ng-template [appRowActions]="table" let-row>
+        <button
+          type="button"
+          class="btn ghost icon sm"
+          aria-haspopup="menu"
+          [attr.aria-label]="'Opciones: ' + row.name"
+          (click)="openMenu($event, row)"
+        >
+          <app-icon name="dots" />
+        </button>
+      </ng-template>
+
+      <!-- Phone: the row is an icon and two lines (name and price; stock and total). -->
+      <ng-template [appPhoneRow]="table" let-row>
+        <app-category-badge size="md" [look]="row.category ?? uncategorized" />
+        <span class="ph">
+          <span class="ph-name truncate">{{ row.name }}</span>
+          <span class="ph-figure">{{ price(row) }}</span>
+          @if (row.level === 'none') {
+            <span class="ph-more muted">{{ row.inactive ? 'Inactivo · ' : '' }}No lleva stock</span>
+          } @else {
+            <span class="ph-more muted">
+              {{ row.inactive ? 'Inactivo · ' : '' }}{{ units(row.quantity) }}
+              {{ row.quantity === 1 ? 'unidad' : 'unidades' }}
+            </span>
+            <span class="ph-more muted">{{ money(row.valueCents) }}</span>
+          }
+        </span>
+      </ng-template>
+
+      <ng-template appTableEmpty>
+        @if (rows().length === 0) {
+          <strong>Todavía no hay productos.</strong>
+          <span>
+            Añade el primero con
+            <button type="button" class="link" (click)="openCreate()">Nuevo producto</button>.
+          </span>
+        } @else {
+          <strong>Ningún producto coincide.</strong>
+          <span>Prueba con otra búsqueda o cambia los filtros.</span>
+          <button type="button" class="btn sm" (click)="clearFilters()">Quitar filtros</button>
+        }
+      </ng-template>
+    </app-data-table>
 
     @if (visible().length) {
       <p class="foot muted" aria-live="polite">
@@ -393,59 +291,47 @@ import { withManufacturer } from '../manufacturers/manufacturers-logic';
       </p>
     }
 
-    <div class="pager">
-      <p-paginator
-        [first]="first()"
-        [rows]="pageSize()"
-        [totalRecords]="visible().length"
-        [pageLinkSize]="phone() ? 3 : 5"
-        (onPageChange)="onPage($event)"
-      />
-    </div>
-
-    <app-product-dialog
-      [open]="editorOpen()"
-      [product]="editing()"
-      [categories]="categories()"
-      [manufacturers]="manufacturers()"
-      [vatRates]="vatRates()"
-      (saved)="onSaved($event)"
-      (categoryCreated)="onCategoryCreated($event)"
-      (manufacturerCreated)="onManufacturerCreated($event)"
-      (closed)="editorOpen.set(false)"
-    />
-    <app-categories-dialog
-      [open]="categoriesOpen()"
-      [categories]="managedCategories()"
-      [counts]="managedCounts()"
-      [ops]="categoryOps"
-      [texts]="categoryTexts"
-      (changed)="load()"
-      (closed)="categoriesOpen.set(false)"
-    />
-    @if (phone()) {
-      <app-product-sheet
-        [(state)]="sheetState"
-        [row]="sheetRow()"
+    @defer (when asking(); prefetch on idle) {
+      <app-product-dialog
+        [open]="editorOpen()"
+        [product]="editing()"
         [categories]="categories()"
         [manufacturers]="manufacturers()"
         [vatRates]="vatRates()"
-        [resetOn]="sheetKey()"
         (saved)="onSaved($event)"
         (categoryCreated)="onCategoryCreated($event)"
         (manufacturerCreated)="onManufacturerCreated($event)"
-        (removed)="remove($event)"
+        (closed)="editorOpen.set(false)"
       />
+      <app-categories-dialog
+        [open]="categoriesOpen()"
+        [categories]="managedCategories()"
+        [counts]="managedCounts()"
+        [ops]="categoryOps"
+        [texts]="categoryTexts"
+        (changed)="load()"
+        (closed)="categoriesOpen.set(false)"
+      />
+      @if (phone()) {
+        <app-product-sheet
+          [(state)]="sheetState"
+          [row]="sheetRow()"
+          [categories]="categories()"
+          [manufacturers]="manufacturers()"
+          [vatRates]="vatRates()"
+          [resetOn]="sheetKey()"
+          (saved)="onSaved($event)"
+          (categoryCreated)="onCategoryCreated($event)"
+          (manufacturerCreated)="onManufacturerCreated($event)"
+          (saleToggled)="toggleSale($event)"
+          (removed)="remove($event)"
+        />
+      }
     }
-    <p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body">
-      <ng-template #item let-item>
-        <a class="p-menu-item-link" role="menuitem" tabindex="-1">
-          <app-icon class="p-menu-item-icon" [name]="$any(item.icon)" />
-          <span class="p-menu-item-label">{{ item.label }}</span>
-        </a>
-      </ng-template>
-    </p-menu>
-    <p-confirmdialog />
+    @defer (on idle) {
+      <app-row-menu #menu />
+      <p-confirmdialog />
+    }
   `,
 })
 export class StockPage {
@@ -481,13 +367,17 @@ export class StockPage {
   protected readonly levels = LEVEL_CHOICES;
   protected readonly price = priceText;
   protected readonly totals = computed(() => stockTotals(this.visible()));
-  protected readonly shownLabel = computed(() => {
-    const total = this.rows().length;
-    const shown = this.visible().length;
-    const noun = total === 1 ? 'producto' : 'productos';
-    return shown === total ? `${total} ${noun}` : `${shown} de ${total} ${noun}`;
+  protected readonly shownLabel = computed(() =>
+    shownLabel(this.visible().length, this.rows().length, 'producto', 'productos'),
+  );
+  protected readonly uncategorized = UNCATEGORIZED_LOOK;
+
+  protected readonly table = createTable<ProductRow>({
+    id: 'stock',
+    sort: { id: 'name', direction: 'asc' },
+    resizable: true,
+    columns: STOCK_COLUMNS,
   });
-  protected readonly ghostRows = [62, 48, 70, 54, 66, 44];
 
   // Data
   private readonly products = signal<Product[]>([]);
@@ -502,17 +392,6 @@ export class StockPage {
   protected readonly category = signal<CategoryFilter>('all');
   protected readonly level = signal<LevelFilter>('all');
   protected readonly manufacturer = signal<ManufacturerFilter>('all');
-  /** How the table starts sorted: by name, or best sellers first when the address asks for it. */
-  protected readonly sort = signal<{ field: string; order: 1 | -1 }>({ field: 'name', order: 1 });
-  protected readonly filtersOpen = signal(false);
-
-  // Paging
-  /** Rows per page: as many as fit the window (see `fit`), so the screen never scrolls. */
-  protected readonly pageSize = signal(DEFAULT_PAGE_SIZE);
-  /** Height the empty message takes, so it fills the table area; `null` lets it be as tall as its text. */
-  protected readonly emptyHeight = signal<number | null>(null);
-  private readonly area = viewChild<ElementRef<HTMLElement>>('area');
-  protected readonly first = signal(0);
 
   // Dialogs
   protected readonly editorOpen = signal(false);
@@ -527,19 +406,21 @@ export class StockPage {
   );
   protected readonly editing = signal<Product | null>(null);
   protected readonly categoriesOpen = signal(false);
+  /** Some dialog is open, or the sheet: the first time, they are made. */
+  protected readonly asking = computed(
+    () => this.editorOpen() || this.categoriesOpen() || this.sheetState() !== 'closed',
+  );
 
   protected readonly rows = computed(() =>
     toRows(this.products(), this.categories(), this.manufacturers(), this.sales()),
   );
-  private readonly filters = computed(() => ({
+  protected readonly filters = computed(() => ({
     query: this.query(),
     category: this.category(),
     level: this.level(),
     manufacturer: this.manufacturer(),
   }));
   protected readonly visible = computed(() => filterProducts(this.rows(), this.filters()));
-  /** Nothing to list (and not because it is still loading): the card shows the empty message. */
-  protected readonly isEmpty = computed(() => !this.loading() && this.visible().length === 0);
   /** The VAT rates the stock already uses, for the product form to offer. */
   protected readonly vatRates = computed(() => [
     ...new Set(this.products().map(({ vatRate }) => vatRate)),
@@ -573,31 +454,13 @@ export class StockPage {
 
   constructor() {
     this.load();
-    // Leaving the phone layout drops the sheet.
-    effect(() => {
-      if (!this.phone()) untracked(() => this.sheetState.set('closed'));
-    });
-    // The page size follows the window and what the table holds (rows and the room they have).
-    const injector = inject(Injector);
-    const destroyRef = inject(DestroyRef);
-    afterNextRender(() => {
-      const area = this.area()?.nativeElement;
-      if (!area || typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() => this.fit());
-      observer.observe(area);
-      destroyRef.onDestroy(() => observer.disconnect());
-    });
-    effect(() => {
-      this.visible();
-      this.loading();
-      afterNextRender(() => this.fit(), { injector });
-    });
+    closeOffPhone(this.phone, () => this.sheetState.set('closed'));
     // "Añadir un producto al stock" from the stock search arrives as ?nuevo=1: open the form once.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       // The dashboard and the manufacturers screen link here with a sort or a filter already on.
       const order = params.get('orden');
-      if (order === 'vendidos') this.sort.set({ field: 'soldUnits', order: -1 });
-      else if (order === 'menos-vendidos') this.sort.set({ field: 'soldUnits', order: 1 });
+      if (order === 'vendidos') this.table.sortForVisit({ id: 'sold', direction: 'desc' });
+      if (order === 'menos-vendidos') this.table.sortForVisit({ id: 'sold', direction: 'asc' });
       const maker = params.get('proveedor');
       if (maker) this.setManufacturer(maker);
       const search = params.get('buscar');
@@ -611,49 +474,6 @@ export class StockPage {
         replaceUrl: true,
       });
     });
-  }
-
-  /**
-   * Sets the rows per page to as many whole rows as fit in the space the table area has: its
-   * height minus the header row, over the height of a row (never under `MIN_ROWS`, which the area
-   * always has room for). The card is as tall as its rows, so no row is ever cut and no blank
-   * band is left inside it; only the empty message is stretched to fill the area. On a phone the
-   * page scrolls, so a fixed `MOBILE_PAGE_SIZE` is used.
-   */
-  private fit(): void {
-    const area = this.area()?.nativeElement;
-    if (!area) return;
-    // Phones let the page scroll; only the desktop table is fitted to the window.
-    if (this.phone()) {
-      this.emptyHeight.set(null);
-      return this.setPageSize(MOBILE_PAGE_SIZE);
-    }
-    const height = (selector: string): number =>
-      area.querySelector(selector)?.getBoundingClientRect().height ?? 0;
-    const available = area.clientHeight - height('.p-datatable-thead') - CARD_BORDER;
-    this.emptyHeight.set(available > 0 ? Math.floor(available) : null);
-    // Ghost rows are shorter than real ones: only a real row tells how many fit.
-    const row = height('tr.st-row:not(.skel-in)') || ROW_FALLBACK;
-    this.setPageSize(fitPageSize(available, row, MIN_ROWS));
-  }
-
-  private setPageSize(size: number): void {
-    if (size === this.pageSize()) return;
-    this.pageSize.set(size);
-    // Stay on the page that holds the first row now on screen.
-    this.first.update((first) => Math.floor(first / size) * size);
-  }
-
-  /** Filters are a popover: a click anywhere else (not on its select's list either) closes it. */
-  protected onDocumentClick(event: Event): void {
-    if (!this.filtersOpen()) return;
-    const inside = event
-      .composedPath()
-      .some(
-        (node) =>
-          node instanceof Element && node.matches('.filters-wrap, .p-select-overlay, .p-overlay'),
-      );
-    if (!inside) this.filtersOpen.set(false);
   }
 
   protected load(): void {
@@ -700,22 +520,18 @@ export class StockPage {
 
   protected setQuery(value: string): void {
     this.query.set(value ?? '');
-    this.first.set(0);
   }
 
   protected setCategory(value: CategoryFilter | null): void {
     this.category.set(value ?? 'all');
-    this.first.set(0);
   }
 
   protected setManufacturer(value: ManufacturerFilter | null): void {
     this.manufacturer.set(value || 'all');
-    this.first.set(0);
   }
 
   protected setLevel(value: LevelFilter): void {
     this.level.set(value);
-    this.first.set(0);
   }
 
   protected clearFilters(): void {
@@ -723,11 +539,6 @@ export class StockPage {
     this.category.set('all');
     this.level.set('all');
     this.manufacturer.set('all');
-    this.first.set(0);
-  }
-
-  protected onPage(event: PaginatorState): void {
-    this.first.set(event.first ?? 0);
   }
 
   // Products
@@ -749,12 +560,8 @@ export class StockPage {
     this.editorOpen.set(true);
   }
 
-  /**
-   * A click anywhere on a row opens its product: the editor on a desktop, the sheet on a phone.
-   * The options button of the row keeps its own click.
-   */
-  protected onRowClick(row: ProductRow, event?: Event): void {
-    if (event?.target instanceof Element && event.target.closest('.c-actions')) return;
+  /** A press on a row opens its product: the editor on a desktop, the sheet on a phone. */
+  protected openRow(row: ProductRow): void {
     if (!this.phone()) return this.openEdit(row);
     this.sheetId.set(row.id);
     this.sheetKey.update((key) => key + 1);
@@ -776,12 +583,16 @@ export class StockPage {
   }
 
   /** Shows the saved product at once, without waiting for a reload. */
-  protected onSaved(saved: Product): void {
+  private replace(saved: Product): void {
     this.products.update((products) =>
       products.some((product) => product.id === saved.id)
         ? products.map((product) => (product.id === saved.id ? saved : product))
         : [...products, saved],
     );
+  }
+
+  protected onSaved(saved: Product): void {
+    this.replace(saved);
     this.editorOpen.set(false);
     // Phone: an edited product goes back to its summary; a new one just closes the sheet.
     if (this.phone()) {
@@ -790,12 +601,17 @@ export class StockPage {
     }
   }
 
-  /** What the options menu of a row offers; set when it opens, for the row it opens on. */
-  protected readonly menuItems = signal<MenuItem[]>([]);
+  /** By its name in the template: the class itself would load with the page, and it is deferred. */
+  private readonly menu = viewChild<RowMenu>('menu');
 
-  protected openMenu(event: Event, row: ProductRow, menu: Menu): void {
-    this.menuItems.set([
+  protected openMenu(event: Event, row: ProductRow): void {
+    this.menu()?.toggle(event, [
       { label: 'Editar', icon: 'pencil', command: () => this.openEdit(row) },
+      {
+        label: row.inactive ? 'Activar' : 'Desactivar',
+        icon: row.inactive ? 'eye' : 'eye-off',
+        command: () => this.toggleSale(row),
+      },
       {
         label: 'Eliminar',
         icon: 'trash',
@@ -803,27 +619,41 @@ export class StockPage {
         command: () => this.remove(row),
       },
     ]);
-    menu.toggle(event);
+  }
+
+  /** Takes a product off sale, or puts it back: it stays in the stock either way. */
+  protected toggleSale(row: ProductRow): void {
+    this.api.updateProduct(row.id, { inactive: !row.inactive }).subscribe({
+      next: (saved) => {
+        this.replace(saved);
+        this.error.set('');
+        this.notices.done(
+          saved.inactive
+            ? `«${saved.name}» desactivado: ya no aparece en Ventas.`
+            : `«${saved.name}» activado: vuelve a aparecer en Ventas.`,
+        );
+      },
+      error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+    });
   }
 
   protected remove(row: ProductRow): void {
-    this.confirmation.confirm({
-      header: 'Borrar producto',
-      message: `¿Borrar «${row.name}» del stock? No se puede deshacer.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Borrar',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () =>
-        this.api.deleteProduct(row.id).subscribe({
-          next: () => {
-            this.products.update((products) => products.filter(({ id }) => id !== row.id));
-            if (this.sheetId() === row.id) this.sheetState.set('closed');
-            this.error.set('');
-            this.notices.done(`Producto «${row.name}» borrado del stock.`);
-          },
-          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-        }),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Borrar producto',
+        message: `¿Borrar «${row.name}» del stock? No se puede deshacer.`,
+        acceptLabel: 'Borrar',
+        accept: () =>
+          this.api.deleteProduct(row.id).subscribe({
+            next: () => {
+              this.products.update((products) => products.filter(({ id }) => id !== row.id));
+              if (this.sheetId() === row.id) this.sheetState.set('closed');
+              this.error.set('');
+              this.notices.done(`Producto «${row.name}» borrado del stock.`);
+            },
+            error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+          }),
+      }),
+    );
   }
 }

@@ -1,13 +1,16 @@
-import type {
-  CashClose,
-  CurrentCash,
-  Product,
-  ServiceId,
-  Ticket,
-  UserRole,
+import {
+  expandSections,
+  isServiceId,
+  type CashClose,
+  type CurrentCash,
+  type Product,
+  type SectionId,
+  type ServiceId,
+  type Ticket,
+  type UserRole,
 } from '@rayrecords/shared';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
-import { buildApp } from '../app';
+import { buildApp, type AppOptions } from '../app';
 import { connectDatabase, type Database } from '../db/client';
 import { ensureIndexes } from '../db/indexes';
 import { SESSION_COOKIE } from '../modules/auth/sessions';
@@ -29,7 +32,11 @@ export const freshAddress = () => {
 };
 
 export interface CreateUserOptions {
-  services?: ServiceId[];
+  /**
+   * What they may use; everything when missing. Whole services are stored as accounts older than the
+   * sections have them, single sections as the app writes them.
+   */
+  services?: readonly (ServiceId | SectionId)[];
   role?: UserRole;
 }
 
@@ -86,7 +93,9 @@ export function exactCount(cents: number): { valueCents: number; quantity: numbe
  * Tries to set up an integration environment against a real Mongo, in a temporary database dropped
  * on close. Returns `null` when no Mongo is reachable (tests are skipped with `describe.skipIf`).
  */
-export async function createHarness(): Promise<Harness | null> {
+export async function createHarness(
+  options: Pick<AppOptions, 'mailer'> = {},
+): Promise<Harness | null> {
   const dbName = `rayrecords_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   let database: Database;
   try {
@@ -98,7 +107,11 @@ export async function createHarness(): Promise<Harness | null> {
 
   await ensureIndexes(database.collections);
   await upsertUser(database.collections, 'martin', PASSWORD);
-  const app = await buildApp({ config: { nodeEnv: 'test', logLevel: 'silent' }, database });
+  const app = await buildApp({
+    config: { nodeEnv: 'test', logLevel: 'silent' },
+    database,
+    ...options,
+  });
 
   const login = (username: string, password: string, remoteAddress = freshAddress()) =>
     app.inject({
@@ -162,12 +175,17 @@ export async function createHarness(): Promise<Harness | null> {
         ...body,
       }),
     createUser: async (username, dataPrefix, options = {}) => {
+      const { services, role } = options;
+      const whole = services?.every(isServiceId);
       await upsertUser(database.collections, username, PASSWORD, {
         ...(dataPrefix !== undefined && { dataPrefix }),
-        ...(options.services !== undefined && { services: options.services }),
+        ...(services && !whole && { sections: expandSections(services) }),
       });
-      if (options.role) {
-        await database.collections.users.updateOne({ username }, { $set: { role: options.role } });
+      if (role || whole) {
+        await database.collections.users.updateOne(
+          { username },
+          { $set: { ...(role && { role }), ...(whole && { services: [...services!] }) } },
+        );
       }
       return signIn(username);
     },

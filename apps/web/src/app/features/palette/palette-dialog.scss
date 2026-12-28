@@ -18,18 +18,38 @@
   animation: palette-pop 140ms ease-out;
 }
 
-.search {
+/* The field is the head of the dialog: no box of its own, only the rule under it. */
+.query {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-4) 20px;
+  min-height: 64px;
+  padding: 0 var(--space-4) 0 20px;
   border-bottom: 1px solid var(--line);
-}
 
-.search app-icon {
-  color: var(--accent);
-  font-size: var(--text-lg);
+  > app-icon {
+    color: var(--muted);
+    font-size: 20px;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-lg);
+
+    &::placeholder {
+      color: var(--muted);
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
 }
 
 /* Label of the "write a note or task" mode: the "/" that triggers it is already consumed. */
@@ -37,78 +57,49 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-1) 2px var(--space-3);
-  border: 1px solid var(--accent);
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  padding: 0 6px 0 var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--text-sm);
+  color: var(--accent-text);
   font-weight: 500;
   white-space: nowrap;
-
-  app-icon {
-    font-size: var(--text-xs);
-  }
 }
 
 .mode-exit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: transparent;
   color: inherit;
+  font-size: 14px;
   cursor: pointer;
 
   &:hover {
-    background: var(--surface);
+    background: color-mix(in srgb, currentcolor 16%, transparent);
   }
-
-  app-icon {
-    font-size: 10px;
-  }
-}
-
-.search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: var(--text-lg);
-}
-
-.search input::placeholder {
-  color: var(--muted);
-}
-
-.search input:focus-visible {
-  outline: none;
 }
 
 /* Close: "Esc" on desktop, a cross on touch (where there is no key). */
 .close {
-  display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
+  border: 0;
   cursor: pointer;
-  font-family: inherit;
 
   &:hover {
-    border-color: var(--line-strong);
+    background: var(--control-hover);
     color: var(--text);
   }
 
   app-icon {
     display: none;
-    font-size: var(--text-sm);
+    font-size: 18px;
   }
 }
 
@@ -116,47 +107,37 @@
   display: flex;
   flex: none;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
-}
 
-/* Squarer than the global pill chip: the same corner radius as the app's buttons. */
-.filters .chip {
-  flex: none;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.filters .chip:hover {
-  color: var(--text);
-}
-
-.filters .chip.accent {
-  color: var(--accent);
+  .chip {
+    flex: none;
+  }
 }
 
 .results {
   flex: 1;
   /* Minimum height: the list does not shrink or jump while typing and the result count changes. */
   min-height: min(260px, 40dvh);
-  padding: var(--space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.group + .group {
-  margin-top: 6px;
+.group {
+  padding: var(--space-2);
+
+  + .group {
+    border-top: 1px solid var(--line);
+  }
 }
 
 .group-title {
-  padding: var(--space-2) var(--space-3) var(--space-1);
+  padding: 6px var(--space-3);
   color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .row {
@@ -164,13 +145,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 9px var(--space-3);
-  border-radius: var(--radius-sm);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
   cursor: pointer;
-}
 
-.row.active {
-  background: var(--accent-soft);
+  &.active {
+    background: var(--accent-soft);
+  }
 }
 
 .label {
@@ -179,15 +161,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
 
-.label b {
-  font-weight: 500;
+  b {
+    font-weight: 500;
+  }
 }
 
 /* What matches what was typed. */
 .hit {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 700;
 }
 
@@ -201,20 +183,23 @@
   gap: var(--space-1);
 }
 
-.keys .kbd.enter {
-  border-color: var(--accent);
-  background: transparent;
-  color: var(--accent);
+/* The current row is blue: its keys take the tone of the row. */
+.active .kbd {
+  background: color-mix(in srgb, var(--accent-text) 18%, transparent);
+  color: var(--accent-text);
 }
 
 .status {
-  padding: var(--space-3);
+  padding: var(--space-3) 20px;
   color: var(--muted);
-  font-size: var(--text-sm);
-}
 
-.status.error {
-  color: var(--danger);
+  &:empty {
+    display: none;
+  }
+
+  &.error {
+    color: var(--danger);
+  }
 }
 
 .foot {
@@ -222,15 +207,14 @@
   flex: none;
   flex-wrap: wrap;
   gap: var(--space-1) 18px;
-  padding: 11px 20px;
+  padding: var(--space-3) 20px;
   border-top: 1px solid var(--line);
-  background: var(--surface-2);
   color: var(--muted);
   font-size: var(--text-xs);
-}
 
-.foot .goto {
-  margin-left: auto;
+  .goto {
+    margin-left: auto;
+  }
 }
 
 @keyframes palette-fade {
@@ -271,19 +255,7 @@
   }
 
   .panel {
-    width: 100%;
     max-height: 100%;
-    border-radius: var(--radius-lg);
-  }
-
-  .search {
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .search input {
-    min-height: var(--touch-target);
-    /* 16 px minimum: with less, iOS zooms when focusing the field. */
-    font-size: max(var(--text-lg), 16px);
   }
 
   .mode-exit {
@@ -292,9 +264,9 @@
   }
 
   .close {
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
-    border-radius: var(--radius-md);
+    width: var(--control-height-sm);
+    height: var(--control-height-sm);
+    padding: 0;
 
     .esc {
       display: none;
@@ -307,10 +279,6 @@
 
   .results {
     min-height: 0;
-  }
-
-  .row {
-    min-height: var(--touch-target);
   }
 
   .filters .chip {

@@ -1,445 +1,84 @@
-@use '../../../core/ui/skeleton';
+@use '../../../core/ui/list-detail';
 
-:host {
-  display: block;
-  // Sizes the screen is built from; a parent can override them.
-  --search-width: 320px;
-  --date-width: 170px;
-  --receipt-min: 280px;
+/* A voucher among the tickets: its kind reads stronger than the notes on a ticket. */
+.badge.kind {
+  color: var(--text);
 }
 
-.alert {
-  margin-bottom: var(--space-3);
-}
-
-.toolbar {
+.states {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  gap: 2px 6px;
 }
 
-.search {
-  width: var(--search-width);
-  max-width: 100%;
-
-  .input {
-    appearance: none;
-  }
-}
-
-.shown {
-  font-size: var(--text-sm);
-}
-
-.filters-toggle {
-  gap: var(--space-2);
-
-  &[aria-expanded='true'] {
-    border-color: var(--line-strong);
-    background: var(--surface-2);
-  }
-
-  .caret {
-    color: var(--muted);
-    font-size: var(--text-2xs);
-  }
-}
-
-/* Folding filter panel: the date shortcuts and the exact days. */
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3) var(--space-5);
-  margin-bottom: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-
-  &[hidden] {
-    display: none;
-  }
-
-  .field {
-    min-width: 0;
-
-    &[hidden] {
-      display: none;
-    }
-  }
-
-  .field > label {
-    color: var(--muted);
-  }
-
-  .date {
-    width: var(--date-width);
-  }
-
-  .close-field .input {
-    width: 96px;
-  }
-}
-
-/*
- * List on the left, the chosen ticket on the right. On a computer both reach the bottom of the
- * window (`--fit-top`, set by `appFitViewport`) and scroll inside: the list its rows under a
- * header that stays, the ticket its lines.
- */
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(var(--receipt-min), 2fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.table-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-@media (width >= 768px) {
-  /* The same small gap under the screen as on «Ventas», so the ticket gets the room the page kept. */
-  :host {
-    padding-bottom: var(--space-4);
-  }
-
-  /* The floor is only for a window too short to hold the ticket's head and foot. */
-  .layout {
-    height: max(16rem, calc(100dvh - var(--fit-top, 0px) - var(--space-4)));
-  }
-
-  .list {
-    max-height: 100%;
-    align-self: start;
-  }
-
-  /* The chosen ticket takes the whole height, however few lines it has: they scroll inside. */
-  .receipt {
-    align-self: stretch;
-  }
-}
-
-.list > .empty {
-  margin: var(--space-3);
-
-  .btn {
-    margin-left: var(--space-2);
-  }
-}
-
-.table {
-  /* The header row of the list is closed with a line, like the rows under it. */
-  thead th {
-    border-bottom: 1px solid var(--line);
-  }
-
-  th.num,
-  td.num {
-    text-align: right;
-  }
-
-  tbody tr {
-    cursor: pointer;
-  }
-
-  tbody tr.selected > td {
-    background: var(--accent-soft);
-  }
-}
-
-@media (hover: hover) {
-  .table tbody tr:not(.selected):hover > td {
-    background: var(--row-hover);
-  }
-}
-
-.c-when {
+/* A voided ticket is listed, and its amount counts for nothing. */
+.struck {
   color: var(--muted);
-  white-space: nowrap;
+  font-weight: 400;
+  text-decoration: line-through;
 }
 
-.c-total {
-  font-weight: 500;
-  white-space: nowrap;
+.amount.muted {
+  font-weight: 400;
 }
 
-.c-state {
-  white-space: nowrap;
-}
-
-.capped {
-  margin: 0;
-  padding: var(--space-3);
-  border-top: 1px solid var(--line);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-
-/*
- * The receipt never grows past the layout: the head and the total stay put and the lines scroll
- * between them, so a ticket with many articles still shows its total.
- */
-.receipt {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-/* The number over its issue date (no label) and the last day it can be exchanged. */
-.head-title {
+/* Across from the number: that it is voided and its gift code. */
+.head-side {
+  flex: none;
   display: grid;
-  gap: 2px;
-  min-width: 0;
+  justify-items: end;
+  gap: var(--space-1);
+}
+
+.gift-code {
+  display: grid;
+  justify-items: end;
+  font-size: var(--text-sm);
+
+  strong {
+    font-size: var(--text-base);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
 }
 
 /* The exchange period: muted while it runs, in the warning colour once it is over. */
 .deadline {
+  display: block;
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 
   &.late {
     color: var(--warning);
   }
 }
 
-/* The gift code, labelled, across from the number. */
-.head-gift {
-  display: grid;
-  gap: 2px;
-  text-align: right;
-
-  .muted {
-    font-size: var(--text-xs);
-  }
-
-  strong {
-    font-weight: 600;
-    letter-spacing: 0.04em;
-  }
-}
-
-/* Printing the ticket is what is asked for most: one wide button, the other copies in a row below. */
-.ticket-actions {
-  display: grid;
-  gap: var(--space-2);
-
-  > .btn {
-    min-height: var(--touch-target);
-    font-weight: 600;
-  }
-}
-
-/* Five copies and changes: as many in a row as fit, wrapping on a narrow receipt. */
-.more-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: var(--space-2);
-
-  .btn {
-    min-width: 0;
-    text-decoration: none;
-  }
-}
-
-/* «Factura» with the customer's data saved: filled, with a pencil that says it opens them to edit. */
-.btn.invoice.filled {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-
-  .edit-mark {
-    margin-left: auto;
-  }
-}
-
-.c-when .badge {
-  margin-left: var(--space-2);
-}
-
-/* The export menu: a note on what is exported over its two options. */
-.dd-note {
-  max-width: 240px;
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-
-/* «Anular»: red, apart from the copies next to it; greyed out when the ticket cannot be voided. */
-.btn.void {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-  color: var(--danger);
-
-  &:hover:not(:disabled) {
-    background: var(--danger);
-    color: var(--surface);
-  }
-}
-
-/* A voided ticket: its total struck through in the list, and a note instead of the actions. */
-.table tbody tr.voided .c-total {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
-.voided-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--danger-soft);
-  color: var(--danger);
-  font-size: var(--text-sm);
-
-  .voided-text {
-    flex: 1 1 200px;
-  }
-}
-
-.receipt-head {
-  flex: none;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-4);
-  border-bottom: 1px dashed var(--line-strong);
-
-  .muted {
-    font-size: var(--text-sm);
-  }
-}
-
 /*
- * Between the head and the foot, one box scrolls: the cards of the exchange and the voucher, then
- * the lines. The head and the total never move.
- */
-.receipt-body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
-  padding: var(--space-3) var(--space-4);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/*
- * The exchange and the vouchers of the ticket are `.inset-card`s, as in the cart. With no close
- * button its head is one column that keeps that height with a little top room, and the line under
- * the title is smaller.
+ * The exchange and the vouchers of the ticket are `.inset-card`s, as in the cart, with no close
+ * button across the title.
  */
 .inset-card-head {
   grid-template-columns: minmax(0, 1fr);
-  row-gap: 2px;
-  padding-top: var(--space-1);
 }
 
 .inset-card-meta {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
-/* The returned lines inside the exchange card: a rule over them and tighter rows. */
 .inset-card .lines {
   border-top: 1px solid var(--line);
 
-  li {
-    padding: var(--space-1) 0;
+  > li:last-child {
+    padding-bottom: 0;
   }
 }
 
-.lines {
+/* The ticket a rectification corrects, or the ones that correct it. */
+.ref-note,
+.voucher-note {
   flex: none;
   margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: var(--space-2);
-    padding: var(--space-2) 0;
-  }
-}
-
-.line-qty {
-  color: var(--muted);
-}
-
-.line-name small {
-  display: block;
-  font-size: var(--text-xs);
-}
-
-.line-total {
-  white-space: nowrap;
-}
-
-/* How the till took it, with the lock of the cash close or the button that corrects it. */
-.pay-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  min-height: 32px;
-}
-
-.pay-method {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  font-weight: 500;
-}
-
-.badge.closed {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-/* The corrections of how it was paid, side by side. */
-.pay-fixes {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-/* A rectifying invoice and the ticket it corrects: a line over the cards that leads to the other. */
-.ref-note {
-  margin: 0;
-  font-size: var(--text-sm);
 }
 
 /* How the voucher an exchange left is now, and voiding it. */
@@ -448,7 +87,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-sm);
 
   .link {
     margin-left: auto;
@@ -456,280 +94,66 @@
   }
 }
 
-.voucher-note {
-  margin: 0;
-}
-
-.voucher-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: 0;
-
-  div {
-    display: grid;
-    gap: 2px;
-  }
-
-  .wide {
-    grid-column: 1 / -1;
-  }
-
-  dt {
-    font-size: var(--text-xs);
-  }
-
-  dd {
-    margin: 0;
-    font-weight: 500;
-  }
-}
-
 .voucher-subtitle {
-  margin: 0;
-  font-size: var(--text-sm);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
-/* The foot is kept short: units and VAT in one line by the total, then the actions. */
-.receipt-foot {
-  flex: none;
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border-top: 1px dashed var(--line-strong);
-  font-size: var(--text-sm);
+/* How the till took it, with the lock of the cash close. */
+.pay-row {
+  justify-content: space-between;
+}
 
-  .foot-total {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-3);
+.pay-method {
+  font-weight: 500;
 
-    > .muted {
-      font-size: var(--text-xs);
-    }
-  }
-
-  .total {
-    color: var(--muted);
-  }
-
-  strong {
-    margin-left: var(--space-2);
-    color: var(--text);
-    font-size: var(--text-xl);
-    font-weight: 600;
+  app-icon {
+    font-size: 18px;
   }
 }
 
-.receipt-empty {
-  margin: 0;
-  padding: var(--space-5) var(--space-4);
-  font-size: var(--text-sm);
-  text-align: center;
+button.badge {
+  border: 0;
+  cursor: pointer;
 }
 
-/* Loading skeleton */
-.skel-in {
-  @include skeleton.reveal;
-}
+/*
+ * What is done with the ticket: printing with its menu in a row, and exchanging and voiding in
+ * another under it. The buttons share the width of theirs.
+ */
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 
-.ghosts {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  list-style: none;
-
-  li {
-    padding: var(--space-3) 0;
-  }
-
-  .skeleton {
-    display: block;
-    height: 12px;
-  }
-}
-
-/* Phone-only pieces are hidden on desktop. */
-.summary,
-.clear-panel {
-  display: none;
-}
-
-@media (width <= 767px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Search and filters button share one row at the height of every control. */
-  .toolbar {
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-  }
-
-  .search {
+  .btn:not(.icon) {
     flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
+    padding-inline: var(--space-3);
   }
+}
 
-  .desk-only,
-  .spacer,
-  .clear-toolbar {
-    display: none;
+.print-actions,
+.fix-actions {
+  display: flex;
+  flex: 1 1 100%;
+  gap: var(--space-2);
+}
+
+/* What a voided ticket has instead of the actions, wider than the text over it. */
+.voided-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 -8px -8px;
+  border-radius: var(--radius-md);
+
+  > app-icon {
+    font-size: 18px;
   }
+}
 
-  .filters-toggle {
-    position: relative;
-    flex: 0 0 var(--control-height);
-    width: var(--control-height);
-    padding: 0;
-
-    .label,
-    .caret {
-      display: none;
-    }
-
-    .badge {
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      min-width: 18px;
-      padding: 0 var(--space-1);
-      border: 1px solid var(--accent);
-      text-align: center;
-      line-height: 16px;
-    }
-  }
-
-  /* The panel opens below the row, full width and inside the screen. */
-  .filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    gap: var(--space-3);
-    padding: var(--space-3);
-
-    &[hidden] {
-      display: none;
-    }
-
-    .field:first-child {
-      grid-column: 1 / -1;
-    }
-
-    .date {
-      width: auto;
-    }
-
-    .segmented {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
-      width: 100%;
-      box-sizing: border-box;
-
-      > button {
-        min-width: 0;
-        padding: 0 var(--space-2);
-        white-space: nowrap;
-      }
-    }
-
-    .clear-panel {
-      display: inline-flex;
-      grid-column: 1 / -1;
-    }
-  }
-
-  /* Same box as .input, also the native date input that overflows its cell. */
-  :host ::ng-deep .rr-date-field {
-    display: block;
-    min-width: 0;
-  }
-
-  :host ::ng-deep .rr-date-field input {
-    min-width: 0;
-    max-width: 100%;
-    min-height: var(--control-height);
-    box-sizing: border-box;
-    font: inherit;
-    font-size: var(--text-sm);
-  }
-
-  .table tbody td {
-    height: var(--touch-target);
-  }
-
-  .c-units {
-    display: none;
-  }
-
-  .c-when {
-    font-size: var(--text-sm);
-  }
-
-  /* Count and total live under the list on a phone, not above it. */
-  .summary {
-    display: block;
-    margin: 0;
-    padding: var(--space-3);
-    border-top: 1px solid var(--line);
-    font-size: var(--text-xs);
-    text-align: center;
-  }
-
-  /* The list runs edge to edge: no side margins or rounded corners. */
-  .list {
-    margin: 0 calc(-1 * var(--page-gutter));
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-  }
-
-  /* Without an open sheet no row looks picked: the newest ticket is only the desktop default. */
-  :host(:not(.sheet-open)) {
-    .table tbody tr.selected > td {
-      background: transparent;
-    }
-
-    .row-key[aria-pressed='true'] {
-      background: var(--surface-2);
-      color: var(--text);
-    }
-  }
-
-  /* The ticket is a bottom sheet (the shared one); its head is the title over the date. */
-  .sheet-title {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-
-    .sheet-name {
-      font-size: var(--text-lg);
-      font-weight: 600;
-    }
-
-    .muted {
-      font-size: var(--text-sm);
-    }
-  }
-
-  .receipt-sheet {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-
-    /* The print button is the last thing of the sheet: clear of the phone's bottom edge. */
-    .receipt-foot {
-      padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
-    }
-  }
-
-  .line-name {
-    overflow-wrap: anywhere;
-  }
+.voided-text {
+  flex: 1 1 200px;
 }

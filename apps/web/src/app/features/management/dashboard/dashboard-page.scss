@@ -1,14 +1,9 @@
 @use '../../../core/ui/skeleton';
+@use '../../../core/ui/surface';
+@use '../../../core/ui/tile-grid/mosaic-grid';
 
 :host {
   display: block;
-}
-
-/* Phone: a little more width than the other screens (the .page padding reads this token). */
-@media (width <= 767px) {
-  :host {
-    --page-gutter: 12px;
-  }
 }
 
 @media (width >= 768px) {
@@ -25,58 +20,79 @@
 .arrange-hint {
   margin: calc(-1 * var(--space-2)) 0 var(--space-4);
   color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 /*
- * The widgets live in the grid of `widget-grid`, which gives each one its cells; here is only how
+ * The widgets live in an `app-tile-grid`, which gives each one its cells; here is only how
  * a widget looks inside them. Every widget fills its cells, whatever their size: a figure stays
  * put and a list scrolls inside its card when it holds more than fits.
  */
 .board {
+  /* Widgets are the colour of what the lifted one passes over: a ring of the page tells them apart. */
+  --lift-ring: 6px solid var(--bg);
+  --size-ring: 2px solid var(--accent-text);
+  --slot: var(--page-tint);
+
   @include skeleton.refreshing;
 }
 
+/* Clipped sideways and under it: a widget can be made smaller than what it holds. */
 .tile,
 .card {
+  @include surface.card;
+
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  /* What is inside is sized from the width of the widget, not of the window. */
+  container-type: inline-size;
 }
 
-/* Headline figure: a label, the number and one or two lines of context. */
-.tile {
-  padding: var(--space-3) var(--space-4);
-  /* The figure is sized from the tile's own width (see .figure). */
-  container-type: inline-size;
+/* Headline figure: a label with its icon, the number and one or two lines of context. */
+.tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 
   h2 {
+    min-width: 0;
     color: var(--muted);
-    font-size: var(--text-sm);
-    font-weight: 500;
+    font-size: var(--text-base);
+    font-weight: 400;
+    letter-spacing: inherit;
+  }
+
+  app-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--control);
+    color: var(--muted);
+    font-size: 18px;
   }
 }
 
 .figure {
-  margin-top: var(--space-1);
+  margin: var(--space-2) 0 var(--space-1);
   overflow: hidden;
   /* Shrinks with a narrow tile, so an amount in the thousands is never cut short. */
-  font-size: clamp(var(--text-base), 13cqi, var(--text-2xl));
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font-size: clamp(var(--text-lg), 13cqi, var(--text-3xl));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 40px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .detail {
-  margin-top: var(--space-1);
   overflow: hidden;
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -84,21 +100,53 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  gap: 14px;
 }
 
 .card-head {
-  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex: none;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-3);
 
-  a,
-  .muted {
-    font-size: var(--text-sm);
+  a {
+    flex: none;
+    font-weight: 500;
+  }
+}
+
+/* A narrow widget (four of them on a small laptop): no icon, and its lines wrap instead of being cut. */
+@container (width < 230px) {
+  .tile-head app-icon {
+    display: none;
+  }
+
+  .figure {
+    margin-block: 2px;
+    line-height: 32px;
+  }
+
+  .detail {
+    line-height: 17px;
+    white-space: normal;
+  }
+
+  .card-head {
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+  }
+
+  .when {
+    display: none;
+  }
+}
+
+/* While the widgets are arranged their cross takes the place of what is across the title. */
+.arranging {
+  .tile-head app-icon,
+  .card-head > :not(h2) {
+    visibility: hidden;
   }
 }
 
@@ -110,38 +158,19 @@
   overscroll-behavior: contain;
 }
 
-/* The table of the last tickets runs edge to edge through its scrolling box, not by itself. */
-div.scroll {
-  margin-inline: calc(-1 * var(--space-4));
-
-  > .recent {
-    width: 100%;
-    margin-inline: 0;
-  }
-}
-
 /* A row that leads somewhere: it reads as text and only shows it is a link under the pointer. */
 .row-link {
   color: inherit;
   text-decoration: none;
 
-  &:hover,
+  &[href]:hover,
   &:focus-visible {
     text-decoration: underline;
   }
 }
 
-/* A ranked list with no icon column (sales by manufacturer). */
-.rank.plain li {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'label value'
-    'track track';
-}
-
 .none {
   color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 /* The widget list: each entry is a name over what it shows. */
@@ -153,22 +182,17 @@ div.scroll {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  height: auto;
-  padding-block: var(--space-2);
-  text-align: left;
-  white-space: normal;
+  padding-block: 10px;
+
+  strong {
+    font-weight: 500;
+  }
 
   small {
     color: var(--muted);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
+    line-height: 18px;
   }
-}
-
-.widget-none {
-  margin: 0;
-  padding: var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 /* Loading skeleton: blocks where the default widgets will be. */
@@ -176,18 +200,19 @@ div.scroll {
   @include skeleton.reveal;
 }
 
+.ghost-room {
+  container-type: inline-size;
+}
+
 .ghosts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: 132px;
-  gap: var(--space-4);
+  @include mosaic-grid.grid;
 }
 
 .ghost {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
 
   &.wide {
-    grid-column: span 3;
+    grid-column: span min(3, var(--cols));
     grid-row: span 2;
   }
 
@@ -196,24 +221,38 @@ div.scroll {
   }
 }
 
-@media (width <= 1023px) {
-  .ghosts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .ghost.wide {
-    grid-column: span 2;
-  }
-}
-
 @media (width <= 767px) {
-  .ghosts {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
+  /* The last thing on the page; while the widgets are arranged it floats, always at hand. */
+  .arrange-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--gap);
+
+    &.on {
+      position: sticky;
+      bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+      z-index: var(--z-nav);
+      box-shadow: var(--float-shadow);
+      @include surface.card(var(--space-3));
+    }
+
+    > * {
+      flex: 1 1 auto;
+    }
   }
 
-  .ghost.wide {
-    grid-column: auto;
+  .arrange-foot > .arrange-hint {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+
+  /* The best day goes under its title when both do not fit. */
+  .card-head {
+    flex-wrap: wrap;
+    row-gap: 0;
   }
 
   /* One column: a card is as tall as its rows and nothing scrolls inside it. */
@@ -223,13 +262,7 @@ div.scroll {
 
   /* The period switch takes its own row under the title and spans it. */
   .segmented {
-    display: flex;
     flex: 1 1 100%;
-
-    > button {
-      flex: 1 1 0;
-      min-height: calc(var(--touch-target) - 6px);
-    }
   }
 
   .arrange {

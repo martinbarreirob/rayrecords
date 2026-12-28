@@ -160,6 +160,13 @@ describe('summarize', () => {
     });
   });
 
+  it('does not ask for more of a product that is off sale', () => {
+    const off = { ...batteries, inactive: true };
+    const { stock, lowStock } = summarize([], [water, coffee, off], 7, 'Europe/Madrid', NOW);
+    expect(stock).toMatchObject({ products: 3, ok: 2, low: 1, out: 0 });
+    expect(lowStock.map(({ name }) => name)).toEqual(['Café']);
+  });
+
   it('lists the stock of the best sellers, most sold first, without deleted products', () => {
     expect(summary.topStock.map((p) => [p.name, p.units, p.quantity, p.minQuantity])).toEqual([
       ['Agua', 13, 40, 0],

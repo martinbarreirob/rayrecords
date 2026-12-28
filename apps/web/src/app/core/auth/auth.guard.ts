@@ -44,8 +44,8 @@ export const authGuard: CanActivateFn = (_route, state) =>
 
 /**
  * The same check on every move between screens of the app (the parent guard runs only once), plus
- * the access of the address (`canVisit`, from the areas): a section of a service the user lacks, or
- * the administration for a non-admin, sends them to the first section they may open with a notice.
+ * the access of the address (`canVisit`, from the areas): a section the user lacks, or the
+ * administration for a non-admin, sends them to the first section they may open with a notice.
  */
 export const authChildGuard: CanActivateChildFn = (_route, state) => {
   const notices = inject(NoticeService);
@@ -56,7 +56,7 @@ export const authChildGuard: CanActivateChildFn = (_route, state) => {
     notices.show(
       accessOf(state.url) === 'admin'
         ? 'Solo un administrador puede entrar en la administración.'
-        : 'No tienes acceso a ese servicio.',
+        : 'No tienes acceso a esa sección.',
       'lock',
     );
     return router.parseUrl(firstAllowedUrl(user));

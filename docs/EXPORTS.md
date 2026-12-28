@@ -7,12 +7,12 @@ service plugs in its own **blocks**: what it can export and how it builds the ro
 the API are the same everywhere; what a user sees depends on the services they have
 (`packages/shared/src/services.ts`).
 
-| Service                        | Area entry                  | What it exports (blocks)                                                                                       |
-| ------------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `management` (Gestión)         | `/gestion/exportacion`      | Cash closes, sales by VAT, issued invoices, tickets, purchase invoices, sales by category. For the accountant. |
-| `restaurant` (Restauración)    | `/restauracion/exportacion` | Reservation book, covers and occupancy by service, no-shows and cancellations, customer list.                  |
-| `appointments` (Citas, future) | `/citas/exportacion`        | Appointments, attendance and no-shows, income by service and professional, issued invoices, client list.       |
-| `personal` (optional)          | `/cuenta/exportacion`       | Expenses by category and account, movements, and the full JSON backup.                                         |
+| Service                     | Area entry                  | What it exports (blocks)                                                                                       |
+| --------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `management` (Gestión)      | `/gestion/exportacion`      | Cash closes, sales by VAT, issued invoices, tickets, purchase invoices, sales by category. For the accountant. |
+| `restaurant` (Restauración) | `/restauracion/exportacion` | Reservation book, covers and occupancy by service, no-shows and cancellations, customer list.                  |
+| `appointments` (Citas)      | `/citas/exportacion`        | Appointments, attendance and no-shows, income by service and professional, issued invoices, client list.       |
+| `personal` (optional)       | `/cuenta/exportacion`       | Expenses by category and account, movements, and the full JSON backup.                                         |
 
 The app does **not** do the tax work (no VAT returns, no model 303 or 130, no ledger entries): the
 business leaves that to its accountant (`gestoría`). Exports only hand over clean, consistent data.
@@ -114,9 +114,9 @@ service the user has, a folder per service. Only if a business with several serv
 `from` and `to` are days; `blocks` and `formats` are comma lists. There is no catalogue endpoint:
 the screen reads the blocks from `shared` and shows those of the service it is mounted in.
 
-Access: `service` must be one of the user's services (`service_forbidden` otherwise), checked
-before the handler like every other prefix (see [ADMIN.md](ADMIN.md)). `exports` is a prefix of
-every service, so the route map gets a new row instead of being added to one service.
+Access: each block names the section that opens it (`management.exports`), and a request needs that of
+every block it asks for (`service_forbidden` otherwise; see [ADMIN.md](ADMIN.md)). The section is
+enough by itself: an accountant gets the figures without the till.
 
 Every export is to be written to the activity log (who, service, blocks, period), since it takes
 data out: phase 2, with the `sensitive` blocks.
@@ -251,7 +251,7 @@ VAT come from `management`** when the business has both. Its own blocks are abou
 | `restaurant.customers` Clientes                     | Name, phone, email, visits, no-shows. `sensitive`.                                 | Off     | 2     |
 | `restaurant.sales` Ventas por servicio              | Sales by service (lunch, dinner) and table, once orders exist.                     | Off     | later |
 
-## 4. Provider `appointments` (Citas, future service)
+## 4. Provider `appointments` (Citas)
 
 For businesses that work by appointment and keep a client record: physiotherapists, dentists, hair
 salons, beauty, psychologists. See «Appointments area» in [ROADMAP.md](ROADMAP.md).
@@ -266,13 +266,14 @@ ventas e ingresos`) rather than or besides the VAT one.
 - A professional invoicing a company may apply an **income tax withholding** (`retención`), which
   the invoice block must show.
 
-| Block                                     | Content                                                                                 | Default | Phase |
-| ----------------------------------------- | --------------------------------------------------------------------------------------- | ------- | ----- |
-| `appointments.agenda` Citas               | One row per appointment: day, time, professional, client, service, state, amount.       | On      | later |
-| `appointments.attendance` Asistencia      | By professional and day: done, cancelled, no-shows; the rate.                           | Off     | later |
-| `appointments.income` Ingresos            | By day, service and professional; exempt and taxed apart. The income ledger.            | On      | later |
-| `appointments.invoices` Facturas emitidas | Same shape as `management.invoices`, plus exemption reason and withholding.             | On      | later |
-| `appointments.clients` Clientes           | Name, tax id, contact, visits, first and last visit. `sensitive`; never clinical notes. | Off     | later |
+| Block                                         | Content                                                                             | Default | Phase |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- | ------- | ----- |
+| `appointments.list` Citas                     | One row per appointment: day, time, client, contact, service, price, state, origin. | On      | done  |
+| `appointments.services` Ingresos por servicio | Appointments, attended, missed, cancelled and income of each service.               | On      | done  |
+| `appointments.clients` Clientes               | Who came in those days: contact, visits, misses, income. Never the notes.           | Off     | done  |
+| `appointments.invoices` Facturas emitidas     | Same shape as `management.invoices`, plus exemption reason and withholding.         | On      | later |
+
+The income goes by the price of each attended appointment, not by what the till charged; that is in the blocks of `management`. The preview warns of past appointments nobody marked, since they do not count.
 
 ## 5. Provider `personal` (optional)
 
@@ -291,5 +292,5 @@ works for a service without money from customers.
    has no money in it), `management.purchases` and `management.categories`, Z pages in the PDF,
    `sensitive` blocks with the activity log.
 3. **Big ranges**: background jobs, progress, measured limits; worker threads only if measured.
-4. **With the appointments service**: its provider, exempt VAT and withholding in the invoice block.
+4. **Appointments**: the provider is done; exempt VAT and withholding in the invoice block are not.
 5. **Optional**: `personal` provider, «Paquete para la gestoría» across services.

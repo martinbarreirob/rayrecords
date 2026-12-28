@@ -49,6 +49,7 @@ export async function ensureIndexes(c: Collections): Promise<void> {
     c.noteCards.createIndexes([
       { key: { groupId: 1 }, name: 'group' }, // cards of a group; releasing them when it is deleted
       { key: { doneAt: 1 }, name: 'doneAt' }, // 24 h filter and done view
+      { key: { itemId: 1 }, sparse: true, name: 'item' }, // the notes of an entry about to go
     ]),
 
     c.accounts.createIndexes([{ key: { archived: 1, name: 1 }, name: 'archived_name' }]),
@@ -130,6 +131,46 @@ export async function ensureIndexes(c: Collections): Promise<void> {
     // The day's service (the book, the planner, the availability check) and its order by time.
     c.reservations.createIndexes([
       { key: { date: 1, serviceId: 1, time: 1 }, name: 'date_service_time' },
+    ]),
+
+    c.appointments.createIndexes([
+      { key: { date: 1, time: 1 }, name: 'date_time' },
+      // The guard against double bookings: a step of the agenda is held by one appointment only.
+      {
+        key: { holds: 1 },
+        unique: true,
+        partialFilterExpression: { holds: { $exists: true } },
+        name: 'holds_unique',
+      },
+      {
+        key: { token: 1 },
+        unique: true,
+        partialFilterExpression: { token: { $exists: true } },
+        name: 'token_unique',
+      },
+      // The appointments of one client.
+      {
+        key: { phoneKey: 1 },
+        partialFilterExpression: { phoneKey: { $exists: true } },
+        name: 'phone_key',
+      },
+      // And of those who left only their email.
+      {
+        key: { email: 1 },
+        partialFilterExpression: { email: { $exists: true } },
+        name: 'email',
+      },
+    ]),
+
+    c.bookingPages.createIndexes([
+      { key: { userId: 1 }, unique: true, name: 'user_unique' },
+      // Over the current and the earlier addresses, so nobody takes one that still leads elsewhere.
+      {
+        key: { slugs: 1 },
+        unique: true,
+        partialFilterExpression: { slugs: { $exists: true } },
+        name: 'slugs_unique',
+      },
     ]),
 
     userIndexes(c),

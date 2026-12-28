@@ -41,45 +41,10 @@ const STATE_MESSAGES: Partial<Record<ResetState, string>> = {
   selector: 'app-reset-password-page',
   imports: [RouterLink, PasswordInput, PasswordChecklist],
   styles: `
-    .reset {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-5);
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding: var(--space-6) var(--space-4);
-    }
+    @use './door';
 
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2);
-      font-size: var(--text-lg);
-      font-weight: 600;
-    }
-
-    .logo {
-      flex: none;
-      width: 40px;
-      height: 40px;
-    }
-
-    .card {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-      width: 100%;
-      max-width: 420px;
-      padding: var(--space-5);
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-md);
-    }
-
-    h1 {
-      font-size: var(--text-xl);
-    }
+    @include door.page;
+    @include door.card;
 
     p {
       margin: 0;
@@ -95,27 +60,11 @@ const STATE_MESSAGES: Partial<Record<ResetState, string>> = {
       color: var(--muted);
       font-size: var(--text-sm);
     }
-
-    .btn {
-      width: 100%;
-      min-height: var(--touch-target);
-    }
-
-    @media (width <= 767px) {
-      .reset {
-        justify-content: flex-start;
-        padding-top: var(--space-7);
-      }
-
-      .card {
-        padding: var(--space-4);
-      }
-    }
   `,
   template: `
-    <div class="reset">
+    <div class="door">
       <p class="brand" aria-hidden="true">
-        <img class="logo" src="logo.svg" alt="" width="40" height="40" />RayRecords
+        <img src="logo.svg" alt="" width="40" height="40" />RayRecords
       </p>
 
       <section class="card" aria-labelledby="reset-title">

@@ -14,7 +14,7 @@ import {
   USERNAME_RE,
 } from '../contact-rules';
 import { MAX_PASSWORD_LENGTH } from '../password-rules';
-import { ServiceIdSchema, UserRoleSchema, UserStatusSchema } from './auth';
+import { SectionIdSchema, ServiceIdSchema, UserRoleSchema, UserStatusSchema } from './auth';
 import { DateOnlySchema, IsoDateTime, ObjectIdString, Text } from './common';
 
 /*
@@ -150,6 +150,8 @@ export const AdminUserSummarySchema = z.object({
   email: z.string().optional(),
   phone: z.string().optional(),
   role: UserRoleSchema,
+  /** What the account really has, and the services with at least one of those sections. */
+  sections: z.array(SectionIdSchema),
   services: z.array(ServiceIdSchema),
   status: UserStatusSchema,
   lastLoginAt: IsoDateTime.optional(),
@@ -213,8 +215,8 @@ export const AdminCreateUserSchema = z.object({
   phone: PhoneSchema.optional(),
   address: AddressSchema.optional(),
   role: UserRoleSchema,
-  /** At least one for a `user` (checked by the API); ignored in practice for an admin. */
-  services: z.array(ServiceIdSchema).max(10),
+  /** At least one for a `user` (checked by the API). */
+  sections: z.array(SectionIdSchema).max(100),
   notes: InternalNotesSchema.optional(),
   access: NewUserAccessSchema,
 });
@@ -230,7 +232,12 @@ export type AdminCreateUserResponse = z.infer<typeof AdminCreateUserResponseSche
 export const AdminUpdateUserSchema = ContactChangesSchema.extend({
   notes: InternalNotesSchema.nullable().optional(),
   role: UserRoleSchema.optional(),
-  services: z.array(ServiceIdSchema).max(10).optional(),
+  sections: z.array(SectionIdSchema).max(100).optional(),
+  /**
+   * What an earlier version sent instead of the sections. Refused and not ignored: a page left open
+   * from then would take an admin's role and leave them every section.
+   */
+  services: z.never().optional(),
   status: UserStatusSchema.optional(),
 }).refine(notEmpty, { message: 'Nothing to change' });
 export type AdminUpdateUser = z.infer<typeof AdminUpdateUserSchema>;

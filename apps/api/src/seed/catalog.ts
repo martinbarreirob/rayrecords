@@ -388,7 +388,6 @@ export function buildCatalog(now: Date, today: DateOnly) {
     createdAt: now,
     updatedAt: now,
   };
-  let z = 0;
   const card = (
     text: string,
     x: number,
@@ -400,7 +399,6 @@ export function buildCatalog(now: Date, today: DateOnly) {
     x,
     y,
     w: 280,
-    z: z++,
     groupId: extra.groupId ?? null,
     doneAt: extra.doneAt ?? null,
     createdAt: now,

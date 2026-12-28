@@ -1,0 +1,45 @@
+@use '../../core/ui/breakpoints' as bp;
+@use '../../core/ui/surface';
+
+// Settings as the rows of a card: what it is and, under it, a `.hint`; its field at the right. The
+// settings of the restaurant and the ones of the appointments are drawn with it.
+//
+//   <div class="card settings"><div class="setting"><div><label /><span class="hint" /></div><input /></div></div>
+//
+// Without an explanation the row itself can be the label: `<label class="setting"><span /><input /></label>`.
+@mixin rows($field: 10rem) {
+  .settings {
+    @include surface.rule-between;
+
+    padding-block: var(--space-1);
+  }
+
+  .setting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) #{$field};
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-3) 0;
+
+    > :first-child {
+      font-weight: 500;
+    }
+
+    .hint {
+      display: block;
+      max-width: 34rem;
+      font-weight: 400;
+    }
+
+    > input[type='checkbox'] {
+      justify-self: end;
+    }
+  }
+
+  @include bp.below(tablet) {
+    .setting {
+      grid-template-columns: minmax(0, 1fr) min(#{$field}, 40vw);
+      gap: var(--space-2) var(--space-3);
+    }
+  }
+}

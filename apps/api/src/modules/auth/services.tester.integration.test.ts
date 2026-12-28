@@ -1,4 +1,4 @@
-import type { ServiceId } from '@rayrecords/shared';
+import { SECTION_IDS, compactSections, sectionsOf, type SectionId } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { UserDoc } from '../../db/documents';
@@ -28,7 +28,7 @@ describe.skipIf(!h)('services, adversarial checks (integration)', { timeout: 60_
   /** Stores a copy of `base` with `fields`. */
   const insertLike = async (username: string, fields: Partial<UserDoc>) => {
     const base = (await users().findOne({ username: 'jefa' }))!;
-    const { role: _r, services: _s, ...rest } = base;
+    const { role: _r, services: _s, sections: _x, ...rest } = base;
     await users().insertOne({ ...rest, _id: new ObjectId(), username, ...fields });
     return fields.status === 'disabled' ? undefined : harness.signIn(username);
   };
@@ -38,7 +38,7 @@ describe.skipIf(!h)('services, adversarial checks (integration)', { timeout: 60_
       (route) =>
         route.method !== 'HEAD' &&
         Array.isArray(route.access) &&
-        (route.access as ServiceId[]).includes('restaurant'),
+        (route.access as SectionId[]).some((id) => sectionsOf('restaurant').includes(id)),
     );
 
   beforeAll(async () => {
@@ -59,6 +59,18 @@ describe.skipIf(!h)('services, adversarial checks (integration)', { timeout: 60_
         expect(response.status, `${route.method} ${route.url}`).toBe(403);
         expect(response.body.error.code).toBe('service_forbidden');
       }
+    });
+
+    it('ignores unknown sections too, and the sections win over the services', async () => {
+      const user = (await insertLike('viejo', {
+        services: ['personal'],
+        sections: ['management.chess', 'management.sales'],
+      }))!;
+      expect((await user.call('GET', '/auth/me')).body).toMatchObject({
+        sections: ['management.sales'],
+        services: ['management'],
+      });
+      expect((await user.call('GET', '/lists')).status).toBe(403);
     });
 
     it('ignores unknown ids in a stored list', async () => {
@@ -86,7 +98,11 @@ describe.skipIf(!h)('services, adversarial checks (integration)', { timeout: 60_
     it('neither /auth/me nor /account write role or services', async () => {
       const user = await harness.createUser('lista', 'lista_', { services: ['management'] });
       const before = await users().findOne({ username: 'lista' });
-      const sneaky = { role: 'admin', services: ['personal', 'management', 'restaurant'] };
+      const sneaky = {
+        role: 'admin',
+        services: ['personal', 'management', 'restaurant'],
+        sections: SECTION_IDS,
+      };
       expect((await user.call('PATCH', '/auth/me', { theme: 'dark', ...sneaky })).status).toBe(200);
       expect(
         (await user.call('PATCH', '/account', { displayName: 'Lista', ...sneaky })).status,
@@ -94,6 +110,7 @@ describe.skipIf(!h)('services, adversarial checks (integration)', { timeout: 60_
       const after = await users().findOne({ username: 'lista' });
       expect(after!.role).toBeUndefined();
       expect(after!.services).toEqual(before!.services);
+      expect(after!.sections).toBeUndefined();
       expect((await user.call('GET', '/auth/me')).body.services).toEqual(['management']);
       expect((await user.call('GET', '/restaurant/plans')).status).toBe(403);
     });
@@ -103,19 +120,22 @@ describe.skipIf(!h)('services, adversarial checks (integration)', { timeout: 60_
     it('a real change stores the ids in canonical order and audits them once', async () => {
       await insertLike('recorte', { services: ['management', 'restaurant'] });
       const id = await idOf('recorte');
+      const sections: SectionId[] = [...sectionsOf('personal'), 'management.sales'];
       const narrowed = await admin.call('PATCH', `/admin/users/${id}`, {
-        services: ['personal', 'management'],
+        sections: [...sections].reverse(),
       });
-      expect(narrowed.body.services).toEqual(['personal', 'management']);
+      expect(narrowed.body).toMatchObject({ sections, services: ['personal', 'management'] });
       expect(await users().findOne({ username: 'recorte' })).toMatchObject({
+        sections,
         services: ['personal', 'management'],
       });
       const audit = await admin.call('GET', `/admin/audit?action=user.services&userId=${id}`);
       expect(audit.status).toBe(200);
       const events = audit.body.events;
-      expect(events[0].details.services).toEqual(['personal', 'management']);
+      expect(events[0].details.services).toEqual(['personal', 'management.sales']);
+      expect(events[0].details.services).toEqual(compactSections(sections));
       // Sending it again is no change: no second event.
-      await admin.call('PATCH', `/admin/users/${id}`, { services: ['management', 'personal'] });
+      await admin.call('PATCH', `/admin/users/${id}`, { sections });
       const again = await admin.call('GET', `/admin/audit?action=user.services&userId=${id}`);
       expect(again.body.events.length).toBe(events.length);
     });
@@ -129,7 +149,7 @@ describe.skipIf(!h)('services, adversarial checks (integration)', { timeout: 60_
       expect((await users().findOne({ username: 'sinservicios' }))!.role).toBe('admin');
       const ok = await admin.call('PATCH', `/admin/users/${id}`, {
         role: 'user',
-        services: ['restaurant'],
+        sections: sectionsOf('restaurant'),
       });
       expect(ok.status).toBe(200);
       expect(ok.body.services).toEqual(['restaurant']);

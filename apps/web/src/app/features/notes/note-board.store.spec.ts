@@ -1,5 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { DONE_VISIBLE_MS, type NoteBoard, type NoteCard, type NoteGroup } from '@rayrecords/shared';
+import {
+  DONE_VISIBLE_MS,
+  type List,
+  type NoteBoard,
+  type NoteCard,
+  type NoteGroup,
+} from '@rayrecords/shared';
 import { Observable, of, throwError } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { NoteBoardStore } from './note-board.store';
@@ -14,7 +20,6 @@ function card(n: number, extra: Partial<NoteCard> = {}): NoteCard {
     x: 10 * n,
     y: 10 * n,
     w: 280,
-    z: n,
     groupId: null,
     doneAt: null,
     createdAt: stamp,
@@ -107,7 +112,12 @@ describe('NoteBoardStore', () => {
     const doneAt = new Date(Date.now() - DONE_VISIBLE_MS + 60_000).toISOString();
     board = { cards: [card(1, { doneAt })], groups: [] };
     const store = setup();
-    expect(store.visibleCards()).toHaveLength(1);
+    const shown = store.visibleCards();
+    expect(shown).toHaveLength(1);
+
+    // With nothing expired the list is the same one, so the canvas is not worked out again.
+    store.now.set(Date.now() + 1000);
+    expect(store.visibleCards()).toBe(shown);
 
     store.now.set(Date.now() + 2 * 60_000);
 
@@ -129,16 +139,9 @@ describe('NoteBoardStore', () => {
   it('deleting removes the card at once', () => {
     const store = setup();
 
-    store.removeCard(id(3));
+    store.removeCards([id(3)]);
 
     expect(store.cards().map((c) => c.id)).toEqual([id(1), id(2)]);
-  });
-
-  it('sorts by position for the mobile list', () => {
-    const store = setup();
-    const sorted = store.byPosition([card(3), card(1), card(2, { y: 10, x: 0 })]);
-
-    expect(sorted.map((c) => c.id)).toEqual([id(2), id(1), id(3)]);
   });
 
   describe('finished', () => {
@@ -213,7 +216,7 @@ describe('NoteBoardStore', () => {
       board = { cards: [card(1, { w: 400 }), card(3)], groups: [] };
       store.load();
 
-      store.removeCard(id(1));
+      store.removeCards([id(1)]);
       expect(store.undoNotice()).toBe('Nota borrada');
       expect(store.cards().map((c) => c.id)).toEqual([id(3)]);
 
@@ -317,8 +320,8 @@ describe('NoteBoardStore', () => {
     it('a new notice replaces the previous one', () => {
       const store = setup();
 
-      store.removeCard(id(1));
-      store.removeCard(id(3));
+      store.removeCards([id(1)]);
+      store.removeCards([id(3)]);
 
       expect(store.undoNotice()).toBe('Nota borrada');
       expect(store.undo()).toBe(true);
@@ -327,7 +330,59 @@ describe('NoteBoardStore', () => {
     });
   });
 
-  describe('arrange', () => {
+  describe('a note in a list', () => {
+    const listed = card(1, { listId: 'L', itemId: 'I' });
+
+    it('taking it off the list says its entry is still there, and undo ties it again', () => {
+      board = { cards: [listed], groups: [] };
+      const store = setup();
+      const sent: unknown[] = [];
+      api['updateNoteCard'] = (_id: string, patch: unknown) => {
+        sent.push(patch);
+        return new Observable<NoteCard>();
+      };
+      store.lists.set([{ id: 'L', name: 'Series' } as List]);
+
+      store.edit(listed, { listId: null });
+      expect(store.cards()[0]).not.toHaveProperty('itemId');
+      expect(store.undoNotice()).toBe('Fuera de la lista; su entrada sigue en «Series»');
+
+      store.undo();
+      expect(sent).toEqual([{ listId: null }, { itemId: 'I' }]);
+    });
+
+    it('finishing can be undone; a change of text leaves nothing to undo', () => {
+      const store = setup();
+
+      store.edit(card(1), { text: 'otra' });
+      expect(store.undo()).toBe(false);
+
+      store.edit(card(1), { done: true });
+      expect(store.cards()[0]?.doneAt).not.toBeNull();
+      store.undo();
+      expect(store.cards()[0]?.doneAt).toBeNull();
+    });
+  });
+
+  it('deleting a group takes its notes with it, and undo brings both back', () => {
+    const store = setup();
+    const calls: unknown[] = [];
+    api['deleteNoteGroup'] = (...args: unknown[]) => {
+      calls.push(args);
+      return of([]);
+    };
+    api['createNoteGroup'] = (input: Partial<NoteGroup>) => of({ ...group, ...input, id: id(901) });
+
+    store.removeGroup(group);
+    expect(calls).toEqual([[group.id, true]]);
+    expect(store.cards().map((c) => c.id)).toEqual([id(1), id(3)]);
+    expect(store.undoNotice()).toBe('Grupo borrado');
+
+    store.undo();
+    expect(store.cardsIn(id(901)).map((c) => c.text)).toEqual(['nota 2']);
+  });
+
+  describe('place', () => {
     it('applies all positions at once and offers a single «Deshacer»', () => {
       const store = setup();
       const batches: unknown[] = [];
@@ -341,11 +396,14 @@ describe('NoteBoardStore', () => {
         return of({ ...group, ...patch });
       };
 
-      const done = store.arrange([
-        { id: id(1), x: 24, y: 24 },
-        { id: group.id, x: 320, y: 24 },
-        { id: id(3), x: 756, y: 24 },
-      ]);
+      const done = store.place(
+        [
+          { id: id(1), x: 24, y: 24 },
+          { id: group.id, x: 320, y: 24 },
+          { id: id(3), x: 756, y: 24 },
+        ],
+        'Notas ordenadas',
+      );
 
       expect(done).toBe(true);
       expect(store.undoNotice()).toBe('Notas ordenadas');
@@ -362,21 +420,20 @@ describe('NoteBoardStore', () => {
       expect(store.undo()).toBe(false); // everything was undone at once
     });
 
-    it('does not touch cards inside a group', () => {
+    it('takes a card out of its group, and undo puts it back', () => {
       const store = setup();
 
-      store.arrange([
-        { id: id(2), x: 500, y: 500 },
-        { id: id(1), x: 24, y: 24 },
-      ]);
+      store.place([{ id: id(2), x: 500, y: 500 }]);
+      expect(store.cards().find((c) => c.id === id(2))).toMatchObject({ x: 500, groupId: null });
 
-      expect(store.cards().find((c) => c.id === id(2))).toMatchObject({ x: 20, y: 20 });
+      store.undo();
+      expect(store.cards().find((c) => c.id === id(2))).toMatchObject({ x: 20, groupId: group.id });
     });
 
     it('if everything is already in place it does nothing and records no undo', () => {
       const store = setup();
 
-      const done = store.arrange([
+      const done = store.place([
         { id: id(1), x: 10, y: 10 },
         { id: id(3), x: 30, y: 30 },
         { id: group.id, x: 50, y: 50 },
@@ -399,7 +456,7 @@ describe('NoteBoardStore', () => {
         return of([]);
       };
 
-      store.arrange(board.cards.map((c, i) => ({ id: c.id, x: 24 + i, y: 24 })));
+      store.place(board.cards.map((c, i) => ({ id: c.id, x: 24 + i, y: 24 })));
 
       expect(sizes).toEqual([200, 200, 50]);
     });

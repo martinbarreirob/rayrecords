@@ -24,8 +24,8 @@ The reservations of the day in columns of half an hour of the clock (21:15 goes 
 
   A slot of levels 1 and 2 opens level 3 on it. Figures count the reservations arriving in the slot and their covers without cancelled ones or no-shows; tables in use are those held during the half hour, also by earlier reservations still at the table (from their time and duration).
 
-- **Cards**: a light border and no left stripe; the status is a small circle next to the name (pending amber, confirmed blue, seated green, no-show red, finished a hollow ring, cancelled a dashed ring) with the status as text for screen readers. Pressing a card opens a small panel under it with the status actions and «Editar»; Escape closes it and gives the focus back to the card.
-- **Day picker** (`day-picker.ts`): our own popover like the period picker of Gastos, not PrimeNG. Arrows move a day or a week, Page Up and Page Down a month, Home and End the week, Escape closes.
+- **Cards**: no border and no left stripe; the status is a small circle next to the name (pending amber, confirmed blue, seated green, no-show red, finished a hollow ring, cancelled a dashed ring) with the status as text for screen readers. Pressing a card opens a small panel under it with the status actions and «Editar»; Escape closes it and gives the focus back to the card.
+- **Day picker** (`core/ui/day-picker.ts`): our own popover like the period picker of Gastos, not PrimeNG. Arrows move a day or a week, Page Up and Page Down a month, Home and End the week, Escape closes.
 - **Phone**: one service and one slot at a time, picked from a strip of times (the slot going on now, or the first with reservations, to begin with), with zoom levels 3 and 4 only; the zoom buttons stay fixed on the corner of the screen.
 - The grouping, the figures, the zoom bounds and the calendar weeks are pure functions in `reservations-logic.ts` with their tests.
 

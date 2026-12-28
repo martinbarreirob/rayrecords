@@ -53,8 +53,8 @@ interface Choice {
 }
 
 /**
- * Development tool for admins: a floating button (on a phone, an entry of the user menu) that, once
- * pressed, lets you pick any element of the app (as a browser's inspector does). The pick opens a
+ * Development tool for admins: an entry of the user menu that lets you pick any element of the app (as
+ * a browser's inspector does), with a floating button to stop meanwhile. The pick opens a
  * dialog with a summary of the element, the size of the window it was seen in
  * and a note; from there it is copied as text, turned into a new task or added to an existing one.
  * The selection can be changed from the dialog: it steps aside, another element is picked and what
@@ -72,31 +72,12 @@ interface Choice {
     @use '../../core/ui/breakpoints' as bp;
     @use '../../core/ui/modal';
 
+    /* Bottom left, past the side bar: the right corner is where the side panels keep their buttons. */
     .fab {
       position: fixed;
-      /* Bottom left: the right corner is where the side panels keep their buttons. */
-      left: var(--space-4);
+      left: max(var(--rail-width), var(--page-gutter));
       bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
       z-index: var(--z-inspector-top);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: var(--touch-target);
-      height: var(--touch-target);
-      padding: 0;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-pill);
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: var(--shadow-lg);
-      font-size: var(--text-lg);
-      cursor: pointer;
-
-      &[aria-pressed='true'] {
-        border-color: var(--accent);
-        background: var(--accent);
-        color: var(--on-accent);
-      }
     }
 
     .outline {
@@ -114,8 +95,8 @@ interface Choice {
       bottom: 100%;
       left: -2px;
       max-width: 60vw;
-      padding: 0 var(--space-2);
-      border-radius: var(--radius-sm);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-pill);
       background: var(--accent);
       color: var(--on-accent);
       font-size: var(--text-xs);
@@ -128,7 +109,7 @@ interface Choice {
     }
 
     .panel {
-      @include modal.panel(560px);
+      @include modal.panel(580px);
       gap: var(--space-4);
       /* The small viewport: what is left with the bars of a phone's browser on screen. */
       max-height: calc(100svh - 2 * var(--space-4));
@@ -141,14 +122,18 @@ interface Choice {
       align-items: center;
       justify-content: space-between;
       gap: var(--space-3);
+
+      h2 {
+        font-size: var(--text-xl);
+        font-weight: 700;
+      }
     }
 
     .summary {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
-      gap: var(--space-1) var(--space-3);
+      gap: 6px var(--space-4);
       margin: 0;
-      font-size: var(--text-sm);
     }
 
     dt {
@@ -175,24 +160,11 @@ interface Choice {
       max-width: min(420px, calc(100vw - 2 * var(--space-4)));
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: var(--space-2);
-    }
-
     .reselect {
       margin-right: auto;
     }
 
     @include bp.below(tablet) {
-      /* It would lie over the board and the sheets: picking starts from the user menu, and the
-         button only shows while picking, to stop it. */
-      .fab:not([aria-pressed='true']) {
-        display: none;
-      }
-
       /* At the top: the keyboard of a phone takes the lower half of the window. */
       .backdrop {
         align-items: flex-start;
@@ -202,27 +174,22 @@ interface Choice {
         grid-template-columns: minmax(0, 1fr);
       }
 
-      .panel .btn {
-        min-height: var(--touch-target);
-      }
-
       /* Each on its own row rather than squeezed: the three do not fit side by side. */
-      .foot .btn {
+      .dialog-foot .btn {
         flex: 1 1 100%;
       }
     }
   `,
   template: `
-    @if (!dialog()) {
+    @if (picking() && !dialog()) {
       <button
         type="button"
-        class="fab"
-        [attr.aria-pressed]="picking()"
-        [attr.aria-label]="picking() ? 'Dejar de seleccionar' : 'Seleccionar un elemento'"
-        [title]="picking() ? 'Dejar de seleccionar (Esc)' : 'Seleccionar un elemento'"
-        (click)="picking.set(!picking())"
+        class="btn primary icon sm fab"
+        aria-label="Dejar de seleccionar"
+        title="Dejar de seleccionar (Esc)"
+        (click)="picking.set(false)"
       >
-        <app-icon [name]="picking() ? 'x' : 'pointer'" />
+        <app-icon name="x" />
       </button>
     }
 
@@ -244,7 +211,7 @@ interface Choice {
         <div class="panel" role="dialog" aria-modal="true" aria-labelledby="inspector-title">
           <header class="head">
             <h2 id="inspector-title">Elemento seleccionado</h2>
-            <button type="button" class="btn ghost icon" aria-label="Cerrar" (click)="close()">
+            <button type="button" class="btn icon sm" aria-label="Cerrar" (click)="close()">
               <app-icon name="x" />
             </button>
           </header>
@@ -327,7 +294,7 @@ interface Choice {
             </p>
           }
 
-          <footer class="foot">
+          <footer class="dialog-foot">
             <button type="button" class="btn ghost reselect" (click)="picking.set(true)">
               <app-icon name="pointer" /> Cambiar selección
             </button>

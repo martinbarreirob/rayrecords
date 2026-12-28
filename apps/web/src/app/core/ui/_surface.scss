@@ -1,0 +1,215 @@
+// What a box is made of, in one place: its colour, its corners and what the controls inside it are
+// painted with. A surface never has a border nor a shadow; it stands out by its tone.
+//
+//   @use '../../../core/ui/surface';
+//   .panel { @include surface.card; }           // a card with its padding
+//   .rows  { @include surface.card($pad: 0); }  // a card whose content reaches its edges
+//   .total { @include surface.inset; }          // a block inside a card
+//   .list  { @include surface.menu; }           // a floating menu
+//
+// The mixins re-aim `--control` and its family, so a `.btn`, an `.input` or a `.segmented` inside
+// needs no rule of its own.
+
+/// Controls on a card, a dialog or a table.
+@mixin on-card {
+  --control: var(--surface-2);
+  --control-hover: var(--surface-3);
+  --control-press: var(--surface-4);
+  --track: var(--card-track);
+  --tint: var(--accent-soft);
+  --tint-text: var(--accent-text);
+  --rows: var(--surface-2);
+  --rows-hover: var(--surface-3);
+  --rows-control: var(--surface-3);
+  --rows-radius: var(--radius-md);
+}
+
+/// Controls in the rows of a table, wherever the table is.
+@mixin on-rows {
+  --control: var(--rows-control);
+  --control-hover: var(--surface-3);
+  --control-press: var(--surface-4);
+  --tint: var(--accent-soft);
+  --tint-text: var(--accent-text);
+}
+
+/// Controls on a block inside a card.
+@mixin on-inset {
+  --control: var(--surface-3);
+  --control-hover: var(--surface-4);
+  --control-press: var(--surface-4);
+  --track: var(--surface-3);
+  --row-hover: var(--surface-3);
+  --rows: var(--surface-2);
+}
+
+@mixin card($pad: var(--card-pad)) {
+  @include on-card;
+
+  padding: $pad;
+  border: 0;
+  border-radius: var(--radius-container);
+  background: var(--surface);
+}
+
+@mixin inset($pad: var(--space-4)) {
+  @include on-inset;
+
+  padding: $pad;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+/// A floating panel over the page: a menu, a popover, the list of a select. It dims all the rest;
+/// with `$dims: false` the page stays in use under it.
+@mixin menu($radius: var(--radius-menu), $dims: true) {
+  --control: var(--menu-fill);
+  --control-hover: var(--menu-fill-hover);
+  --control-press: var(--surface-4);
+  --track: var(--menu-track);
+  --tint: var(--accent);
+  --tint-text: var(--on-accent);
+  --row-hover: var(--menu-hover);
+  --line: var(--menu-line);
+
+  border: 0;
+  border-radius: $radius;
+  background: var(--menu);
+  color: var(--text);
+  @if $dims {
+    box-shadow: var(--menu-shadow);
+  } @else {
+    box-shadow: var(--float-shadow);
+  }
+}
+
+@mixin dialog {
+  @include on-card;
+
+  border: 0;
+  border-radius: var(--radius-dialog);
+  background: var(--surface);
+}
+
+/// A hairline from side to side between the items of a list, inset by `$from` and `$to`.
+@mixin rule-between($from: 0px, $to: 0px) {
+  > * {
+    position: relative;
+  }
+
+  > * + *::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: $to;
+    left: $from;
+    height: 1px;
+    background: var(--line);
+    pointer-events: none;
+  }
+}
+
+/// An option of a floating menu, inside a list with `--menu-gap` of padding. It has no line: under
+/// the pointer it fills with a grey pill (`option-on`).
+@mixin option {
+  border: 0;
+  border-radius: var(--radius-option);
+  background: transparent;
+}
+
+/// The option under the pointer or the keyboard.
+@mixin option-on {
+  background: var(--row-hover);
+}
+
+/// An option that destroys something: under the pointer it fills with a soft red.
+@mixin option-danger {
+  --row-hover: var(--danger-soft);
+}
+
+/// On the option that starts a group: a centred hairline in the gap before it (or after it, with
+/// `bottom`). Lines tell groups apart, never one option from the next.
+@mixin group($side: top) {
+  position: relative;
+  margin-#{$side}: calc(2 * var(--group-gap) + 1px);
+
+  &::before {
+    content: '';
+    position: absolute;
+    #{$side}: calc(-1 * var(--group-gap) - 1px);
+    right: var(--option-pad);
+    left: var(--option-pad);
+    height: 1px;
+    background: var(--line);
+    pointer-events: none;
+  }
+}
+
+/// The air of a table with round corners, in `--pad-top` and `--pad-bottom` of its cells: every cell
+/// starts without it (`row-pads`) and the first and the last row take theirs.
+@mixin row-pads($pad: var(--space-1)) {
+  --pad-top: 0px;
+  --pad-bottom: 0px;
+
+  height: calc(var(--cell-height) + var(--pad-top) + var(--pad-bottom));
+  padding-block: calc(#{$pad} + var(--pad-top)) calc(#{$pad} + var(--pad-bottom));
+}
+
+/// A cell of a table of rows. The hairline over it stops at the text of the first and the last
+/// column (`$edge`) and it is a background: a filled row takes away its own and the next one's
+/// (`no-rule`), with no selector that looks back at the row before.
+@mixin cell($edge) {
+  border: 0;
+  background: linear-gradient(var(--line), var(--line)) 100% 0 / 100% 1px no-repeat var(--rows);
+
+  &:is(:first-child, :last-child) {
+    background-size: calc(100% - #{$edge}) 1px;
+  }
+
+  &:last-child {
+    background-position: 0 0;
+  }
+}
+
+@mixin no-rule {
+  background-image: none;
+}
+
+// A table whose rows scroll under its labels: `scroll-rows` on the box that scrolls, `sticky-head` on
+// its `th` and `corners` on an empty element next to the box.
+
+// The bar runs beside the rows, from the labels down, in the gap next to the card and not in it.
+@mixin scroll-rows {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+
+  &::-webkit-scrollbar-track {
+    margin-top: var(--table-head-height);
+  }
+
+  @media (hover: hover) {
+    margin-right: calc(-1 * var(--scrollbar-size));
+    scrollbar-gutter: stable;
+  }
+}
+
+@mixin sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+
+// The round corners: a frame the size of the rows, over them, whose shadow in the colour of the page
+// covers what sticks out.
+@mixin corners {
+  position: absolute;
+  inset: var(--table-head-height) 0 0;
+  z-index: 2;
+  border-radius: var(--radius-container);
+  box-shadow: 0 0 0 var(--radius-container) var(--bg);
+  clip-path: inset(0);
+  pointer-events: none;
+}

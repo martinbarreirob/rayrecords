@@ -1,0 +1,77 @@
+/*
+ * The canvas and, under it, the bar with the shortcuts, on one plate. The bar is a sibling of the
+ * canvas, so it never covers a note nor scrolls sideways with them. The controls on it (keys,
+ * buttons) take the tone of a note.
+ */
+:host {
+  --control: var(--note);
+  --control-hover: var(--surface-3);
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* It scrolls both ways when there is something past its right or its bottom edge. */
+.board {
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+  user-select: none;
+  border-radius: var(--radius-container);
+  outline: 1.5px dashed transparent;
+  outline-offset: -1px;
+  transition: outline-color var(--motion) var(--ease);
+}
+
+/* While something is dragged, the limit of where it can be left is seen. */
+.board.active {
+  outline-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  cursor: grabbing;
+
+  * {
+    cursor: inherit;
+  }
+}
+
+/* A bit of canvas beyond the farthest and the lowest item: it can be scrolled up to there. */
+.board::after {
+  content: '';
+  position: absolute;
+  top: var(--board-bottom, 0);
+  left: var(--board-right, 0);
+  width: 1px;
+  height: 1px;
+  translate: -1px -1px;
+  pointer-events: none;
+}
+
+.board-empty {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  width: min(100%, 420px);
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+/* What stays at the place of something that is in the hand. */
+.plate {
+  position: absolute;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--note) 45%, transparent);
+}
+
+.marquee {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}

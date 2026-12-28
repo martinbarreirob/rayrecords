@@ -12,13 +12,13 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, apiErrorSummary } from '../../core/api/errors';
 import { Icon } from '../../core/ui/icon';
 import { PageHeader } from '../../core/ui/page-header';
+import { SideMenu, type SideMenuSection } from '../../core/ui/side-menu';
 import { TimeField } from '../../core/ui/time-field';
 import { Toast } from '../../core/ui/toast';
-import type { IconName } from '../../core/ui/tabler-icons.generated';
 
 type Section = 'services' | 'turns' | 'room' | 'planner';
 
-const SECTIONS: readonly { id: Section; label: string; icon: IconName }[] = [
+const SECTIONS: readonly SideMenuSection<Section>[] = [
   { id: 'services', label: 'Servicios', icon: 'clock' },
   { id: 'turns', label: 'Duración de las mesas', icon: 'history' },
   { id: 'room', label: 'Sala y separaciones', icon: 'layout-grid' },
@@ -154,7 +154,7 @@ export function newService(services: readonly RestaurantService[]): RestaurantSe
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [Icon, PageHeader, TimeField, Toast],
+  imports: [Icon, PageHeader, SideMenu, TimeField, Toast],
   host: { class: 'page' },
   styleUrl: './settings-page.scss',
   templateUrl: './settings-page.html',

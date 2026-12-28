@@ -10,6 +10,7 @@ import {
   type Ticket,
 } from '@rayrecords/shared';
 import { forkJoin, type Subscription } from 'rxjs';
+import { IfCan } from '../../../core/auth/if-can';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { BusinessStore } from '../../../core/business/business.store';
@@ -17,13 +18,18 @@ import { formatCents } from '../../../core/format';
 import { canUseGlobalShortcut } from '../../../core/palette/go-shortcuts';
 import { TicketPrinter } from '../../../core/print/ticket-printer';
 import { readStored, writeStored } from '../../../core/storage';
+import { Dropdown } from '../../../core/ui/dropdown';
+import { FitViewport } from '../../../core/ui/fit-viewport';
 import { Icon } from '../../../core/ui/icon';
 import { Toast } from '../../../core/ui/toast';
 import { PageHeader } from '../../../core/ui/page-header';
+import { injectIsPhone } from '../../../core/ui/viewport';
 import { CashCloseDialog, type CashCloseChoice } from './cash-close-dialog';
 import { CashClosesTable } from './cash-closes-table';
 import { CashCountDialog } from './cash-count-dialog';
 import {
+  CLOSES_LIMIT,
+  CLOSES_PAGE,
   COUNT_DRAFT_KEY,
   TICKETS_LIMIT,
   countBody,
@@ -39,9 +45,6 @@ import { CashRecountDialog } from './cash-recount-dialog';
 import { CashReopenDialog } from './cash-reopen-dialog';
 import { CashUndoReopenDialog } from './cash-undo-reopen-dialog';
 
-/** How many closes the table asks for at a time. */
-const CLOSES_PAGE = 20;
-
 /**
  * «Caja»: the till. On the left, what was sold since the last close and what the drawer should
  * hold, with the button that closes it; on the right, the closes made. The header holds the tools:
@@ -53,10 +56,13 @@ const CLOSES_PAGE = 20;
   selector: 'app-cash-page',
   imports: [
     RouterLink,
+    Dropdown,
     Icon,
     PageHeader,
     CashTodayCard,
     CashClosesTable,
+    FitViewport,
+    IfCan,
     CashMovementsDialog,
     CashCountDialog,
     CashCloseDialog,
@@ -68,38 +74,67 @@ const CLOSES_PAGE = 20;
   host: { class: 'page', '(document:keydown)': 'onKey($event)' },
   styleUrl: './cash-page.scss',
   template: `
-    <app-page-header title="Caja" eyebrow="Gestión" [hideEyebrowOnMobile]="true">
-      <a class="btn icon-phone" routerLink="/gestion/exportacion" title="Exportar para la gestoría">
+    <app-page-header
+      title="Caja"
+      eyebrow="Gestión"
+      [hideEyebrowOnMobile]="true"
+      [stretchActions]="true"
+    >
+      <a
+        *appIfCan="'/gestion/exportacion'"
+        class="btn export"
+        routerLink="/gestion/exportacion"
+        title="Exportar para la gestoría"
+      >
         <app-icon name="download" />
-        <span class="label">Exportar</span>
+        Exportar
       </a>
-      <button
-        type="button"
-        class="btn icon-phone"
-        title="Entradas y salidas (E)"
-        (click)="movementsOpen.set(true)"
-      >
-        <app-icon name="arrows-exchange" />
-        <span class="label">Movimientos</span>
-        @if (current()?.movements?.count; as count) {
-          <span class="badge accent" [attr.aria-label]="count + ' desde el último cierre'">{{
-            count
-          }}</span>
-        }
-      </button>
-      <button
-        type="button"
-        class="btn icon-phone"
-        title="Contar efectivo (C)"
-        (click)="openCount()"
-      >
-        <app-icon name="coins" />
-        <span class="label">Contar efectivo</span>
-      </button>
+      @if (phone()) {
+        <!-- A phone has room for one tool with its name: the rest go in a menu. -->
+        <app-dropdown label="Más opciones de la caja" buttonClass="btn icon" align="end">
+          <app-icon trigger name="dots" />
+          <div panel class="dd-menu" role="menu" aria-label="Más opciones de la caja">
+            <button
+              type="button"
+              data-pick
+              role="menuitem"
+              class="dd-opt"
+              (click)="movementsOpen.set(true)"
+            >
+              <app-icon name="arrows-exchange" /> Movimientos
+              @if (movementCount(); as count) {
+                <span class="badge">{{ count }}</span>
+              }
+            </button>
+            <button type="button" data-pick role="menuitem" class="dd-opt" (click)="openCount()">
+              <app-icon name="coins" /> Contar efectivo
+            </button>
+          </div>
+        </app-dropdown>
+      } @else {
+        <button
+          type="button"
+          class="btn"
+          title="Entradas y salidas (E)"
+          (click)="movementsOpen.set(true)"
+        >
+          <app-icon name="arrows-exchange" />
+          Movimientos
+          @if (movementCount(); as count) {
+            <span class="badge" [attr.aria-label]="count + ' desde el último cierre'">{{
+              count
+            }}</span>
+          }
+        </button>
+        <button type="button" class="btn" title="Contar efectivo (C)" (click)="openCount()">
+          <app-icon name="coins" />
+          Contar efectivo
+        </button>
+      }
     </app-page-header>
 
     @if (error(); as message) {
-      <p class="alert" role="alert">{{ message }}</p>
+      <p class="alert page-alert" role="alert">{{ message }}</p>
     }
     <app-toast
       [notice]="closedNotice() ?? reopenedNotice() ?? recountedNotice() ?? undoneNotice()"
@@ -134,7 +169,7 @@ const CLOSES_PAGE = 20;
       }
     </app-toast>
 
-    <div class="layout">
+    <div class="layout" appFitViewport>
       <app-cash-today-card
         [cash]="till()"
         [loading]="loading()"
@@ -150,6 +185,7 @@ const CLOSES_PAGE = 20;
         [fresh]="freshClose()"
         [reopenable]="reopenable()"
         (more)="loadMore()"
+        (all)="loadRest()"
         (reprint)="printer.printCashClose($event)"
         (reopen)="openReopen($event)"
         (recount)="openRecount($event)"
@@ -234,6 +270,8 @@ export class CashPage {
   protected readonly hasMore = signal(false);
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
+  /** The request for older closes under way. */
+  private moreRequest?: Subscription;
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   protected readonly closeError = signal('');
@@ -266,6 +304,9 @@ export class CashPage {
     return last.number;
   });
 
+  protected readonly phone = injectIsPhone();
+  /** Cash put in or taken out since the last close. */
+  protected readonly movementCount = computed(() => this.current()?.movements?.count ?? 0);
   protected readonly movementsOpen = signal(false);
   protected readonly countOpen = signal(false);
   protected readonly closeOpen = signal(false);
@@ -560,14 +601,27 @@ export class CashPage {
   }
 
   protected loadMore(): void {
+    if (!this.loadingMore()) this.loadOlder(CLOSES_PAGE);
+  }
+
+  /** The rest of the closes, to sort all of them: it takes the place of a page on its way. */
+  protected loadRest(): void {
+    this.moreRequest?.unsubscribe();
+    this.loadOlder(CLOSES_LIMIT, () => this.loadRest());
+  }
+
+  /** The closes before the oldest one here, up to `limit`; `next` runs when there may be more. */
+  private loadOlder(limit: number, next?: () => void): void {
     const last = this.closes().at(-1);
-    if (!last || this.loadingMore()) return;
+    if (!last) return;
     this.loadingMore.set(true);
-    this.api.cashCloses({ limit: CLOSES_PAGE, before: last.number }).subscribe({
+    this.moreRequest = this.api.cashCloses({ limit, before: last.number }).subscribe({
       next: (closes) => {
-        this.loadingMore.set(false);
+        const more = closes.length === limit;
         this.closes.update((list) => [...list, ...closes]);
-        this.hasMore.set(closes.length === CLOSES_PAGE);
+        this.hasMore.set(more);
+        this.loadingMore.set(false);
+        if (more) next?.();
       },
       error: (error: unknown) => {
         this.loadingMore.set(false);

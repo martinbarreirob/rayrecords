@@ -1,80 +1,96 @@
 @use '../../core/ui/breakpoints' as bp;
+@use '../../core/ui/surface';
 
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-3);
-}
-
-.day {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-
-  app-date-field {
-    width: 9.5rem;
-  }
+  margin-bottom: var(--space-4);
 }
 
 .slider {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   flex: 1 1 14rem;
-  font-size: var(--text-sm);
 
   input {
     flex: 1;
-    accent-color: var(--accent);
+    appearance: none;
+    min-width: 0;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--track);
+    cursor: pointer;
+
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    &::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    &:focus-visible {
+      outline-offset: 10px;
+    }
   }
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 
   li {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: 6px;
   }
 }
 
-.dot {
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+// The same fill and ring as the tables of the plan (see plan-canvas.ts).
+.swatch {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
   background: var(--surface);
 
   &.reserved {
-    border-color: var(--warning);
+    border-color: var(--warning-solid);
     background: var(--warning-soft);
   }
 
   &.seated {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     background: var(--accent-soft);
   }
 
   &.releasing {
-    border-color: var(--success);
+    border-color: var(--success-solid);
     background: var(--success-soft);
   }
 }
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22rem;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  gap: var(--gap);
   height: min(62dvh, 40rem);
   min-height: 22rem;
 }
@@ -84,21 +100,19 @@
 }
 
 .panel {
+  @include surface.card;
+
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: var(--space-1);
-
-  h2 {
-    font-size: var(--text-base);
-  }
 
   h3 {
     margin-top: var(--space-2);
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
+    font-weight: 600;
   }
 }
 
@@ -109,27 +123,33 @@
   gap: var(--space-2);
 }
 
+// Stays on the foot of the card, over its padding, while the list scrolls under it.
 .panel-foot {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--card-pad));
+  z-index: 1;
   display: flex;
-  justify-content: flex-end;
   gap: var(--space-2);
-  padding-top: var(--space-2);
-  background: var(--bg);
+  margin: auto calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad));
+  padding: var(--space-3) var(--card-pad) var(--card-pad);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+
+  .btn {
+    flex: 1 1 auto;
+  }
 }
 
 .muted {
-  margin: 0;
-  color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 400;
+  line-height: 18px;
 }
 
 .problem {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
 
   .row-actions {
     display: flex;
@@ -138,9 +158,10 @@
 }
 
 .items {
+  @include surface.rule-between;
+
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -150,22 +171,35 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font-size: var(--text-sm);
+  min-height: 60px;
+  padding: 10px 0;
 
-  &.unseated app-icon {
+  > app-icon {
+    flex: none;
+    color: var(--muted);
+    font-size: 18px;
+  }
+
+  &.unseated > app-icon {
     color: var(--danger);
   }
 
+  // The state goes under the name, which keeps the width of the row between the grip and the actions.
   &.draggable {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto auto;
+    gap: var(--space-1) var(--space-2);
     cursor: grab;
-  }
 
-  .grip {
-    color: var(--muted);
+    > :not(.what, .badge) {
+      grid-row: 1 / span 2;
+    }
+
+    .badge {
+      grid-row: 2;
+      grid-column: 2;
+      justify-self: start;
+    }
   }
 }
 
@@ -174,6 +208,10 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+
+  strong {
+    font-weight: 500;
+  }
 
   &.link {
     padding: 0;
@@ -192,12 +230,36 @@
 }
 
 .stats {
-  margin-top: var(--space-2);
-  font-size: var(--text-sm);
-
   th[scope='row'] {
+    @include surface.row-pads;
+
+    border-bottom: 1px solid var(--line);
+    background: var(--rows);
+    color: var(--text);
+    font-size: var(--text-base);
     font-weight: 400;
-    text-align: left;
+    white-space: normal;
+  }
+
+  tr:first-child th[scope='row'] {
+    --pad-top: var(--rows-pad);
+
+    border-top-left-radius: var(--rows-radius);
+  }
+
+  tr:last-child th[scope='row'] {
+    --pad-bottom: var(--rows-pad);
+
+    border-bottom: 0;
+    border-bottom-left-radius: var(--rows-radius);
+  }
+
+  tr:hover th[scope='row'] {
+    background: var(--rows-hover);
+  }
+
+  thead th:not(:first-child) {
+    text-align: right;
   }
 
   .better {
@@ -212,26 +274,31 @@
 
 // The timeline: a label column and a track per table, bars placed in percent of the service.
 .timeline {
-  margin-top: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  @include surface.card(0);
+
+  margin-top: var(--gap);
+  overflow: hidden;
 }
 
 .tl-head,
 .tl-row {
   display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
+  grid-template-columns: 6rem minmax(0, 1fr);
 }
 
 .tl-head {
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  font-weight: 500;
+
+  .tl-label {
+    font-size: inherit;
+  }
 }
 
 .tl-body {
-  max-height: 22rem;
+  max-height: 24rem;
   overflow-y: auto;
 }
 
@@ -244,64 +311,85 @@
 }
 
 .tl-label {
-  padding: var(--space-1) var(--space-2);
+  padding: 0 var(--space-2) 0 var(--card-pad);
   border: 0;
   border-right: 1px solid var(--line);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 36px;
   text-align: left;
+  white-space: nowrap;
+}
+
+button.tl-label {
   cursor: pointer;
+
+  &:hover {
+    background: var(--row-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .tl-track {
   position: relative;
-  min-height: 1.9rem;
+  min-height: 36px;
 }
 
 .tick {
   position: absolute;
-  top: var(--space-1);
+  line-height: 36px;
   translate: -50% 0;
+  font-variant-numeric: tabular-nums;
+
+  // Centred on its hour it would run over the label column.
+  &:first-child {
+    padding-left: 6px;
+    translate: 0 0;
+  }
 }
 
 .now {
   position: absolute;
   top: 0;
   bottom: 0;
+  z-index: 1;
   width: 2px;
-  background: var(--danger);
+  background: var(--danger-solid);
   pointer-events: none;
 }
 
+// The colours of the legend: reserved and, once the party is at the table, taken.
 .bar {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 4px;
+  bottom: 4px;
   overflow: hidden;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--warning);
+  padding: 0 10px;
   border-radius: var(--radius-sm);
   background: var(--warning-soft);
   font-size: var(--text-xs);
-  line-height: 1.6rem;
+  font-weight: 500;
+  line-height: 28px;
   text-overflow: ellipsis;
   white-space: nowrap;
 
   &.seated {
-    border-color: var(--accent);
     background: var(--accent-soft);
   }
 
   &.finished {
-    border-color: var(--line-strong);
     background: var(--surface-2);
     color: var(--muted);
   }
 
   &.joined {
-    border-style: dashed;
+    outline: 1.5px dashed currentcolor;
+    outline-offset: -1.5px;
   }
 }
 
@@ -313,5 +401,16 @@
     .canvas {
       height: 55dvh;
     }
+  }
+}
+
+@include bp.below(tablet) {
+  .plan-action {
+    flex: 1 1 0;
+  }
+
+  .tl-head,
+  .tl-row {
+    grid-template-columns: 5rem minmax(0, 1fr);
   }
 }

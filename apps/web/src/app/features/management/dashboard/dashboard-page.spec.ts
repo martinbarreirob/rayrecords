@@ -4,6 +4,8 @@ import type { Dashboard, DashboardLayout, Manufacturer, StockCategory } from '@r
 import { NEVER, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../../core/api/api-client';
+import { signIn } from '../../../core/auth/sign-in.testing';
+import { QUERIES } from '../../../core/ui/breakpoints';
 import { DashboardPage } from './dashboard-page';
 
 const DRINKS = 'a'.repeat(24);
@@ -155,6 +157,7 @@ describe('DashboardPage', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: ApiClient, useValue: api }],
     });
+    signIn();
     const fixture = TestBed.createComponent(DashboardPage);
     fixture.detectChanges();
     return { fixture, api };
@@ -318,12 +321,22 @@ describe('DashboardPage', () => {
     expect(row.getAttribute('href')).toBe('/gestion/tickets?buscar=Agua');
   });
 
+  it('leads nowhere the user may not go: the figures stay, without their links', () => {
+    const { fixture } = setup();
+    signIn({ sections: ['management.dashboard'] });
+    fixture.detectChanges();
+    const links = [...el(fixture).querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
+    expect(links).toEqual([]);
+    expect(el(fixture).querySelector('.stock .card-head a')).toBeNull();
+    expect(text(el(fixture).querySelector('.stock .stock-rank a'))).toContain('Agua');
+  });
+
   it('shows the saved arrangement: only its widgets, in its order and at its sizes', () => {
     const { fixture } = setup(undefined, [
       { id: 'lowStock', w: 2, h: 2 },
       { id: 'purchases', w: 1, h: 1 },
     ]);
-    const cells = [...el(fixture).querySelectorAll<HTMLElement>('app-widget-grid .cell')];
+    const cells = [...el(fixture).querySelectorAll<HTMLElement>('app-tile-grid .cell')];
     expect(cells.map((cell) => cell.dataset['tile'])).toEqual(['lowStock', 'purchases']);
     expect(cells[0]!.style.gridColumn).toContain('span 2');
     expect(text(el(fixture).querySelector('.low'))).toContain('Pilas');
@@ -357,5 +370,28 @@ describe('DashboardPage', () => {
     button('Hecho')!.click();
     fixture.detectChanges();
     expect(el(fixture).querySelector('.remove')).toBeNull();
+  });
+
+  it('on a phone the arrangement is edited from the end of the page', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((media: string) => ({
+      matches: media === QUERIES.phone,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { fixture } = setup();
+      const header = el(fixture).querySelector('app-page-header')!;
+      const foot = el(fixture).querySelector('app-tile-grid ~ .arrange-foot')!;
+      expect(text(header)).not.toContain('Editar distribución');
+      foot.querySelector<HTMLButtonElement>('.arrange')!.click();
+      fixture.detectChanges();
+      expect(text(foot)).toContain('Añadir widget');
+      foot.querySelector<HTMLButtonElement>('.btn.primary')!.click();
+      fixture.detectChanges();
+      expect(text(foot)).toBe('Editar distribución');
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

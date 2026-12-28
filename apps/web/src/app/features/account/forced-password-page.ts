@@ -16,41 +16,24 @@ import { PasswordChangeForm } from './password-change-form';
   imports: [PasswordChangeForm],
   host: { class: 'page' },
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+    @use '../auth/door';
+
+    @include door.card;
+
     .wrap {
       display: flex;
       justify-content: center;
       padding-top: var(--space-6);
-    }
 
-    .card {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-      width: 100%;
-      max-width: 30rem;
-      padding: var(--space-5);
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-md);
-    }
-
-    h1 {
-      font-size: var(--text-xl);
+      @include bp.below(tablet) {
+        padding-top: var(--space-3);
+      }
     }
 
     p {
       margin: 0;
       color: var(--muted);
-      font-size: var(--text-sm);
-    }
-
-    @media (width <= 767px) {
-      .wrap {
-        padding-top: var(--space-3);
-      }
-
-      .card {
-        padding: var(--space-4);
-      }
     }
   `,
   template: `

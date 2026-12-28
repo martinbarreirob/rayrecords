@@ -47,16 +47,18 @@ function clamp(value: number, min: number, max: number): number {
   selector: 'app-bottom-sheet',
   host: { class: 'sheet-host' },
   styles: `
+    @use './surface';
+
     .backdrop {
       position: fixed;
       inset: 0;
       z-index: calc(var(--z-popover) - 1);
       background: transparent;
       pointer-events: none;
-      transition: background-color 0.25s ease-out;
+      transition: background-color var(--motion-slow) var(--ease);
 
       &.dim {
-        background: color-mix(in srgb, var(--text) 40%, transparent);
+        background: var(--overlay);
         pointer-events: auto;
       }
 
@@ -69,8 +71,11 @@ function clamp(value: number, min: number, max: number): number {
     }
 
     .sheet {
+      @include surface.on-card;
+
       --sheet-drag: 0px;
       --sheet-peek: 140px;
+      --sheet-max: min(88dvh, 720px);
       position: fixed;
       right: 0;
       bottom: 0;
@@ -78,20 +83,16 @@ function clamp(value: number, min: number, max: number): number {
       z-index: var(--z-popover);
       display: flex;
       flex-direction: column;
-      max-height: min(88dvh, 720px);
-      border: 1px solid var(--line);
-      border-bottom: 0;
-      border-radius: var(--space-5) var(--space-5) 0 0;
+      max-height: var(--sheet-max);
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
       background: var(--surface);
-      box-shadow: var(--shadow-lg);
       outline: none;
       transform: translateY(
         calc(100% - var(--sheet-peek) - env(safe-area-inset-bottom, 0px) + var(--sheet-drag))
       );
       transition:
-        transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+        transform var(--motion-slow) cubic-bezier(0.2, 0.8, 0.2, 1),
         visibility 0s;
-      will-change: transform;
 
       &.is-expanded {
         transform: translateY(var(--sheet-drag));
@@ -101,17 +102,32 @@ function clamp(value: number, min: number, max: number): number {
         visibility: hidden;
         transform: translateY(calc(100% + var(--sheet-drag)));
         transition:
-          transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-          visibility 0s 0.3s;
+          transform var(--motion-slow) cubic-bezier(0.2, 0.8, 0.2, 1),
+          visibility 0s var(--motion-slow);
       }
 
       &.is-dragging {
+        will-change: transform;
         transition: none;
       }
     }
 
+    /* A sheet made already open (its screen draws it the first time it is asked for) rises too. */
+    @starting-style {
+      .backdrop.dim {
+        background: transparent;
+      }
+
+      .sheet:not(.is-closed) {
+        transform: translateY(100%);
+      }
+    }
+
     .head {
+      display: flex;
       flex: none;
+      flex-direction: column;
+      max-height: var(--sheet-max);
       /* The vertical drag is for the sheet, not for scrolling the page. */
       touch-action: none;
       user-select: none;
@@ -120,6 +136,7 @@ function clamp(value: number, min: number, max: number): number {
     .toggle {
       position: relative;
       display: block;
+      flex: none;
       width: 100%;
       padding: calc(var(--space-5) + var(--space-1)) var(--space-4) var(--space-2);
       border: 0;
@@ -137,12 +154,20 @@ function clamp(value: number, min: number, max: number): number {
       width: 36px;
       height: 4px;
       border-radius: 2px;
-      background: var(--line-strong);
+      background: var(--faint);
       transform: translateX(-50%);
     }
 
     .peek {
       padding: 0 var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* A summary taller than the sheet (a short phone) scrolls; the grip still drags it. */
+    .peek.scrolls {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
     }
 
     .is-expanded .peek {
@@ -167,13 +192,6 @@ function clamp(value: number, min: number, max: number): number {
 
     .bare .body {
       border-top: 0;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .sheet,
-      .backdrop {
-        transition: none;
-      }
     }
   `,
   template: `
@@ -213,7 +231,7 @@ function clamp(value: number, min: number, max: number): number {
           <span class="grip" aria-hidden="true"></span>
           <ng-content select="[sheetHeader]" />
         </button>
-        <div class="peek">
+        <div #peek class="peek" [class.scrolls]="peekScrolls()">
           <ng-content select="[sheetPeek]" />
         </div>
       </div>
@@ -239,10 +257,13 @@ export class BottomSheet {
   protected readonly dragOffset = signal(0);
   protected readonly dragging = signal(false);
   protected readonly peekHeight = signal(PEEK_FALLBACK);
+  /** What shows while peeking is taller than the sheet can be. */
+  protected readonly peekScrolls = signal(false);
 
   private readonly sheet = viewChild.required<ElementRef<HTMLElement>>('sheet');
   private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');
   private readonly toggle = viewChild.required<ElementRef<HTMLElement>>('toggle');
+  private readonly peek = viewChild.required<ElementRef<HTMLElement>>('peek');
   private gesture: { y: number; from: SheetState } | null = null;
   private swallowClick = false;
   /** What had the focus when it opened, to give it back when it closes. */
@@ -303,8 +324,10 @@ export class BottomSheet {
 
   private measure(): void {
     if (this.state() !== 'peek') return;
-    const height = this.head().nativeElement.offsetHeight;
-    if (height > 0) this.peekHeight.set(height);
+    const head = this.head().nativeElement;
+    if (head.offsetHeight > 0) this.peekHeight.set(head.offsetHeight);
+    const whole = this.toggle().nativeElement.offsetHeight + this.peek().nativeElement.scrollHeight;
+    this.peekScrolls.set(whole > head.offsetHeight + 1);
   }
 
   // Dragging

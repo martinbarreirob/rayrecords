@@ -6,6 +6,7 @@ import { ApiClient } from '../../../core/api/api-client';
 import { BusinessStore } from '../../../core/business/business.store';
 import { PRINT_SETTINGS_KEY, PrintSettingsStore } from '../../../core/print/print-settings';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
+import { QUERIES } from '../../../core/ui/breakpoints';
 import { TicketFormatPage } from './ticket-format-page';
 
 const LOGO = 'data:image/png;base64,iVBORw0KGgo=';
@@ -107,15 +108,41 @@ describe('TicketFormatPage', () => {
     expect(button(fixture, '58 mm').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('on a phone has the sections in one row and the receipt in a sheet', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((media: string) => ({
+      matches: media === QUERIES.phone,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { fixture } = setup();
+      expect(page(fixture).querySelector('app-side-menu')).toBeNull();
+      expect(page(fixture).querySelector('aside.preview')).toBeNull();
+      const sheet = page(fixture).querySelector('app-bottom-sheet .sheet')!;
+      expect(sheet.classList).toContain('is-closed');
+
+      await open(fixture, 'Regalo');
+      expect(field(fixture, 'giftDays')).not.toBeNull();
+      await open(fixture, 'Vista previa');
+      expect(sheet.classList).toContain('is-expanded');
+      expect(previewDoc(fixture)).toContain('RG-7K3Q9X');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('organises the fields in a menu, with the gift receipt and the voucher apart', async () => {
     const { fixture } = setup();
-    const entries = [...page(fixture).querySelectorAll('.menu button')].map((node) =>
+    const entries = [...page(fixture).querySelectorAll('app-side-menu button')].map((node) =>
       node.textContent?.trim(),
     );
     expect(entries).toEqual(['Datos del negocio', 'Impresión', 'Ticket regalo', 'Vale']);
     // A rule apart, with no section titles: the screen already says it is the ticket format.
-    expect(page(fixture).querySelector('.menu hr')).not.toBeNull();
-    expect(page(fixture).querySelector('.menu')?.textContent).not.toContain('Regalo y vale');
+    expect(page(fixture).querySelector('app-side-menu hr')).not.toBeNull();
+    expect(page(fixture).querySelector('app-side-menu')?.textContent).not.toContain(
+      'Regalo y vale',
+    );
 
     await open(fixture, 'Ticket regalo');
     expect(field(fixture, 'giftDays')).not.toBeNull();

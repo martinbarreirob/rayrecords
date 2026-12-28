@@ -51,18 +51,13 @@ export function countsFromTables(
     .rows {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 6rem;
-      gap: var(--space-2) var(--space-3);
+      gap: 6px var(--space-3);
       align-items: center;
+      margin: var(--space-4) 0;
     }
 
     .rows input {
       text-align: right;
-    }
-
-    .summary {
-      margin: var(--space-3) 0 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     .result {
@@ -72,12 +67,6 @@ export function countsFromTables(
     .result ul {
       margin: var(--space-2) 0 0;
       padding-left: var(--space-4);
-    }
-
-    .foot {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
     }
   `,
   template: `
@@ -90,7 +79,7 @@ export function countsFromTables(
       [dismissableMask]="true"
       [style]="{ width: 'min(480px, 94vw)' }"
     >
-      <p class="summary">
+      <p class="muted">
         Indica cuántas mesas de cada tipo tienes. Se colocan en filas desde la esquina superior
         izquierda, respetando pasillos de {{ aisle() }} m y la separación de las paredes. Las mesas
         actuales se sustituyen (puedes deshacerlo).
@@ -113,7 +102,7 @@ export function countsFromTables(
           />
         }
       </div>
-      <p class="summary">
+      <p class="muted">
         {{ totalTables() }} mesas, {{ totalSeats() }} sillas{{
           chairsInventory() > 0 ? ' de ' + chairsInventory() + ' disponibles' : ''
         }}.
@@ -129,7 +118,7 @@ export function countsFromTables(
           @if (r.notPlaced.length > 0) {
             No caben:
             <ul>
-              @for (item of r.notPlaced; track $index) {
+              @for (item of r.notPlaced; track item) {
                 <li>{{ item.count }} × {{ item.seats }} plazas: {{ item.reason }}</li>
               }
             </ul>
@@ -137,7 +126,7 @@ export function countsFromTables(
         </div>
       }
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           <button type="button" class="btn" (click)="closed.emit()">
             {{ result() ? 'Cerrar' : 'Cancelar' }}
           </button>

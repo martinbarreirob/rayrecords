@@ -1,3 +1,5 @@
+@use './surface';
+
 // Styles for `app-date-field` (no encapsulation: the PrimeNG panel is appended to `body`). Everything hangs from
 // `.rr-date-field` (the field) or `.rr-date-panel` (the dropdown calendar), and only uses tokens.
 
@@ -16,17 +18,7 @@
     width: 100%;
     min-width: 0;
     min-height: var(--control-height);
-    padding-block: 0;
     font-size: var(--text-base);
-    transition:
-      border-color 0.12s,
-      box-shadow 0.12s;
-
-    &:focus,
-    &:focus-visible {
-      outline: none;
-      border-color: var(--accent);
-    }
   }
 
   // On touch: 44 px touch target and 16 px type (iOS zooms the page with less).
@@ -47,58 +39,51 @@
 }
 
 .rr-date-panel {
-  --p-datepicker-panel-background: var(--surface);
-  --p-datepicker-panel-border-color: var(--line);
-  --p-datepicker-panel-color: var(--text);
-  --p-datepicker-panel-border-radius: var(--radius-lg);
-  --p-datepicker-panel-shadow: var(--shadow-md);
-  --p-datepicker-panel-padding: var(--space-3);
-  --p-datepicker-header-background: var(--surface);
-  --p-datepicker-header-border-color: var(--surface);
+  @include surface.menu;
+
+  --p-datepicker-panel-border-radius: var(--radius-menu);
+  --p-datepicker-panel-padding: var(--space-4);
+  --p-datepicker-header-background: transparent;
+  --p-datepicker-header-border-color: transparent;
   --p-datepicker-header-color: var(--text);
   --p-datepicker-title-font-weight: 600;
-  --p-datepicker-select-month-hover-background: var(--surface-2);
+  --p-datepicker-select-month-hover-background: var(--menu-hover);
   --p-datepicker-select-month-hover-color: var(--text);
   --p-datepicker-select-month-color: var(--text);
-  --p-datepicker-select-year-hover-background: var(--surface-2);
+  --p-datepicker-select-year-hover-background: var(--menu-hover);
   --p-datepicker-select-year-hover-color: var(--text);
   --p-datepicker-select-year-color: var(--text);
   --p-datepicker-week-day-color: var(--muted);
   --p-datepicker-week-day-font-weight: 500;
-  --p-datepicker-date-width: 2.25rem;
-  --p-datepicker-date-height: 2.25rem;
-  --p-datepicker-date-border-radius: var(--radius-md);
+  --p-datepicker-date-width: 2.5rem;
+  --p-datepicker-date-height: 2.5rem;
+  --p-datepicker-date-border-radius: 50%;
   --p-datepicker-date-color: var(--text);
-  --p-datepicker-date-hover-background: var(--surface-2);
+  --p-datepicker-date-hover-background: var(--menu-hover);
   --p-datepicker-date-hover-color: var(--text);
   --p-datepicker-date-selected-background: var(--accent);
   --p-datepicker-date-selected-color: var(--on-accent);
   --p-datepicker-date-range-selected-background: var(--accent-soft);
-  --p-datepicker-date-range-selected-color: var(--accent);
-  --p-datepicker-month-border-radius: var(--radius-md);
-  --p-datepicker-year-border-radius: var(--radius-md);
+  --p-datepicker-date-range-selected-color: var(--accent-text);
+  --p-datepicker-month-border-radius: var(--radius-pill);
+  --p-datepicker-year-border-radius: var(--radius-pill);
   --p-datepicker-today-background: var(--accent-soft);
-  --p-datepicker-today-color: var(--accent);
-  --p-datepicker-buttonbar-border-color: var(--line-soft);
+  --p-datepicker-today-color: var(--accent-text);
+  --p-datepicker-buttonbar-border-color: var(--line);
   --p-datepicker-buttonbar-padding: var(--space-2) 0 0;
-  --p-focus-ring-width: 2px;
-  --p-focus-ring-style: solid;
-  --p-focus-ring-color: var(--accent);
-  --p-focus-ring-offset: 1px;
-  --p-focus-ring-shadow: none;
 
   // "Hoy" and "Borrar": quiet text buttons; "Hoy" in the accent color.
   .p-datepicker-buttonbar {
     --p-button-text-secondary-color: var(--muted);
-    --p-button-text-secondary-hover-background: var(--surface-2);
-    --p-button-text-secondary-active-background: var(--surface-2);
+    --p-button-text-secondary-hover-background: var(--menu-hover);
+    --p-button-text-secondary-active-background: var(--menu-hover);
     --p-button-sm-font-size: var(--text-sm);
 
     justify-content: space-between;
   }
 
   .p-datepicker-today-button {
-    --p-button-text-secondary-color: var(--accent);
+    --p-button-text-secondary-color: var(--accent-text);
     --p-button-text-secondary-hover-background: var(--accent-soft);
     --p-button-text-secondary-active-background: var(--accent-soft);
   }

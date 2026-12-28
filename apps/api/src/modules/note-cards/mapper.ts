@@ -1,16 +1,18 @@
 import type { NoteCard, NoteGroup } from '@rayrecords/shared';
-import type { NoteCardDoc, NoteGroupDoc } from '../../db/documents';
+import type { NoteGroupDoc } from '../../db/documents';
+import type { NoteCardView } from './linked';
 
-export function toNoteCard(doc: NoteCardDoc): NoteCard {
+export function toNoteCard(doc: NoteCardView): NoteCard {
   return {
     id: doc._id.toHexString(),
     text: doc.text,
     x: doc.x,
     y: doc.y,
     w: doc.w,
-    z: doc.z,
     groupId: doc.groupId ? doc.groupId.toHexString() : null,
     doneAt: doc.doneAt ? doc.doneAt.toISOString() : null,
+    ...(doc.listId && { listId: doc.listId.toHexString() }),
+    ...(doc.itemId && { itemId: doc.itemId.toHexString() }),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };

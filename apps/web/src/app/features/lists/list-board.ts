@@ -17,7 +17,15 @@ import {
   output,
   signal,
 } from '@angular/core';
-import type { BoardColumn, Extra, FieldDef, Item, ListLabel, MoveItem } from '@rayrecords/shared';
+import {
+  columnIcon,
+  type BoardColumn,
+  type Extra,
+  type FieldDef,
+  type Item,
+  type ListLabel,
+  type MoveItem,
+} from '@rayrecords/shared';
 import {
   columnHue,
   hueStyle,
@@ -34,9 +42,10 @@ import { formatField } from './field-format';
 import { labelDot } from './label-logic';
 import { Icon } from '../../core/ui/icon';
 import { FitViewport } from '../../core/ui/fit-viewport';
+import { injectMediaQuery } from '../../core/ui/viewport';
 import { ScrollFade } from '../../core/ui/scroll-fade';
 import { PriorityIcon } from './priority-icon';
-import { StatusIcon, columnIcon } from './status-icon';
+import { StatusIcon } from './status-icon';
 import { LEGACY_PRIORITY_KEY, priorityOf, type Priority } from './priority-logic';
 
 /** The second line of a card: priority, a badge, up to two labels (and the rest), and extra fields. */
@@ -83,6 +92,7 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
   styles: `
     @use '../../core/ui/breakpoints' as bp;
     @use '../../core/ui/fit-viewport';
+    @use './board';
 
     /*
      * The board is exactly as tall as the window under the header, at every size. The columns fill
@@ -95,55 +105,44 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
     }
 
     .board {
-      display: flex;
+      @include board.lanes;
+
       flex: 1 1 0;
-      align-items: stretch;
-      gap: var(--space-5);
       min-height: 0;
-      padding: 2px 2px var(--space-3);
       overflow-x: auto;
       overscroll-behavior-x: contain;
     }
 
     .column {
-      display: flex;
-      flex: 1 1 0;
-      flex-direction: column;
-      gap: var(--space-3);
-      min-width: 260px;
-      max-width: 360px;
-      min-height: 0;
+      @include board.lane;
+      position: relative;
     }
 
     .col-head {
       display: flex;
+      flex: none;
       align-items: center;
-      justify-content: space-between;
-      padding: var(--space-2) var(--space-1) 0;
-      border-top: 3px solid var(--hue, var(--line-strong));
-      border-radius: 2px;
+      gap: var(--space-2);
+      min-height: var(--control-height-sm);
+      margin-bottom: var(--space-1);
+      padding-left: var(--space-2);
     }
 
     .col-head h2 {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
       font-size: var(--text-base);
     }
 
-    /* The only way to add a card to a column: a wide target that shows just the plus. */
-    .col-head .add {
-      width: 56px;
-      padding: 0;
-    }
-
-    /* The accent circle of the column. */
-
     .count {
-      margin-left: 6px;
-      padding: 0 var(--space-2);
-      border-radius: var(--radius-pill);
-      background: var(--hue-soft, var(--surface-2));
-      color: var(--hue-text, var(--muted));
-      font-size: var(--text-xs);
+      margin-left: auto;
+      color: var(--muted);
+      font-size: var(--text-sm);
       font-weight: 500;
+      font-variant-numeric: tabular-nums;
     }
 
     .krow {
@@ -157,52 +156,41 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
       @include fit-viewport.scroll-region;
       display: flex;
       flex-direction: column;
-      gap: var(--space-2);
+      gap: 6px;
       min-height: 48px;
       margin: 0;
-      padding: 2px;
+      padding: 0;
       list-style: none;
       /* Keeps a card that is scrolled into view clear of the fading edges. */
       scroll-padding-block: 32px;
     }
 
     .kcard {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      padding: 14px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
+      @include board.lane-card;
+
       /* The pointing hand says the card can be opened; the grabbing one shows while it is held to drag. */
       cursor: pointer;
-      transition:
-        background-color 0.12s ease,
-        border-color 0.12s ease;
 
       &:active {
         cursor: grab;
       }
 
       @media (hover: hover) {
-        &:hover:not(.cdk-drag-placeholder, .cdk-drag-preview) {
-          border-color: var(--line-strong);
-          background: var(--row-hover);
+        &:hover:not(.selected, .cdk-drag-placeholder, .cdk-drag-preview) {
+          background: color-mix(in srgb, var(--text) 5%, var(--note));
         }
       }
 
-      &.selected,
-      &:has(.kbody:focus-visible) {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 1px var(--accent);
+      &.selected {
+        background: var(--accent-soft);
       }
 
-      /* Done: unobtrusive. Everything coloured turns neutral grey (contrast kept). */
-      &.done {
-        border-color: var(--line-soft);
+      &:has(.kbody:focus-visible) {
+        box-shadow: inset 0 0 0 2px var(--accent-text);
       }
     }
 
+    /* Done: unobtrusive. Everything coloured turns neutral grey (contrast kept). */
     .done .label-dot {
       --label: var(--label-grey);
     }
@@ -225,7 +213,6 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
     }
 
     .ktitle {
-      font-weight: 500;
       overflow-wrap: anywhere;
     }
 
@@ -247,11 +234,13 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
       color: var(--danger);
     }
 
-    /* While dragging, the card's slot stays open as an empty dashed outline of the same size. */
+    /* While dragging, the card's slot stays open as an empty plate of the same size. */
+    .slot,
     .cards .kcard.cdk-drag-placeholder {
-      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--note) 45%, transparent);
       box-shadow: none;
-      background: var(--surface-2);
+      list-style: none;
       opacity: 1;
 
       > * {
@@ -259,56 +248,27 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
       }
     }
 
-    /* The card in the hand keeps its size and content (it is a clone), a little larger and lifted. */
+    /* The card in the hand keeps its size and content (it is a clone), a little larger and ringed in the accent. */
     .kcard.cdk-drag-preview {
-      border-color: var(--accent);
-      box-shadow: var(--shadow-lg);
+      box-shadow: 0 0 0 2px var(--accent);
       scale: 1.02;
       cursor: grabbing;
-      animation: lift 0.16s ease-out;
-    }
-
-    @keyframes lift {
-      from {
-        box-shadow: 0 0 0 0 transparent;
-        scale: 1;
-      }
     }
 
     .cards .kcard:not(.cdk-drag-placeholder) {
-      transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .cards .kcard:not(.cdk-drag-placeholder) {
-        transition: none;
-      }
-
-      .kcard.cdk-drag-preview {
-        animation: none;
-      }
-    }
-
-    /* While a card is being dragged every column is a tall drop area. */
-    .column {
-      position: relative;
-    }
-
-    .status {
-      margin-right: var(--space-2);
-      vertical-align: -0.2em;
+      transition: transform var(--motion-slow) var(--ease);
     }
 
     /* The list of cards: the drop area covers this and not the header. */
     .lane {
       position: relative;
       display: flex;
-      flex: 1 1 auto;
+      flex: 1 1 0;
       flex-direction: column;
-      gap: var(--space-3);
+      min-height: 0;
     }
 
-    /* The column the card would go to: blurred, with the invitation to drop it. */
+    /* The column the card would go to: veiled, with the invitation to drop it. */
     .drop-zone {
       position: absolute;
       inset: 0;
@@ -320,9 +280,8 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
       gap: var(--space-1);
       padding: var(--space-4);
       border: 1.5px dashed var(--hue, var(--line-strong));
-      border-radius: var(--radius-lg);
-      background: color-mix(in srgb, var(--surface) 72%, transparent);
-      backdrop-filter: blur(4px);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--well) 90%, transparent);
       color: var(--muted);
       font-size: var(--text-sm);
       text-align: center;
@@ -332,14 +291,6 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
         color: var(--text);
         font-size: var(--text-base);
       }
-    }
-
-    .slot {
-      box-sizing: border-box;
-      border: 1px dashed var(--line-strong);
-      border-radius: var(--radius-lg);
-      background: var(--surface-2);
-      list-style: none;
     }
 
     .column.receiving .cdk-drag-placeholder {
@@ -352,6 +303,8 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
     }
 
     .more .pop {
+      --control: color-mix(in srgb, currentcolor 16%, transparent);
+
       position: absolute;
       bottom: calc(100% + 6px);
       left: 0;
@@ -362,10 +315,13 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
       width: max-content;
       max-width: 220px;
       padding: var(--space-2);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-control);
-      background: var(--surface);
-      box-shadow: var(--shadow-md);
+      border-radius: var(--radius-md);
+      background: var(--text);
+      color: var(--bg);
+
+      .tag-chip {
+        color: inherit;
+      }
     }
 
     .more:hover .pop {
@@ -375,30 +331,16 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
     .hints {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-2) var(--space-5);
-      padding-top: var(--space-3);
-      border-top: 1px solid var(--line);
+      align-items: center;
+      gap: var(--space-2) 20px;
+      flex: none;
+      padding: var(--space-3) var(--space-3) var(--space-4);
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
 
     .hints .end {
       margin-left: auto;
-    }
-
-    .lane {
-      flex: 1 1 0;
-      min-height: 0;
-    }
-
-    .col-head {
-      flex: none;
-    }
-
-    .hints {
-      flex: none;
-      margin: 0;
-      padding-bottom: var(--space-4);
     }
 
     /* The keyboard hints are of no use on a touch screen, of any size. */
@@ -418,13 +360,11 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
       }
 
       .board {
-        gap: var(--space-3);
-        scroll-padding-inline: 2px;
+        scroll-padding-inline: var(--space-2);
         scroll-snap-type: x mandatory;
       }
 
       .column {
-        flex: 0 0 84%;
         scroll-snap-align: start;
       }
 
@@ -459,12 +399,13 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
         >
           <header class="col-head">
             <h2 [id]="'col-' + column.key">
-              <app-status-icon class="status" [kind]="view.icon" />{{ column.label }}
+              <app-status-icon [kind]="view.icon" />
+              {{ column.label }}
               <span class="count">{{ cardsOf(column.key).length }}</span>
             </h2>
             <button
               type="button"
-              class="btn ghost sm add"
+              class="btn ghost icon sm add"
               [attr.aria-label]="'Añadir tarjeta en ' + column.label"
               (click)="create.emit(column.key)"
             >
@@ -635,7 +576,7 @@ export class ListBoard {
   }
 
   /** On mobile and touch screens dragging is disabled: the board scrolls there and buttons are used. */
-  protected readonly dragOff = signal(false);
+  protected readonly dragOff = injectMediaQuery('(max-width: 767px), (pointer: coarse)');
 
   private readonly today = todayLocal();
 
@@ -650,14 +591,6 @@ export class ListBoard {
     if (selected && this.items().some((i) => i.id === selected)) return selected;
     return neighbourId(this.items(), this.columns(), null, 1);
   });
-
-  constructor() {
-    if (typeof matchMedia === 'function') {
-      const query = matchMedia('(max-width: 767px), (pointer: coarse)');
-      this.dragOff.set(query.matches);
-      query.addEventListener('change', (event) => this.dragOff.set(event.matches));
-    }
-  }
 
   protected cardsOf(column: string): Item[] {
     return this.cards().get(column) ?? [];
@@ -701,9 +634,7 @@ export class ListBoard {
     return this.metas().get(id);
   }
 
-  protected date(iso: string): string {
-    return shortDate(iso);
-  }
+  protected readonly date = shortDate;
 
   protected overdue(item: Item): boolean {
     return isOverdue(item.dueDate, this.today);

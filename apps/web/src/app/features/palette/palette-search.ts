@@ -25,7 +25,7 @@ export const EMPTY_REMOTE: RemoteState = { query: '', items: [], transactions: [
 /**
  * Searches the server for what is not already loaded: cards (one request per list) and expense
  * movements. A single failure does not take down the rest: `failed` is set and what arrived is used.
- * Without `withExpenses` (a user without that service) the movements are not asked for.
+ * Without `withExpenses` (a user who does not have them) the movements are not asked for.
  */
 export function searchRemote(
   api: ApiClient,

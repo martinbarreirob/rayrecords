@@ -90,7 +90,7 @@ describe('ExportPage', () => {
     const root = el(fixture);
     expect(text(root.querySelector('.stat-strip'))).toContain('Ventas');
     expect(text(root.querySelector('.checks'))).toContain('Revisar · Cierres y tickets.');
-    expect(root.querySelector('.checks .dot.ok')).toBeNull();
+    expect(root.querySelector('.checks .state-dot.success')).toBeNull();
     const block = root.querySelector('.block')!;
     expect(text(block.querySelector('h3'))).toBe('Resumen de ventas por IVA 31 filas');
     expect(text(block.querySelector('.more'))).toBe('… 30 filas más');

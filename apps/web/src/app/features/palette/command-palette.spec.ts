@@ -1,3 +1,4 @@
+import { expandSections } from '@rayrecords/shared';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -31,6 +32,7 @@ describe('CommandPalette (shell)', () => {
       contrast: false,
       role: 'user',
       services: ['personal', 'management', 'restaurant'],
+      sections: expandSections(['personal', 'management', 'restaurant']),
       mustChangePassword: false,
     });
     router = TestBed.inject(Router);

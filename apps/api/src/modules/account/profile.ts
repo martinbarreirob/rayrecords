@@ -3,7 +3,7 @@ import type { UpdateFilter } from 'mongodb';
 import type { UserDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
 import { isDuplicateKey } from '../../http/mongo';
-import { servicesOf } from '../auth/users';
+import { accessOf } from '../auth/users';
 
 /** The account as its owner sees it: never the admin's internal note. */
 export function toAccountProfile(doc: Omit<UserDoc, 'passwordHash'>): AccountProfile {
@@ -15,7 +15,7 @@ export function toAccountProfile(doc: Omit<UserDoc, 'passwordHash'>): AccountPro
     ...(doc.phone !== undefined && { phone: doc.phone }),
     ...(doc.address !== undefined && { address: doc.address }),
     role: doc.role ?? 'user',
-    services: servicesOf(doc),
+    services: accessOf(doc).services,
     createdAt: doc.createdAt.toISOString(),
     ...(doc.updatedAt && { updatedAt: doc.updatedAt.toISOString() }),
     ...(doc.lastLoginAt && { lastLoginAt: doc.lastLoginAt.toISOString() }),

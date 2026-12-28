@@ -54,7 +54,7 @@
     @if (suggestions().length) {
       <div class="suggest" role="group" aria-label="Completar el prefijo">
         @for (option of suggestions(); track option.prefix; let first = $first) {
-          <button type="button" class="suggestion" (click)="picked.emit(option)">
+          <button type="button" class="chip suggestion" (click)="picked.emit(option)">
             @if (first) {
               <span class="kbd" aria-hidden="true">Tab</span>
             }
@@ -66,23 +66,28 @@
     }
   } @else if (!saving()) {
     <div class="help">
-      <p class="lead">Escribe lo que quieras guardar. Con un prefijo va a una lista.</p>
-      <ul class="examples">
-        @for (example of examples; track example.text) {
-          <li>
-            <code>{{ example.text }}</code>
-            <span class="muted">{{ example.effect }}</span>
-          </li>
-        }
-      </ul>
-      <div class="prefixes" role="group" aria-label="Prefijos disponibles">
-        <span class="muted">Prefijos</span>
-        @for (option of prefixes(); track option.prefix) {
-          <button type="button" class="chip prefix" (click)="picked.emit(option)">
-            {{ completion(option) }}
-          </button>
-        }
-      </div>
+      @if (prefixes().length) {
+        <p class="lead">Escribe lo que quieras guardar. Con un prefijo va a una lista.</p>
+        <ul class="examples">
+          @for (example of examples; track example.text) {
+            <li>
+              <code>{{ example.text }}</code>
+              <span class="muted">{{ example.effect }}</span>
+            </li>
+          }
+        </ul>
+        <div class="prefixes" role="group" aria-label="Prefijos disponibles">
+          <span class="muted">Prefijos</span>
+          @for (option of prefixes(); track option.prefix) {
+            <button type="button" class="chip prefix" (click)="picked.emit(option)">
+              {{ completion(option) }}
+            </button>
+          }
+        </div>
+      } @else {
+        <!-- No lists: all of it is a note. -->
+        <p class="lead">Escribe lo que quieras guardar: será una nota suelta en el lienzo.</p>
+      }
     </div>
   }
 

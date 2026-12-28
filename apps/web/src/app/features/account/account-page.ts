@@ -4,10 +4,9 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, takenField } from '../../core/api/errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { formatDate, formatDateTime } from '../../core/format';
-import { Icon } from '../../core/ui/icon';
 import { NoticeService } from '../../core/ui/notice.service';
 import { PageHeader } from '../../core/ui/page-header';
-import type { IconName } from '../../core/ui/tabler-icons.generated';
+import { SideMenu, type SideMenuSection } from '../../core/ui/side-menu';
 import { ROLE_LABELS } from '../../core/user-name';
 import {
   contactChanges,
@@ -23,13 +22,7 @@ import { PasswordChangeForm } from './password-change-form';
 /** The groups of the left menu. */
 export type AccountSection = 'perfil' | 'seguridad' | 'sesiones';
 
-interface MenuEntry {
-  id: AccountSection;
-  label: string;
-  icon: IconName;
-}
-
-const SECTIONS: readonly MenuEntry[] = [
+const SECTIONS: readonly SideMenuSection<AccountSection>[] = [
   { id: 'perfil', label: 'Perfil', icon: 'user' },
   { id: 'seguridad', label: 'Seguridad', icon: 'shield-lock' },
   { id: 'sesiones', label: 'Sesiones', icon: 'device-desktop' },
@@ -46,9 +39,11 @@ function isSection(value: string | undefined): value is AccountSection {
  */
 @Component({
   selector: 'app-account-page',
-  imports: [Icon, PageHeader, ContactForm, PasswordChangeForm, AccountSessions],
+  imports: [PageHeader, SideMenu, ContactForm, PasswordChangeForm, AccountSessions],
   host: { class: 'page' },
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
     .body {
       display: grid;
       grid-template-columns: 13rem minmax(0, 1fr);
@@ -56,54 +51,12 @@ function isSection(value: string | undefined): value is AccountSection {
       max-width: 60rem;
     }
 
-    .menu {
-      align-self: start;
+    .panel,
+    .panel > .card {
       display: flex;
       flex-direction: column;
-      gap: var(--space-1);
-    }
-
-    .menu button {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-2) var(--space-3);
-      border: 0;
-      border-radius: var(--radius-sm);
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .menu button:hover {
-      background: var(--surface-2);
-    }
-
-    /* The picked option: its text and its icon grow bolder together. */
-    .menu button[aria-current='true'] {
-      --icon-stroke: 2.4;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .panel {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
+      gap: var(--gap);
       min-width: 0;
-    }
-
-    h2 {
-      font-size: var(--text-lg);
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     /* Who the account is: what only an admin can change. */
@@ -122,7 +75,7 @@ function isSection(value: string | undefined): value is AccountSection {
 
     .identity dt {
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
 
     .identity dd {
@@ -130,12 +83,6 @@ function isSection(value: string | undefined): value is AccountSection {
       flex-wrap: wrap;
       gap: var(--space-1);
       margin: 0;
-    }
-
-    form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
     }
 
     .alert {
@@ -148,23 +95,20 @@ function isSection(value: string | undefined): value is AccountSection {
       gap: var(--space-2);
     }
 
-    @media (width <= 767px) {
+    @include bp.below(tablet) {
       .body {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-4);
       }
 
-      .menu {
-        flex-flow: row wrap;
-      }
-
-      .menu button {
-        min-height: var(--touch-target);
+      /* The three fit in one row. */
+      app-side-menu {
+        --entry-gap: var(--space-2);
+        --entry-pad: var(--space-3);
       }
 
       .actions .btn {
         flex: 1 1 auto;
-        min-height: var(--touch-target);
       }
     }
   `,
@@ -172,18 +116,11 @@ function isSection(value: string | undefined): value is AccountSection {
     <app-page-header title="Mi cuenta" [eyebrow]="'@' + username()" />
 
     <div class="body">
-      <nav class="menu" aria-label="Apartados de la cuenta">
-        @for (entry of sections; track entry.id) {
-          <button
-            type="button"
-            [attr.aria-current]="section() === entry.id"
-            (click)="section.set(entry.id)"
-          >
-            <app-icon [name]="entry.icon" />
-            {{ entry.label }}
-          </button>
-        }
-      </nav>
+      <app-side-menu
+        aria-label="Apartados de la cuenta"
+        [sections]="sections"
+        [(active)]="section"
+      />
 
       <section class="panel" [attr.aria-label]="sectionLabel()">
         @if (loadError(); as message) {
@@ -191,32 +128,39 @@ function isSection(value: string | undefined): value is AccountSection {
         }
         @switch (section()) {
           @case ('perfil') {
-            <h2>Perfil</h2>
             @if (profile(); as current) {
-              <dl class="identity card">
-                <div>
-                  <dt>Usuario</dt>
-                  <dd>{{ current.username }}</dd>
-                </div>
-                <div>
-                  <dt>Rol</dt>
-                  <dd>{{ roleLabels[current.role] }}</dd>
-                </div>
-                <div>
-                  <dt>Servicios</dt>
-                  <dd>
-                    @for (service of current.services; track service) {
-                      <span class="chip">{{ serviceLabels[service] }}</span>
-                    }
-                  </dd>
-                </div>
-                <div>
-                  <dt>Alta</dt>
-                  <dd>{{ date(current.createdAt) }}</dd>
-                </div>
-              </dl>
-              <p class="hint">El usuario, el rol y los servicios los cambia un administrador.</p>
-              <form novalidate aria-label="Datos de contacto" (submit)="saveProfile($event)">
+              <div class="card">
+                <h2>Perfil</h2>
+                <dl class="identity">
+                  <div>
+                    <dt>Usuario</dt>
+                    <dd>{{ current.username }}</dd>
+                  </div>
+                  <div>
+                    <dt>Rol</dt>
+                    <dd>{{ roleLabels[current.role] }}</dd>
+                  </div>
+                  <div>
+                    <dt>Servicios</dt>
+                    <dd>
+                      @for (service of current.services; track service) {
+                        <span class="badge">{{ serviceLabels[service] }}</span>
+                      }
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Alta</dt>
+                    <dd>{{ date(current.createdAt) }}</dd>
+                  </div>
+                </dl>
+                <p class="hint">El usuario, el rol y los servicios los cambia un administrador.</p>
+              </div>
+              <form
+                class="card"
+                novalidate
+                aria-label="Datos de contacto"
+                (submit)="saveProfile($event)"
+              >
                 <app-contact-form
                   idPrefix="account"
                   errorId="account-profile-error"
@@ -240,22 +184,26 @@ function isSection(value: string | undefined): value is AccountSection {
             }
           }
           @case ('seguridad') {
-            <h2>Contraseña</h2>
-            <p class="hint">
-              @if (profile()?.passwordChangedAt; as changedAt) {
-                Cambiada por última vez el {{ dateTime(changedAt) }}.
-              }
-              Al cambiarla se cierran las demás sesiones; esta sigue abierta.
-            </p>
-            <app-password-change-form
-              idPrefix="account-password"
-              [username]="username()"
-              (changed)="onPasswordChanged()"
-            />
+            <div class="card">
+              <h2>Contraseña</h2>
+              <p class="hint">
+                @if (profile()?.passwordChangedAt; as changedAt) {
+                  Cambiada por última vez el {{ dateTime(changedAt) }}.
+                }
+                Al cambiarla se cierran las demás sesiones; esta sigue abierta.
+              </p>
+              <app-password-change-form
+                idPrefix="account-password"
+                [username]="username()"
+                (changed)="onPasswordChanged()"
+              />
+            </div>
           }
           @case ('sesiones') {
-            <h2>Sesiones abiertas</h2>
-            <app-account-sessions />
+            <div class="card">
+              <h2>Sesiones abiertas</h2>
+              <app-account-sessions />
+            </div>
           }
         }
       </section>

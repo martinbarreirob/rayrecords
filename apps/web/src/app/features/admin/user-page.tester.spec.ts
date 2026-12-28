@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import type { AdminUserDetail, User } from '@rayrecords/shared';
+import { type AdminUserDetail, type User, expandSections } from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
@@ -19,6 +19,7 @@ const ME: User = {
   contrast: false,
   role: 'admin',
   services: ['personal', 'management', 'restaurant'],
+  sections: expandSections(['personal', 'management', 'restaurant']),
   mustChangePassword: false,
 };
 
@@ -29,6 +30,7 @@ function detail(overrides: Partial<AdminUserDetail> = {}): AdminUserDetail {
     email: 'ana@ejemplo.es',
     role: 'user',
     services: ['personal'],
+    sections: expandSections(['personal']),
     status: 'active',
     createdAt: '2026-11-01T00:00:00.000Z',
     activeSessions: 0,
@@ -119,11 +121,9 @@ describe('UserPage (tester)', () => {
       // The page believes there is another admin (`lastActiveAdmin` is false): only the server
       // knows better.
     });
-    el(fixture).querySelector<HTMLButtonElement>('.edit-access')!.click();
-    fixture.detectChanges();
     const userButton = [
       ...el(fixture).querySelectorAll<HTMLButtonElement>(
-        'section[aria-labelledby="user-access"] .segmented button',
+        'form[aria-labelledby="user-access"] .segmented button',
       ),
     ].find((button) => button.textContent?.includes('Usuario'))!;
     userButton.click();
@@ -131,8 +131,7 @@ describe('UserPage (tester)', () => {
     el(fixture).querySelector<HTMLButtonElement>('.save-access')!.click();
     fixture.detectChanges();
     expect(
-      el(fixture).querySelector('section[aria-labelledby="user-access"] [role="alert"]')
-        ?.textContent,
+      el(fixture).querySelector('form[aria-labelledby="user-access"] [role="alert"]')?.textContent,
     ).toContain('Tiene que quedar al menos un administrador activo');
   });
 

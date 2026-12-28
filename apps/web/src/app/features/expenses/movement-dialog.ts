@@ -38,10 +38,8 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
     .facts {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: var(--space-3) var(--space-4);
-      margin: 0 0 var(--space-4);
-      padding-bottom: var(--space-4);
-      border-bottom: 1px solid var(--line);
+      gap: var(--space-4);
+      margin: 0 0 var(--space-5);
     }
 
     .facts div {
@@ -54,56 +52,22 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
 
     dt {
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
 
     dd {
-      margin: 0;
+      margin: 2px 0 0;
+      font-weight: 500;
       overflow-wrap: anywhere;
-    }
 
-    .amount {
-      font-size: var(--text-xl);
-      font-weight: 600;
+      /* The date comes in lower case ("miércoles, 9 de diciembre"). */
+      &::first-letter {
+        text-transform: uppercase;
+      }
     }
 
     .positive {
       color: var(--success);
-    }
-
-    .field > span {
-      color: var(--muted);
-    }
-
-    :host ::ng-deep .p-select {
-      width: 100%;
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    @media (width <= 767px) {
-      :host ::ng-deep .movement-dialog {
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
-      }
-
-      .foot .btn,
-      :host ::ng-deep .p-select {
-        min-height: var(--touch-target);
-      }
     }
   `,
   template: `
@@ -116,7 +80,7 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
       [dismissableMask]="!dirty()"
       [style]="{ width: 'min(480px, 94vw)' }"
       [breakpoints]="{ '767px': '100vw' }"
-      styleClass="movement-dialog"
+      styleClass="movement-dialog fill-phone"
     >
       @if (movement(); as m) {
         <dl class="facts">
@@ -126,7 +90,7 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
           </div>
           <div>
             <dt>Importe</dt>
-            <dd class="amount num" [class.positive]="m.amountCents > 0">
+            <dd class="num" [class.positive]="m.amountCents > 0">
               {{ money(m.amountCents) }}
             </dd>
           </div>
@@ -154,7 +118,7 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
       }
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (error(); as message) {
             <p class="alert" role="alert">{{ message }}</p>
           }

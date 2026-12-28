@@ -37,11 +37,6 @@ export function temporaryPasswordOk(password: string, username: string): boolean
       .password-row {
         flex-direction: column;
       }
-
-      .password-row .btn {
-        flex: 1 1 auto;
-        min-height: var(--touch-target);
-      }
     }
   `,
   template: `

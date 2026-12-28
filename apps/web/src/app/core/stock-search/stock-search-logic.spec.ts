@@ -40,6 +40,12 @@ describe('searchStock', () => {
     ]);
   });
 
+  it('leaves out what is off sale, typed or not', () => {
+    const off = stock.map((item) => ({ ...item, inactive: item.name === 'Tuerca' }));
+    expect(searchStock('', off).map((p) => p.name)).toEqual(['Arandela', 'Tornillo hexagonal']);
+    expect(searchStock('tuerca', off).map((p) => p.name)).not.toContain('Tuerca');
+  });
+
   it('finds by reference', () => {
     expect(searchStock('tor-01', stock).map((p) => p.name)).toEqual(['Tornillo hexagonal']);
   });

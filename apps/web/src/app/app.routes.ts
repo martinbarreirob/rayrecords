@@ -3,10 +3,10 @@ import { authChildGuard, authGuard, guestGuard, homeGuard } from './core/auth/au
 
 /**
  * One lazy-loaded section per feature module: the initial bundle only holds the shell and each
- * module is downloaded on first visit. Everything except `/login` and `/restablecer` requires a
- * session; `authChildGuard` also checks every address against the areas (`canVisit`): each section
- * requires its service (the administration, an admin). The root goes to the first section the
- * user may open.
+ * module is downloaded on first visit. Everything except `/login`, `/restablecer` and
+ * the booking pages (`/barberia-pepe`) requires a session; `authChildGuard` also checks every address
+ * against the areas (`canVisit`): each section requires its service (the administration, an
+ * admin). The root goes to the first section the user may open.
  */
 export const routes: Routes = [
   {
@@ -61,6 +61,11 @@ export const routes: Routes = [
           import('./features/restaurant/restaurant.routes').then((m) => m.RESTAURANT_ROUTES),
       },
       {
+        path: 'citas',
+        loadChildren: () =>
+          import('./features/appointments/appointments.routes').then((m) => m.APPOINTMENT_ROUTES),
+      },
+      {
         path: 'cuenta',
         loadChildren: () =>
           import('./features/account/account.routes').then((m) => m.ACCOUNT_ROUTES),
@@ -70,6 +75,13 @@ export const routes: Routes = [
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
       },
     ],
+  },
+  {
+    // Public: the booking page of a business (`/barberia-pepe`) and a client's own appointment. After
+    // every screen of the app, whose names no business can take (`isReservedSlug`): a new one at the
+    // root goes in that list too.
+    path: ':slug',
+    loadChildren: () => import('./features/booking/booking.routes').then((m) => m.BOOKING_ROUTES),
   },
   { path: '**', redirectTo: '' },
 ];

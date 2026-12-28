@@ -56,6 +56,7 @@ function toProduct(doc: ProductDoc): Product {
     vatRate: doc.vatRate ?? DEFAULT_VAT_RATE,
     ...(doc.noStock && { noStock: true }),
     ...(doc.openPrice && { openPrice: true }),
+    ...(doc.inactive && { inactive: true }),
     ...(doc.notes !== undefined && { notes: doc.notes }),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),

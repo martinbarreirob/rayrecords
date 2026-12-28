@@ -1,6 +1,13 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import type { CaptureResponse, List, NoteCard, Product, Ticket } from '@rayrecords/shared';
+import {
+  type CaptureResponse,
+  type List,
+  type NoteCard,
+  type Product,
+  type Ticket,
+  expandSections,
+} from '@rayrecords/shared';
 import { Observable, of, throwError } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -33,7 +40,6 @@ const CARD: NoteCard = {
   x: 0,
   y: 0,
   w: 240,
-  z: 0,
   groupId: null,
   doneAt: null,
   createdAt: NOW,
@@ -112,6 +118,7 @@ describe('PaletteDialog', () => {
       contrast: false,
       role: 'user',
       services: ['personal', 'management', 'restaurant'],
+      sections: expandSections(['personal', 'management', 'restaurant']),
       mustChangePassword: false,
     });
     palette = TestBed.inject(PaletteService);

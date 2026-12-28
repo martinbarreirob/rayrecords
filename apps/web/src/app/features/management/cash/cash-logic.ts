@@ -5,8 +5,10 @@ import {
   PAYMENT_LABELS,
   SMALLEST_NOTE_CENTS,
   countedCents,
+  documentNumberLabel,
   expectedCashCents,
   salesCents,
+  ticketAmountCents,
   ticketDueCents,
   ticketNumberLabel,
   ticketPayment,
@@ -17,8 +19,8 @@ import {
   type DenominationCount,
   type Ticket,
 } from '@rayrecords/shared';
-import { centsToField, eurosToCents } from '../../../core/format';
-import { formatTicketDate } from '../tickets/tickets-logic';
+import { centsToField, eurosToCents, formatDateTime } from '../../../core/format';
+import type { TableColumn } from '../../../core/ui/data-table/table-model';
 
 /** How many of each note and coin were counted, by value in cents. */
 export type CountState = Readonly<Record<number, number>>;
@@ -272,8 +274,42 @@ export function ticketsRangeLine(totals: CashTotals): string {
   return parts.join(' · ');
 }
 
+/** The closes a page of the list has, and the most the API gives at once: to put all in order. */
+export const CLOSES_PAGE = 20;
+export const CLOSES_LIMIT = 500;
+
+/** What the list of closes is sorted by. */
+export const CLOSE_COLUMNS: readonly TableColumn<CashClose>[] = [
+  { id: 'number', label: 'N.º', descFirst: true, sort: (close) => close.number },
+  { id: 'when', label: 'Fecha', descFirst: true, sort: (close) => close.createdAt },
+  { id: 'tickets', label: 'Tickets', numeric: true, sort: (close) => close.totals.tickets },
+  { id: 'total', label: 'Total', numeric: true, sort: (close) => salesCents(close.totals) },
+  // What is short comes first. A reopened close has no count to go by.
+  {
+    id: 'balance',
+    label: 'Arqueo',
+    sort: (close) => (close.reopenedAt ? null : close.differenceCents),
+  },
+];
+
+/** What the tickets of a close are sorted by. */
+export const CLOSE_TICKET_COLUMNS: readonly TableColumn<Ticket>[] = [
+  { id: 'number', label: 'N.º', sort: documentNumberLabel },
+  { id: 'when', label: 'Fecha', sort: (ticket) => ticket.createdAt },
+  { id: 'pay', label: 'Pago', sort: ticketPayLabel },
+  { id: 'total', label: 'Total', numeric: true, sort: shownCents },
+];
+
 /** The most tickets the API lists at once: a close's, or the open ones a close takes in. */
 export const TICKETS_LIMIT = 5000;
+
+/**
+ * The amount a ticket shows, with the gift vouchers it sold: what the customer took is worth that.
+ * A rectifying invoice shows its difference.
+ */
+export function shownCents(ticket: Ticket): number {
+  return ticket.series ? ticket.totalCents : ticketAmountCents(ticket);
+}
 
 /**
  * «Efectivo», «Tarjeta», or «Vale» (or «Cheque regalo») for a ticket paid in full with one; «Efectivo · devuelto»
@@ -296,7 +332,7 @@ export function ticketPayLabel(ticket: Ticket): string {
  */
 export function sinceLine(previous: { number: number; createdAt: string } | null): string {
   return previous
-    ? `Desde el cierre n.º ${previous.number} · ${formatTicketDate(previous.createdAt)}`
+    ? `Desde el cierre n.º ${previous.number} · ${formatDateTime(previous.createdAt)}`
     : 'Desde el primer ticket';
 }
 
@@ -327,7 +363,7 @@ export function revisionLine(old: CashCloseRevision, money: (cents: number) => s
     ? { label: 'Arqueo corregido', at: old.recountedAt, reason: old.recountReason }
     : { label: 'Reabierto', at: old.reopenedAt, reason: old.reopenReason };
   const ending = end.at
-    ? ` ${end.label} el ${formatTicketDate(end.at)}${end.reason ? ` («${end.reason}»)` : ''}`
+    ? ` ${end.label} el ${formatDateTime(end.at)}${end.reason ? ` («${end.reason}»)` : ''}`
     : '';
-  return `Rev. ${old.revision}, del ${formatTicketDate(old.correctedAt ?? old.createdAt)}: ${figures}.${ending}`;
+  return `Rev. ${old.revision}, del ${formatDateTime(old.correctedAt ?? old.createdAt)}: ${figures}.${ending}`;
 }

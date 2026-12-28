@@ -6,6 +6,7 @@ import {
 } from '@rayrecords/shared';
 import type { CategoryLook } from '../../categories/category-badge';
 import { NO_CATEGORY, type CategoryFilter } from '../stock/stock-logic';
+import { byName } from '../../../core/text';
 
 /**
  * What the cart remembers: which product and how many. Name, price and stock come from the stock,
@@ -76,7 +77,7 @@ export function bentoTiles(
   return products
     .filter((product) => inCategory(product, category))
     .map((product) => ({ product, units: units.get(product.id) ?? 0 }))
-    .sort((a, b) => b.units - a.units || a.product.name.localeCompare(b.product.name, 'es'))
+    .sort((a, b) => b.units - a.units || byName(a.product, b.product))
     .map(({ product, units: sold }, index) => ({
       product,
       units: sold,
@@ -172,7 +173,7 @@ export function removeLine(lines: readonly CartLine[], productId: string): CartL
 }
 
 /**
- * Cart lines against the current stock: a product deleted or sold out elsewhere drops out and a
+ * Cart lines against the current stock: a product deleted, sold out or off sale drops out and a
  * quantity above what is left is lowered, so the cart on screen can always be sold.
  */
 export function cartRows(lines: readonly CartLine[], products: readonly Product[]): CartRow[] {
@@ -226,6 +227,11 @@ export function stockWithReturns(
     const units = back.get(product.id);
     return units ? { ...product, quantity: product.quantity + units } : product;
   });
+}
+
+/** A product as if it were on sale. */
+export function backOnSale(product: Product): Product {
+  return product.inactive ? { ...product, inactive: false } : product;
 }
 
 /**

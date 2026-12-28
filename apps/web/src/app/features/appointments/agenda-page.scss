@@ -1,0 +1,380 @@
+@use '../../core/ui/breakpoints' as bp;
+@use '../../core/ui/surface';
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.agenda {
+  --gutter: 4rem;
+  --columns: 1;
+
+  &.week {
+    --columns: 7;
+  }
+}
+
+.heads,
+.grid {
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--columns), minmax(0, 1fr));
+}
+
+// The days are the labels over the card; they stay on screen while its hours scroll under them.
+.heads {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+}
+
+.head {
+  // The buttons of the heads have no fill of their own on the page.
+  --control-height: 48px;
+
+  min-width: 0;
+}
+
+.lines {
+  display: grid;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-align: left;
+}
+
+.day-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.today {
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.hours-panel {
+  width: 372px;
+}
+
+.quick-panel {
+  width: 420px;
+  padding: 20px;
+}
+
+.quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+
+  h2 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  .btn {
+    margin-right: -8px;
+  }
+}
+
+.quick-modal {
+  --modal-width: 480px;
+}
+
+.grid {
+  @include surface.card(0);
+
+  position: relative;
+  // Clips the corners without becoming a scroller, so the heads can stick to the page.
+  overflow: clip;
+}
+
+.gutter {
+  position: relative;
+}
+
+.mark {
+  position: absolute;
+  right: 10px;
+  padding-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.column {
+  position: relative;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  // Closed time is the shade; the opening hours lie over it.
+  background: color-mix(in srgb, var(--well) 50%, var(--surface));
+  cursor: pointer;
+
+  // A line at each hour but the first, over the opening hours and under the appointments.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 1px 0 0;
+    background: repeating-linear-gradient(
+      transparent 0 calc(var(--hour) - 1px),
+      var(--line) calc(var(--hour) - 1px) var(--hour)
+    );
+    pointer-events: none;
+  }
+}
+
+.open {
+  position: absolute;
+  inset-inline: 0;
+  background: var(--surface);
+}
+
+.now {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  height: 2px;
+  background: var(--danger-solid);
+  pointer-events: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: -4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: inherit;
+  }
+}
+
+.item {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 1px 0 0 3px;
+  padding: 5px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--hue-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    z-index: 2;
+  }
+
+  // A veil over its colour, whichever it is.
+  &:hover:not(.block) {
+    background-image: linear-gradient(var(--line), var(--line));
+  }
+
+  &.done {
+    background: color-mix(in srgb, var(--hue-soft) 45%, var(--surface));
+  }
+
+  &.new {
+    z-index: 2;
+    width: calc(100% - 5px);
+    background: var(--accent);
+    color: var(--on-accent);
+
+    .what {
+      color: inherit;
+    }
+  }
+
+  &.no_show {
+    background: var(--danger-soft);
+  }
+
+  &.cancelled {
+    background: var(--well);
+    color: var(--muted);
+
+    .name {
+      text-decoration: line-through;
+    }
+  }
+
+  &.block {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--surface-2) 0 6px,
+      var(--surface-3) 6px 12px
+    );
+  }
+
+  &.short {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: 0;
+
+    // One line: the client first, the time with what is left.
+    .who {
+      flex: none;
+      max-width: 80%;
+    }
+  }
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+
+  app-icon {
+    flex: none;
+    color: var(--danger);
+
+    &.check {
+      color: var(--success);
+    }
+  }
+}
+
+.what {
+  min-width: 0;
+  color: var(--hue-text, inherit);
+}
+
+.no_show .what {
+  color: var(--danger);
+}
+
+.block .what {
+  color: inherit;
+}
+
+// A phone.
+.day-button {
+  flex: 0 1 auto;
+  justify-content: space-between;
+  min-width: 0;
+  margin-right: auto;
+  padding: 0 var(--space-4);
+
+  strong {
+    color: var(--text);
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: 18px;
+  }
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: 24px repeat(7, minmax(0, 1fr)) 24px;
+  gap: 2px;
+  margin-bottom: var(--space-3);
+
+  :where(button) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+.turn {
+  color: var(--muted);
+}
+
+.strip-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 8px 0;
+  border-radius: 18px;
+
+  small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+
+  strong {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    line-height: 22px;
+  }
+
+  &.shut strong {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  &.is-today strong {
+    color: var(--accent-text);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--accent);
+
+    small,
+    strong {
+      color: var(--on-accent);
+    }
+  }
+}
+
+.full {
+  width: 20px;
+  height: 3px;
+  border-radius: 2px;
+
+  &:has(i) {
+    background: var(--control-press);
+  }
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--text);
+  }
+
+  [aria-pressed='true'] > &:has(i) {
+    background: color-mix(in srgb, var(--on-accent) 35%, transparent);
+  }
+
+  [aria-pressed='true'] > & i {
+    background: var(--on-accent);
+  }
+}
+
+@include bp.below(tablet) {
+  .toolbar .chip {
+    min-height: var(--touch-target);
+  }
+}
