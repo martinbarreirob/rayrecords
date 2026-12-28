@@ -22,8 +22,8 @@ Shortcut: `pnpm bootstrap` (install + Mongo + seed) the first time and `pnpm dev
 pnpm install
 pnpm dev:db      # MongoDB in Docker
 pnpm seed        # sample data in rayrecords_dev and a development user (see seed/user.ts)
-pnpm --filter @rayrecords/api create-user <username> [--prefix <prefix_>] [--services personal,restaurant]   # create a user or change its password (prompts); a prefix gives it collections of its own, like demo_; --services limits what it may use: personal, management, restaurant, appointments (default: all)
-pnpm --filter @rayrecords/api set-role <username> <admin|user> [--services personal,management]   # change the role of an existing user (password and sessions untouched); --services replaces its services in the same step; demoting to user is refused if it would be left with none
+pnpm --filter @rayrecords/api create-user <username> [--prefix <prefix_>] [--services personal,restaurant]   # create a user or change its password (prompts); a prefix gives it collections of its own, like demo_; --services limits what it may use: whole services (personal, management, restaurant, appointments) or single sections (management.sales); default: all
+pnpm --filter @rayrecords/api set-role <username> <admin|user> [--services personal,management]   # change the role of an existing user (password and sessions untouched); --services replaces what it may use in the same step, for an admin too; demoting to user is refused if it would be left with none
 pnpm --filter @rayrecords/api create-demo             # the public demo user (demo / demo) with sample data in demo_* collections only
 pnpm --filter @rayrecords/api migrate-notes           # old daily notes -> cards (does not repeat if cards already exist; --force skips the check)
 pnpm dev:api     # http://localhost:3000
@@ -110,22 +110,22 @@ apps/api/src/
   seed/                Seeder: catalog, generated transactions, seeded RNG
 
 apps/web/src/app/
-  app.ts · app.html    Shell: navigation and router-outlet
+  app.ts · app.html    Shell: side bar and router-outlet
   app.config.ts        Router with parameter binding to input(), API providers
   app.routes.ts        One lazy route per module
   core/api/            ApiClient (contract), HttpApiClient (implementation), provideApi()
   core/auth/           AuthStore (user in a signal), guards (auth with the access of each address, home, forced change) and the 401/403 interceptor
-  core/nav/            Areas and sections filtered by the user's services (visibleAreas, firstAllowedUrl, canVisit)
-  core/theme/ ui/      Theme service, PrimeNG setup, shared UI pieces
+  core/nav/            Areas and sections, each with its icon, filtered by the user's sections (visibleAreas, firstAllowedUrl, canVisit); the side bar and the user menu
+  core/theme/ ui/      Theme service, PrimeNG setup, shared UI pieces (ui/data-table/ is the main table)
   features/
     auth/              Login screen and the public password link page (/restablecer)
     account/           «Mi cuenta» (profile, password, sessions) and the forced password change
     admin/             Administration: users, user page and activity log (admins only)
-    capture/           Quick capture bar and preview
+    capture/           Prefixes and preview of the quick capture (written in the palette)
     palette/           Command palette
     lists/ notes/ calendar/ expenses/   One folder per screen, each with its own routes
     appointments/      «Citas»: agenda, services, hours and public page
-    booking/           The public booking pages (/@slug), outside the session
+    booking/           The public booking pages (/:slug), outside the session
     restaurant/        «Restauración»: plan editor (SVG canvas, store, pure canvas maths in plan-canvas-logic.ts), reservations, service, settings
 
 packages/shared/src/
@@ -150,7 +150,7 @@ packages/shared/src/
 ### Add a screen or module to the web
 
 1. Create `features/<name>/` with `<name>.routes.ts` (a constant of type `Routes`) and the page.
-2. Add the route with `loadChildren` in `app.routes.ts` and the section in `core/nav/areas.ts` (a new area with its `access`); `authChildGuard` then guards it by the area's access. A new API prefix needs its entry in `ROUTE_ACCESS` (`apps/api/src/modules/auth/access.ts`), or the API will not start.
+2. Add the route with `loadChildren` in `app.routes.ts` and the section, with its icon, in `core/nav/areas.ts` (its id and label go in `packages/shared/src/services.ts`; see [DESIGN.md](DESIGN.md#shell) for the icons); `authChildGuard` then guards it by the section's access. A new API prefix needs its entry in `ROUTE_ACCESS` (`apps/api/src/modules/auth/access.ts`), or the API will not start.
 3. Data is requested through `ApiClient`: add the method to the abstract class and to `HttpApiClient`. Screens **never** inject `HttpClient` directly, so the implementation can be swapped (in-memory demo data, tests).
 
 ### Change the data model
@@ -189,14 +189,14 @@ The seeder keeps `credentials` but **replaces the user and closes the sessions**
 
 It also creates sample users to try services and the administration, each with collections of its own and contact data. Their password is their username (weak passwords are allowed in the seed only). Their collections get the default catalog on the first sign-in; those with Restauración also get the sample restaurant (room and reservations) right away:
 
-| User     | Password | Role   | Services               | Prefix    | What it is for                                     |
-| -------- | -------- | ------ | ---------------------- | --------- | -------------------------------------------------- |
-| `ana`    | `ana`    | `user` | personal               | `ana_`    | Personal only                                      |
-| `luis`   | `luis`   | `user` | management, restaurant | `luis_`   | The business services, with the sample restaurant  |
-| `carmen` | `carmen` | `user` | personal, restaurant   | `carmen_` | Full profile and an internal note: the one to edit |
-| `sara`   | `sara`   | `user` | appointments           | `sara_`   | A hair salon, with its page at `/@peluqueria-sara` |
-| `marta`  | `marta`  | `user` | management             | `marta_`  | Disabled account (cannot sign in)                  |
-| `jorge`  | `jorge`  | `user` | restaurant             | `jorge_`  | Temporary password: asks for a new one on sign-in  |
+| User     | Password | Role   | Services                                          | Prefix    | What it is for                                     |
+| -------- | -------- | ------ | ------------------------------------------------- | --------- | -------------------------------------------------- |
+| `ana`    | `ana`    | `user` | personal                                          | `ana_`    | Personal only                                      |
+| `luis`   | `luis`   | `user` | management, restaurant                            | `luis_`   | The business services, with the sample restaurant  |
+| `carmen` | `carmen` | `user` | personal, restaurant (Reservas and Servicio only) | `carmen_` | Full profile and an internal note: the one to edit |
+| `sara`   | `sara`   | `user` | appointments                                      | `sara_`   | A hair salon, with its page at `/peluqueria-sara`  |
+| `marta`  | `marta`  | `user` | management                                        | `marta_`  | Disabled account (cannot sign in)                  |
+| `jorge`  | `jorge`  | `user` | restaurant                                        | `jorge_`  | Temporary password: asks for a new one on sign-in  |
 
 Accounts have a creation date and a last sign-in spread over the last weeks, and the audit log gets two weeks of history about them (`seed/activity.ts`): invitations, sign-ins, a lockout after failed logins and its unlock, a role and services change, the disabled account and the temporary password.
 
