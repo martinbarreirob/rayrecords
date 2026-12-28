@@ -9,90 +9,122 @@ collections and indexes in [ARCHITECTURE.md](ARCHITECTURE.md).
 Every account is a document of `users` (shared by all users; their data lives in their own
 prefixed collections, see "Users and data isolation" in ARCHITECTURE.md).
 
-| Field                                                                     | Meaning                                                                                                     |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `username`                                                                | Login id. Lowercase, `[a-z0-9._-]`, 3 to 64 characters, unique **case-insensitively**, immutable            |
-| `role`                                                                    | `admin` or `user` (missing means `user`)                                                                    |
-| `services`                                                                | What a `user` may use (see below). Missing means every service, so accounts older than services keep it all |
-| `status`                                                                  | `active` or `disabled` (missing means active)                                                               |
-| `mustChangePassword`                                                      | Set by a temporary password: until it is changed only the forced-change screen works                        |
-| `failedLogins`, `lockedUntil`                                             | The login lockout                                                                                           |
-| `passwordResetRequestedAt`                                                | A pending «forgot password» request from the login (see "Forgotten passwords")                              |
-| `displayName`, `email`, `phone`, `address`                                | Contact data; the user edits them in «Mi cuenta», an admin on the user page. `email` is unique when present |
-| `notes`                                                                   | The admin's internal note about the user; never shown to the user                                           |
-| `createdAt`, `createdBy`, `updatedAt`, `lastLoginAt`, `passwordChangedAt` | Dates shown in the administration                                                                           |
+| Field                                                                     | Meaning                                                                                                                                                                    |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`                                                                | Login id. Lowercase, `[a-z0-9._-]`, 3 to 64 characters, unique **case-insensitively**, immutable                                                                           |
+| `role`                                                                    | `admin` or `user` (missing means `user`)                                                                                                                                   |
+| `sections`                                                                | What the account may use, section by section (see below), for an admin too. Missing means every section of its `services`                                                  |
+| `services`                                                                | The services of those sections, written with them. Alone (accounts older than the sections) a `user` has them whole and an `admin` everything; missing means every service |
+| `status`                                                                  | `active` or `disabled` (missing means active)                                                                                                                              |
+| `mustChangePassword`                                                      | Set by a temporary password: until it is changed only the forced-change screen works                                                                                       |
+| `failedLogins`, `lockedUntil`                                             | The login lockout                                                                                                                                                          |
+| `passwordResetRequestedAt`                                                | A pending «forgot password» request from the login (see "Forgotten passwords")                                                                                             |
+| `displayName`, `email`, `phone`, `address`                                | Contact data; the user edits them in «Mi cuenta», an admin on the user page. `email` is unique when present                                                                |
+| `notes`                                                                   | The admin's internal note about the user; never shown to the user                                                                                                          |
+| `createdAt`, `createdBy`, `updatedAt`, `lastLoginAt`, `passwordChangedAt` | Dates shown in the administration                                                                                                                                          |
 
-`User` (what `/auth/login` and `/auth/me` return) carries the **effective** services, the role,
+`User` (what `/auth/login` and `/auth/me` return) carries the **effective** `sections`, their `services`, the role,
 `mustChangePassword`, `displayName` and `email`, so the web never has to work them out.
 
 ## Roles
 
-- **admin**: every service, the administration area (`/admin/*` in the web and the API) and the
-  element inspector. Its stored `services` are ignored.
-- **user**: only the services granted to it. It never sees the administration.
+- **admin**: the administration area (`/admin/*` in the web and the API) and, with Listas, the
+  element inspector. The administration comes with the role and nothing else, so an admin can change
+  their own sections (to try the app as a shop or a salon would see it) without locking themselves
+  out; with none they land on «Usuarios».
+- **user**: only the sections granted to it, at least one. It never sees the administration.
 
 The first admin is made with the command line (`create-user` then `set-role <name> admin`); from then
-on admins manage users from the web. `set-role <name> user [--services a,b]` demotes with the same
-rule as the API: a `user` needs at least one service, so it refuses when the stored list grants none
-(an empty list, or only unknown ids) unless `--services` sets them in the same step. Without a
-stored list the user keeps every service. Both the API and the command compute the change with one
-helper (`accessChange` in `apps/api/src/modules/auth/users.ts`), which writes the list only when it
-really changes.
+on admins manage users from the web. `set-role <name> <role> [--services a,b.c]` takes whole services
+and single sections. It demotes with the same rule as the API: a `user` needs at least one section,
+so it refuses when the account would be left with none unless `--services` sets them in the same
+step. Both compute the change with one helper (`accessChange` in
+`apps/api/src/modules/auth/users.ts`), which writes only when the access really changes. An admin
+with every section stores no list at all, so a section added later is theirs too.
 
-## Services and route map
+## Services, sections and route map
 
-| Service        | Label in the UI | Description in the UI                  | Web routes                                    | API prefixes                                                                                                                                                                |
-| -------------- | --------------- | -------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `personal`     | Personal        | Notas, listas, calendario y gastos     | `/notas`, `/listas`, `/calendario`, `/gastos` | `notes`, `note-cards`, `note-groups`, `lists`, `items`, `calendar`, `events`, `accounts`, `transactions`, `imports`, `rules`, `categories`, `expenses`, `review`, `capture` |
-| `management`   | Gestión         | Ventas, caja, stock, tickets y compras | `/gestion/*`                                  | `stock`, `tickets`, `sales`, `vouchers`, `cash`, `cash-closes`, `cash-movements`, `manufacturers`, `purchases`, `dashboard`, writes of `business`                           |
-| `restaurant`   | Restauración    | Planos, reservas y servicio de sala    | `/restauracion/*`                             | `restaurant`                                                                                                                                                                |
-| `appointments` | Citas           | Agenda, servicios y reservas online    | `/citas/*`                                    | `appointments`. The public pages (`book`) are open: they check that the owner is active and has the service                                                                 |
-| (admin)        | Administración  |                                        | `/admin/usuarios`, `/admin/actividad`         | `admin`                                                                                                                                                                     |
-| (everyone)     |                 |                                        | `/cuenta`, `/cuenta/contrasena`               | `health`, `auth`, `account`, reads of `business` (the shell shows the name and logo)                                                                                        |
+The catalogue is `packages/shared/src/services.ts` (no Zod, so the web can import it): the services
+with their sections, each with an id (`management.stock`) and its label. With it go the pure rules:
+`expandSections` (service or section ids to sections, canonical order, unknown ids dropped),
+`compactSections` (a whole service as its own id: the audit log and the commands), `effectiveSections`
+(what a stored account may use) and `sectionsProblem` (a `user` needs at least one).
 
-The ids, labels and descriptions live in `packages/shared/src/services.ts` (no Zod, so the web can
-import them), with the pure rules: `normalizeServices` (known ids only, canonical order, no
-repeats: how a list is stored), `effectiveServices` (an admin or a missing list means every service)
-and `servicesProblem` (a `user` needs at least one).
+| Service        | Label          | Sections (`<service>.<id>`) and their screens                                                                                                                                            |
+| -------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personal`     | Personal       | `notes` `/notas`, `lists` `/listas`, `calendar` `/calendario`, `expenses` `/gastos`                                                                                                      |
+| `management`   | Gestión        | `dashboard`, `stock`, `sales` `/gestion/ventas`, `tickets`, `cash` `/gestion/caja`, `purchases` `/gestion/compras`, `suppliers` `/gestion/proveedores`, `exports` `/gestion/exportacion` |
+| `restaurant`   | Restauración   | `reservations` `/restauracion/reservas`, `service` `/restauracion/servicio`, `plan` `/restauracion/plano`, `settings` `/restauracion/ajustes`                                            |
+| `appointments` | Citas          | `agenda`, `clients` `/citas/clientes`, `services` `/citas/servicios`, `page` `/citas/pagina`, `exports` `/citas/exportacion`                                                             |
+| (admin)        | Administración | `/admin/usuarios`, `/admin/actividad`                                                                                                                                                    |
 
-Special cases:
+**Adding a section** is one entry in the catalogue, one in `core/nav/areas.ts` (its address and icon)
+and its routes in `ROUTE_ACCESS`. Accounts with a stored list start without it; the rest have it.
 
-- `capture` needs `personal` (a capture lands in a list or a note card, both personal). A user
-  without it does not see the capture mode of the palette.
-- The restaurant is a service of its own: a `management` user does not see it unless it also has
-  `restaurant`, and the other way round.
+**Enforcement.** The API is the authority. `ROUTE_ACCESS` (`apps/api/src/modules/auth/access.ts`) is
+one table from route prefix to the sections that open it (any of them is enough), split in read,
+write or a single method where it matters; the longest prefix wins. At start-up a hook refuses to
+boot if a route is not classified, so a new one cannot be left open by mistake. The auth guard
+answers 403 `service_forbidden` (or `admin_only`) before the handler runs.
 
-New users start with `personal` (`DEFAULT_NEW_USER_SERVICES`); a `user` needs at least one service.
+A screen often reads what another one manages: the till needs the products and the plan is needed to
+place a reservation. Each section alone opens all its screen needs and no more:
 
-**Enforcement.** The API is the authority. `ROUTE_ACCESS` (`apps/api/src/modules/auth/access.ts`)
-classifies every route by its first path segment; at start-up a hook refuses to boot if a route is
-not classified, so a new module cannot be left open by mistake. The auth guard answers 403
-`service_forbidden` (or `admin_only`) before the handler runs. The web only mirrors the rules for
-comfort:
+| Routes                     | Read                                     | Write                                                |
+| -------------------------- | ---------------------------------------- | ---------------------------------------------------- |
+| `lists`                    | lists, notes, calendar                   | lists                                                |
+| `lists/:id/items`, `items` | lists                                    | lists                                                |
+| `events`                   | calendar, lists                          | calendar, lists                                      |
+| `capture`                  |                                          | notes or lists                                       |
+| `stock/products`           | stock, sales, purchases, suppliers       | stock, purchases (deleting: stock)                   |
+| `stock/categories`         | stock, sales, dashboard                  | stock                                                |
+| `tickets`                  | the list: tickets, cash; `lookup`: sales | selling: sales; edit, void, reopen: tickets          |
+| `vouchers`                 | the list: tickets; one by code: + sales  | issuing: sales; voiding: tickets                     |
+| `manufacturers`            | suppliers, stock, purchases, dashboard   | adding: suppliers, stock, purchases; rest: suppliers |
+| `business`                 | everyone (the shell shows name and logo) | tickets                                              |
+| `restaurant/plans`         | plan, reservations, service              | plan (a copy: + service)                             |
+| `restaurant/reservations`  | reservations, service                    | reservations (editing one: + service)                |
+| `restaurant/settings`      | the four                                 | settings                                             |
+| `appointments/settings`    | agenda, services, page                   | agenda, services, page                               |
 
-- `core/nav/areas.ts` is the one place that says what opens what: each area carries its
-  `access` (a service, or `admin`), and `accessOf`, `canVisit`, `visibleAreas` and
-  `firstAllowedUrl` derive from it (an address belongs to the area whose sections share its first
-  path segment; anything else, such as `/cuenta`, is open to everyone). `AuthStore.can(access)`
-  answers the same question for the signed-in user.
+Any other prefix belongs to one section. `health`, `auth`, `account` and the public pages (`book`) are
+open; those pages check that their owner is active and has Citas.
+
+Some answers depend on the section, inside the handler:
+
+- `GET /calendar` leaves the items of the lists out without Listas.
+- `POST /capture`: without Listas all of it becomes a note; without Notas it must name a list (400
+  `list_required`).
+- `PATCH /appointments/settings` takes each part from its section: the services from Servicios, the hours from Agenda and the rules from Página pública (403 otherwise).
+- `POST /tickets` with an `appointmentId` also needs the Agenda of Citas: it changes the appointment.
+- `exports` checks the section of each block (`section` in `packages/shared/src/data-export.ts`).
+  Exportación alone exports every management block: it is what an accountant gets.
+
+New users start with the whole of Personal (`DEFAULT_NEW_USER_SECTIONS`).
+
+**The web** only mirrors the rules for comfort:
+
+- `core/nav/areas.ts` says what opens what: each section carries its `access`, and `accessOf`,
+  `canVisit`, `visibleAreas` and `firstAllowedUrl` derive from it (an address in none of the sections
+  takes the access of its area; anything else, such as `/cuenta`, is open to everyone).
+  `AuthStore.can(...)` answers for the signed-in user.
+- Links from one screen to another: `*appIfCan="'/gestion/stock'"` (`core/auth/if-can.ts`) leaves
+  the link out, and `[routerLink]="auth.link(url)"` turns a name in a table into plain text.
 - Guards: `authChildGuard` on the app's parent route checks every address with `canVisit` (nested
   and unknown sub-pages included); an address the user may not open sends them to the first
   allowed section with a notice. `homeGuard` on the root (first allowed section, or `/cuenta` for
   a user with none). The four guards share one helper that makes sure the session is known.
-- The palette only offers the commands, the «Ir a» shortcuts in its footer and the searches of the
-  user's services (admins also get «Ir a Usuarios» and «Ir a Actividad»), and offers capture only
-  with `personal`: each «go» command is filtered with `canVisit` on the address it opens, the
-  others on the address they need. Shift+N/L/C/G and Alt+arrows skip the sections the user lacks.
-- `ListsStore` (shared by the lists screen, the calendar and the palette) asks for nothing without
-  the personal service. With these, navigating the app never requests an endpoint the user may not
-  use; a 403 only comes when an admin changes the user's services while they work.
+- The palette only offers the commands, chips, shortcuts and searches of the user's sections, and
+  capture with Notas or Listas. Shift+N/L/C/G and Alt+arrows skip the sections the user lacks.
+- Navigating the app never requests an endpoint the user may not use; a 403 only comes when an admin
+  changes the user's sections while they work.
 - The HTTP interceptor only updates the user: 403 `password_change_required` marks the change as
   pending; `service_forbidden` / `admin_only` read the user again (an admin may have changed them).
   The shell follows the user: a pending change opens `/cuenta/contrasena`, and a screen that is no
   longer theirs goes to the first one that is with the one notice «Ya no tienes acceso a esa
   sección.».
 - The shell reads the user again when the window regains focus (at most every 30 s) and after an
-  admin edits their own account, so a change of services, role or status shows without reloading.
+  admin edits their own account, so a change of sections, role or status shows without reloading.
 
 ## Account security
 
@@ -278,12 +310,12 @@ Seguridad with a request the tab takes once. The Actividad tab reads the latest 
 opens. «Nuevo usuario» is only rendered while open, so each opening starts empty.
 
 **Choosing services.** «Rol y servicios» (in edit mode) and «Nuevo usuario» share one component,
-`features/admin/service-cards.ts`: the role as Usuario / Administrador, then one card per service
-with its icon, name and one-line description. A chosen card has a filled check mark, a 2 px accent
-border and the soft accent background. Each card is the label of a real checkbox (visually hidden),
-so Tab moves between cards, Space toggles and the focus ring is drawn on the card. For an admin
-every card shows checked and disabled, with «Un administrador tiene todos los servicios». Read mode
-shows the services as chips.
+`features/admin/service-cards.ts`: the role as Usuario / Administrador, then one card per service with
+its icon, name and a switch for the whole of it. While it is on, its sections show under it as chips
+to leave out one by one, with the count («3 de 8 secciones»); with only some of them the switch stays
+half way and pressing it turns the rest on. An admin, the own account included, chooses the same way,
+with a line saying that Administración always stays. Read mode shows a chip per service, with the
+sections in brackets when they are not all.
 
 ## Decisions and rejected alternatives
 
@@ -292,18 +324,17 @@ shows the services as chips.
   not a hierarchy. Staff roles only make sense with shared business data (several people working on
   the same stock and tickets), which needs a different data model (see ROADMAP.md). Adding roles
   before that would be names without behaviour.
-- **Services as a list on the user, not per-route permissions.** Three coarse services match the
-  areas of the app and are easy to explain; a permission matrix per endpoint would be unreadable in
-  the UI and easy to get wrong.
-- **Three services instead of five (2026-12).** Notes, lists, calendar and expenses were separate
-  services, but nobody was given one without the others and the split only made the selector long;
-  they are one `personal` service now. The restaurant, which rode on `management`, became its own
-  service, because a waiter needs the reservations and not the till. Rejected: keeping the five
-  ids and grouping them only in the UI (two models to explain). No stored list needed rewriting:
-  the services were never deployed before the merge, and accounts without a list keep every
-  service.
-- **Missing `services` means all.** Existing accounts (the owner, `demo`) keep working with no
-  migration; new users always get an explicit list.
+- **Sections on the user, grouped by service, not per-route permissions.** What an admin decides is
+  which screens someone gets, so that is what the account stores, with one switch per area for the
+  usual case. The matrix from routes to sections lives in the code and is tested section by section; a
+  permission per endpoint would be unreadable in the UI and easy to get wrong. Reading and writing are
+  not separate permissions either: nobody has asked for a screen that only looks.
+- **A new field instead of narrower values in `services`.** The `services` stored on an admin were
+  ignored until sections existed, and they may be old and short (a promoted user, an admin created
+  before Citas). Honouring them would have closed screens to a working owner without anyone asking, so
+  they still count for nothing: only an explicit `sections` list limits an admin.
+- **Missing means all.** Existing accounts keep working with no migration; a user created from the web
+  always gets an explicit list, and does not get later sections by surprise.
 - **Forgot-password requests go to the admin, not to an email.** Same reason as the links: there is
   no delivery. The request is a date on the user, not a collection of its own: there is at most one
   pending request per user and it disappears with the password change that answers it. Rejected: a

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SERVICE_IDS } from '../services';
+import { SECTION_IDS, SERVICE_IDS, type SectionId } from '../services';
 import { IsoDateTime, ObjectIdString } from './common';
 
 /**
@@ -10,14 +10,15 @@ export const ThemePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export type ThemePreference = z.infer<typeof ThemePreferenceSchema>;
 
 /**
- * What an account may do. `admin` has every service, the administration area and the element
- * inspector; `user` only the services granted to it.
+ * What an account may do besides its sections: `admin` also has the administration area and the
+ * element inspector.
  */
 export const UserRoleSchema = z.enum(['admin', 'user']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
 /** The parts of the app an account may use (see `services.ts`). */
 export const ServiceIdSchema = z.enum(SERVICE_IDS);
+export const SectionIdSchema = z.enum(SECTION_IDS as readonly [SectionId, ...SectionId[]]);
 
 /** A disabled account cannot sign in; missing means active. */
 export const UserStatusSchema = z.enum(['active', 'disabled']);
@@ -46,7 +47,9 @@ export const UserSchema = z.object({
   /** High contrast: stronger borders, text and surfaces, for screens that wash out the soft greys. */
   contrast: z.boolean(),
   role: UserRoleSchema,
-  /** The services the account really has: every one for an admin or an account without a list. */
+  /** The sections the account really has (see `effectiveSections`). */
+  sections: z.array(SectionIdSchema),
+  /** The services with at least one of those sections. */
   services: z.array(ServiceIdSchema),
   /** While true the API only answers `/auth/me`, `/auth/logout` and `/account/password`. */
   mustChangePassword: z.boolean(),

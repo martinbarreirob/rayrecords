@@ -35,7 +35,7 @@ describe('user schemas', () => {
   });
 
   it('creates a user with an invite or a temporary password', () => {
-    const base = { username: 'luis', role: 'user', services: ['management'] };
+    const base = { username: 'luis', role: 'user', sections: ['management.sales'] };
     expect(AdminCreateUserSchema.safeParse({ ...base, access: { mode: 'invite' } }).success).toBe(
       true,
     );
@@ -47,23 +47,23 @@ describe('user schemas', () => {
       false,
     );
     expect(
-      AdminCreateUserSchema.safeParse({ ...base, services: ['chess'], access: { mode: 'invite' } })
+      AdminCreateUserSchema.safeParse({ ...base, sections: ['chess'], access: { mode: 'invite' } })
         .success,
     ).toBe(false);
   });
 
-  it('accepts only the current service ids on writes, never the legacy ones', () => {
+  it('accepts only the current section ids on writes, never the legacy ones', () => {
     const base = { username: 'luis', role: 'user', access: { mode: 'invite' } };
     expect(
       AdminCreateUserSchema.safeParse({
         ...base,
-        services: ['personal', 'management', 'restaurant'],
+        sections: ['personal.notes', 'management.stock'],
       }).success,
     ).toBe(true);
     for (const legacy of ['notes', 'lists', 'calendar', 'expenses']) {
-      expect(AdminCreateUserSchema.safeParse({ ...base, services: [legacy] }).success).toBe(false);
-      expect(AdminUpdateUserSchema.safeParse({ services: [legacy] }).success).toBe(false);
+      expect(AdminCreateUserSchema.safeParse({ ...base, sections: [legacy] }).success).toBe(false);
+      expect(AdminUpdateUserSchema.safeParse({ sections: [legacy] }).success).toBe(false);
     }
-    expect(AdminUpdateUserSchema.safeParse({ services: ['restaurant'] }).success).toBe(true);
+    expect(AdminUpdateUserSchema.safeParse({ sections: ['restaurant.plan'] }).success).toBe(true);
   });
 });

@@ -1,10 +1,13 @@
-import type {
-  CashClose,
-  CurrentCash,
-  Product,
-  ServiceId,
-  Ticket,
-  UserRole,
+import {
+  expandSections,
+  isServiceId,
+  type CashClose,
+  type CurrentCash,
+  type Product,
+  type SectionId,
+  type ServiceId,
+  type Ticket,
+  type UserRole,
 } from '@rayrecords/shared';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp, type AppOptions } from '../app';
@@ -29,7 +32,11 @@ export const freshAddress = () => {
 };
 
 export interface CreateUserOptions {
-  services?: ServiceId[];
+  /**
+   * What they may use; everything when missing. Whole services are stored as accounts older than the
+   * sections have them, single sections as the app writes them.
+   */
+  services?: readonly (ServiceId | SectionId)[];
   role?: UserRole;
 }
 
@@ -168,12 +175,17 @@ export async function createHarness(
         ...body,
       }),
     createUser: async (username, dataPrefix, options = {}) => {
+      const { services, role } = options;
+      const whole = services?.every(isServiceId);
       await upsertUser(database.collections, username, PASSWORD, {
         ...(dataPrefix !== undefined && { dataPrefix }),
-        ...(options.services !== undefined && { services: options.services }),
+        ...(services && !whole && { sections: expandSections(services) }),
       });
-      if (options.role) {
-        await database.collections.users.updateOne({ username }, { $set: { role: options.role } });
+      if (role || whole) {
+        await database.collections.users.updateOne(
+          { username },
+          { $set: { ...(role && { role }), ...(whole && { services: [...services!] }) } },
+        );
       }
       return signIn(username);
     },

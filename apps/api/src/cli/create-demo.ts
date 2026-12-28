@@ -64,6 +64,7 @@ async function main() {
       c.restaurantSettings,
       c.reservations,
       c.appointments,
+      c.appointmentClients,
       c.appointmentSettings,
     ];
     for (const collection of own) {

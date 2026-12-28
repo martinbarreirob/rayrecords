@@ -5,7 +5,7 @@ import type {
   UserStatus,
 } from '@rayrecords/shared';
 import type { UserDoc } from '../../db/documents';
-import { isLocked, servicesOf } from '../auth/users';
+import { accessOf, isLocked } from '../auth/users';
 
 /** The fields a row of the users table reads: the list loads only these. */
 export const SUMMARY_PROJECTION = {
@@ -14,6 +14,7 @@ export const SUMMARY_PROJECTION = {
   email: 1,
   phone: 1,
   role: 1,
+  sections: 1,
   services: 1,
   status: 1,
   lastLoginAt: 1,
@@ -44,7 +45,7 @@ export function toAdminSummary(
     ...(doc.email !== undefined && { email: doc.email }),
     ...(doc.phone !== undefined && { phone: doc.phone }),
     role: doc.role ?? 'user',
-    services: servicesOf(doc),
+    ...accessOf(doc),
     status: statusOf(doc),
     ...(doc.lastLoginAt && { lastLoginAt: doc.lastLoginAt.toISOString() }),
     createdAt: doc.createdAt.toISOString(),

@@ -11,6 +11,8 @@ import { validateExtra } from '../items/extra';
 import { createItem } from '../items/service';
 import { toNoteCard } from '../note-cards/mapper';
 import { createCard } from '../note-cards/service';
+import { hasSection } from '../auth/access';
+import { ApiError } from '../../http/errors';
 
 /** Maps a captured item to list fields. Data without a matching field is still kept in `extra`. */
 function captureExtra(item: CaptureItem): Extra {
@@ -23,7 +25,9 @@ function captureExtra(item: CaptureItem): Extra {
 /**
  * Quick capture. The parser runs here with the real list aliases: this is the single source of
  * truth (the client only uses it for the preview). Capturing never fails because of its content:
- * anything that does not fit ends up as a note card in the first free spot of the canvas.
+ * anything that does not fit ends up as a note card in the first free spot of the canvas. It only
+ * lands where the user can see it: without the lists all of it is a note, and without the notes it
+ * must name a list.
  */
 export const captureRoutes: FastifyPluginAsyncZod = async (app) => {
   const c = app.data;
@@ -31,13 +35,25 @@ export const captureRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/capture',
     { schema: { body: CaptureInputSchema, response: { 200: CaptureResponseSchema } } },
-    // Getting here takes the personal service (see `ROUTE_ACCESS`), which holds both destinations.
+    // Getting here takes the notes or the lists (see `ROUTE_ACCESS`).
     async (request) => {
+      const withNotes = hasSection(request.user, 'personal.notes');
+      if (!hasSection(request.user, 'personal.lists')) {
+        const text = request.body.text.trim();
+        if (!text) return { kind: 'empty' as const };
+        return { kind: 'note_card' as const, card: toNoteCard(await createCard(c, { text })) };
+      }
       const lists = await c.lists.find({ archived: false }).toArray();
       const aliases = lists.flatMap((list) => (list.captureAlias ? [list.captureAlias] : []));
       const result = parseQuickCapture(request.body.text, { aliases });
 
       if (result.kind === 'empty') return { kind: 'empty' as const };
+
+      const list =
+        result.kind === 'item' ? lists.find((l) => l.captureAlias === result.list) : undefined;
+      if (!list && !withNotes) {
+        throw new ApiError(400, 'list_required', 'Empieza por una de tus listas: «compra: leche»');
+      }
 
       // The parser calls it `daily_note` (text with no destination); here it becomes a card.
       if (result.kind === 'daily_note') {
@@ -45,7 +61,6 @@ export const captureRoutes: FastifyPluginAsyncZod = async (app) => {
         return { kind: 'note_card' as const, card: toNoteCard(card) };
       }
 
-      const list = lists.find((l) => l.captureAlias === result.list);
       if (!list) {
         // The intent is clear (`hoy:`) but the task list does not exist: keep it as a note.
         const text = `${result.title}${result.dueDate ? ` (para el ${result.dueDate})` : ''}`;

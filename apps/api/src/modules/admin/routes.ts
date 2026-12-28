@@ -19,9 +19,10 @@ import {
   UserSchema,
   accountChangeProblem,
   impersonationProblem,
+  compactSections,
+  effectiveSections,
   isActiveAdmin,
-  normalizeServices,
-  servicesProblem,
+  sectionsProblem,
   type AuditEvent,
 } from '@rayrecords/shared';
 import type { FastifyRequest } from 'fastify';
@@ -41,6 +42,7 @@ import {
   assertPasswordAcceptable,
   servicesRequired,
   storePassword,
+  storedAccess,
 } from '../auth/users';
 import { assertAccountChange } from './invariants';
 import { SUMMARY_PROJECTION, accountState, toAdminDetail, toAdminSummary } from './mapper';
@@ -230,8 +232,9 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     '/admin/users',
     { schema: { body: AdminCreateUserSchema, response: { 201: AdminCreateUserResponseSchema } } },
     async (request, reply) => {
-      const { username, access, role, services, ...contact } = request.body;
-      if (servicesProblem(role, services)) throw servicesRequired();
+      const { username, access, role, ...contact } = request.body;
+      const sections = effectiveSections(request.body);
+      if (sectionsProblem(role, sections)) throw servicesRequired();
       if (access.mode === 'password') assertPasswordAcceptable(access.password, { username });
 
       // An invited account gets a random password nobody knows until the link sets one; hashing it
@@ -251,7 +254,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
           passwordHash,
           dataPrefix: newDataPrefix(),
           role,
-          services: normalizeServices(services),
+          ...storedAccess(role, sections),
           ...(access.mode === 'password' && { mustChangePassword: true }),
           ...(contact.displayName !== undefined && { displayName: contact.displayName }),
           ...(contact.email !== undefined && { email: contact.email }),
@@ -279,7 +282,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         {
           action: 'user.create',
           target,
-          details: { role, services: doc.services ?? [], access: access.mode },
+          details: { role, services: compactSections(sections), access: access.mode },
         },
       ];
 
@@ -306,7 +309,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request) => {
       const current = await loadUser(request.params.id);
-      const { role, services, status, ...contact } = request.body;
+      const { role, sections, status, ...contact } = request.body;
       const before = accountState(current);
       const after = { role: role ?? before.role, status: status ?? before.status };
 
@@ -321,23 +324,27 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       );
       const access = accessChange(current, {
         ...(role !== undefined && { role }),
-        ...(services !== undefined && { services }),
+        ...(sections !== undefined && { sections }),
       });
 
       const now = new Date();
       const { update, changed } = fieldChanges(current, contact, now);
-      const $set: Partial<UserDoc> = { ...(update.$set as Partial<UserDoc>) };
-      const $unset: Record<string, ''> = { ...(update.$unset as Record<string, ''>) };
-      const roleChanged = access.changed.role;
-      const servicesChanged = access.changed.services;
+      const $set: Partial<UserDoc> = {
+        ...(update.$set as Partial<UserDoc>),
+        ...access.update.$set,
+      };
+      const $unset: Record<string, ''> = {
+        ...(update.$unset as Record<string, ''>),
+        ...access.update.$unset,
+      };
+      const { role: roleChanged, sections: sectionsChanged } = access.changed;
       const statusChanged = status !== undefined && status !== before.status;
-      if (roleChanged) $set.role = access.next.role;
-      if (servicesChanged) $set.services = access.next.services!;
+      if (roleChanged) $set.role = access.role;
       if (statusChanged) {
         if (status === 'disabled') $set.status = 'disabled';
         else $unset.status = '';
       }
-      if (!roleChanged && !servicesChanged && !statusChanged && changed.length === 0) {
+      if (!roleChanged && !sectionsChanged && !statusChanged && changed.length === 0) {
         return detail(current);
       }
       $set.updatedAt = now;
@@ -374,8 +381,12 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
           details: { from: before.role, to: after.role },
         });
       }
-      if (servicesChanged) {
-        events.push({ action: 'user.services', target, details: { services: doc.services ?? [] } });
+      if (sectionsChanged) {
+        events.push({
+          action: 'user.services',
+          target,
+          details: { services: compactSections(access.sections) },
+        });
       }
       if (statusChanged) {
         events.push({ action: status === 'disabled' ? 'user.disable' : 'user.enable', target });

@@ -304,8 +304,13 @@ export interface UserDoc {
   /** Missing means `user`. Granted from the administration area, the `set-role` CLI or the seeder. */
   role?: UserRole;
   /**
-   * The services the user may use. Missing means every one, so accounts made before services existed
-   * keep everything; an admin has every one whatever is stored (see `effectiveServices` in shared).
+   * The sections of the app the account may use, for an admin too. Missing means every section of its
+   * `services`, or everything for an admin (see `effectiveSections` in shared).
+   */
+  sections?: string[];
+  /**
+   * The services of the account. By themselves only in accounts older than the sections, where missing
+   * means every one; otherwise written in step with `sections`.
    */
   services?: string[];
   /** Missing means `active`. A disabled account cannot sign in and has no sessions. */

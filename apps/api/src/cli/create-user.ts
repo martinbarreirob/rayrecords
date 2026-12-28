@@ -11,7 +11,8 @@ import { parseServices } from './services-arg';
  *   pnpm --filter @rayrecords/api create-user <username> [--prefix <dataPrefix>] [--services a,b]
  *   docker compose exec api node dist/cli/create-user.js <username> [--prefix <dataPrefix>] [--services a,b]
  * With --prefix (like `ana_`) a new user keeps its data in its own `ana_*` collections.
- * With --services (like `personal,restaurant`) the user only gets those; without it, every service.
+ * With --services the user only gets those: whole services or single sections, like
+ * `personal,management.sales`. Without it, everything.
  * A new user is a plain `user`; `set-role` makes it an admin.
  * The password is read from the terminal without echo; without a terminal it comes from RR_PASSWORD.
  */
@@ -50,7 +51,7 @@ async function main() {
   const args = process.argv.slice(2);
   const dataPrefix = takeOption(args, '--prefix', usage);
   const rawServices = takeOption(args, '--services', usage);
-  const services = rawServices !== undefined ? parseServices(rawServices) : undefined;
+  const sections = rawServices !== undefined ? parseServices(rawServices) : undefined;
   const username = args[0]?.trim();
   if (!username) throw new Error(usage);
   const password = await readPassword();
@@ -60,7 +61,7 @@ async function main() {
     await ensureIndexes(database.collections);
     const result = await upsertUser(database.collections, username, password, {
       ...(dataPrefix !== undefined && { dataPrefix }),
-      ...(services !== undefined && { services }),
+      ...(sections !== undefined && { sections }),
     });
     console.log(
       result === 'created'

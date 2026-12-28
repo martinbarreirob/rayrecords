@@ -1,3 +1,4 @@
+import { SECTION_IDS, sectionsOf } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, createHarness, type Harness, type TestUser } from '../../test/harness';
@@ -39,7 +40,7 @@ describe.skipIf(!h)(
     const create = (body: Record<string, unknown>) =>
       admin.call('POST', '/admin/users', {
         role: 'user',
-        services: ['personal'],
+        sections: sectionsOf('personal'),
         access: { mode: 'invite' },
         ...body,
       });
@@ -59,6 +60,7 @@ describe.skipIf(!h)(
           theme: 'dark',
           role: 'admin',
           services: ['personal', 'management', 'restaurant'],
+          sections: SECTION_IDS,
           status: 'active',
           mustChangePassword: false,
           notes: 'x',
@@ -67,6 +69,7 @@ describe.skipIf(!h)(
         const doc = await c().users.findOne({ username: 'trepa' });
         expect(doc!.role).toBeUndefined();
         expect(doc!.services).toEqual(['personal']);
+        expect(doc!.sections).toBeUndefined();
         expect(doc!.notes).toBeUndefined();
         expect((await user.call('GET', '/admin/users')).status).toBe(403);
         expect((await user.call('GET', '/stock/products')).status).toBe(403);
@@ -165,16 +168,16 @@ describe.skipIf(!h)(
         expect(clash.body.error.code).toBe('email_taken');
       });
 
-      it('normalizes repeated services on create', async () => {
+      it('normalizes repeated sections on create', async () => {
         const created = await create({
           username: 'repetidos',
-          services: ['restaurant', 'personal', 'restaurant'],
+          sections: ['restaurant.plan', 'personal.notes', 'restaurant.plan'],
         });
         expect(created.status).toBe(201);
-        expect((await c().users.findOne({ username: 'repetidos' }))!.services).toEqual([
-          'personal',
-          'restaurant',
-        ]);
+        expect(await c().users.findOne({ username: 'repetidos' })).toMatchObject({
+          sections: ['personal.notes', 'restaurant.plan'],
+          services: ['personal', 'restaurant'],
+        });
       });
     });
 
