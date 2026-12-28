@@ -42,46 +42,30 @@ export function parseNumber(value: string, fallback: number): number {
     :host {
       display: flex;
       flex-direction: column;
-      gap: var(--space-3);
+      gap: var(--space-4);
     }
 
     .head {
       display: flex;
       align-items: center;
-      gap: var(--space-1);
     }
 
     h2 {
       flex: 1 1 auto;
       min-width: 0;
-      margin: 0;
       overflow: hidden;
-      font-size: var(--text-base);
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-
-    .shape {
-      display: flex;
-    }
-
-    .shape > button {
-      flex: 1 1 0;
-      padding: 0 var(--space-2);
     }
 
     .grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: var(--space-2) var(--space-3);
+      gap: var(--space-3);
     }
 
     .grid .wide {
       grid-column: 1 / -1;
-    }
-
-    .field {
-      margin: 0;
     }
 
     .more-toggle {
@@ -89,21 +73,20 @@ export function parseNumber(value: string, fallback: number): number {
       align-items: center;
       gap: var(--space-1);
       align-self: flex-start;
-      font-size: var(--text-sm);
     }
 
     .more {
       display: flex;
       flex-direction: column;
-      gap: var(--space-3);
-      padding-top: var(--space-3);
-      border-top: 1px solid var(--line-soft);
+      gap: var(--space-4);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--line);
     }
 
     .checks {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: var(--space-2);
+      gap: var(--space-3) var(--space-2);
     }
 
     .checks label {
@@ -111,25 +94,27 @@ export function parseNumber(value: string, fallback: number): number {
       align-items: center;
       gap: var(--space-2);
       font-size: var(--text-sm);
+      line-height: 16px;
     }
 
     .swatches {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-1);
+      gap: var(--space-2);
     }
 
+    /* The palest ones need an edge to be seen on the panel. */
     .swatch {
-      width: 1.75rem;
-      height: 1.75rem;
+      width: 28px;
+      height: 28px;
       border: 1px solid var(--line-strong);
-      border-radius: var(--radius-sm);
+      border-radius: 50%;
       cursor: pointer;
     }
 
     .swatch[aria-pressed='true'] {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
+      outline: 2px solid var(--accent-text);
+      outline-offset: 2px;
     }
 
     .actions {
@@ -139,7 +124,6 @@ export function parseNumber(value: string, fallback: number): number {
     }
 
     .muted {
-      margin: 0;
       font-size: var(--text-sm);
     }
   `,
@@ -204,7 +188,7 @@ export function parseNumber(value: string, fallback: number): number {
         </p>
       } @else if (store.selection().length > 0) {
         <div class="head">
-          <h2 [id]="titleId()">{{ title() }}</h2>
+          <h2 id="plan-pop-title">{{ title() }}</h2>
           @if (rotatable()) {
             <button
               type="button"
@@ -246,7 +230,7 @@ export function parseNumber(value: string, fallback: number): number {
         </div>
 
         @if (table(); as t) {
-          <div class="segmented shape" role="group" aria-label="Forma">
+          <div class="segmented fill" role="group" aria-label="Forma">
             @for (option of shapeOptions; track option.value) {
               <button
                 type="button"
@@ -610,8 +594,6 @@ export class PlanProperties {
   protected readonly store = inject(PlanEditorStore);
   /** What it edits: the selection (the popover) or the room (the «Sala» sheet). */
   readonly section = input<'selection' | 'room'>('selection');
-  /** Id of the selection's title, for the popover's `aria-labelledby`. */
-  readonly titleId = input('plan-pop-title');
   /** The close button of the popover. */
   readonly closed = output<void>();
   /** «Más opciones» stays open from one table to the next once opened. */

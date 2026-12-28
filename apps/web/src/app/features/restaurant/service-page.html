@@ -1,39 +1,33 @@
 <app-page-header
   title="Servicio"
   [eyebrow]="dayText() + (service() ? ' · ' + service()!.name : '')"
+  [hideEyebrowOnMobile]="true"
+  [stretchActions]="true"
 >
-  <button type="button" class="btn" [disabled]="!plan() || !!working()" (click)="propose()">
+  <button
+    type="button"
+    class="btn plan-action"
+    aria-label="Proponer asignación"
+    [disabled]="!plan() || !!working()"
+    (click)="propose()"
+  >
     <app-icon [name]="working() === 'propose' ? 'loader-2' : 'wand'" />
-    Proponer asignación
+    {{ phone() ? 'Asignación' : 'Proponer asignación' }}
   </button>
-  <button type="button" class="btn" [disabled]="!plan() || !!working()" (click)="suggest()">
+  <button
+    type="button"
+    class="btn plan-action"
+    aria-label="Sugerir distribución"
+    [disabled]="!plan() || !!working()"
+    (click)="suggest()"
+  >
     <app-icon [name]="working() === 'suggest' ? 'loader-2' : 'arrows-move'" />
-    Sugerir distribución
+    {{ phone() ? 'Distribución' : 'Sugerir distribución' }}
   </button>
 </app-page-header>
 
 <div class="toolbar">
-  <div class="day" role="group" aria-label="Día">
-    <button
-      type="button"
-      class="btn icon"
-      aria-label="Día anterior"
-      title="Día anterior"
-      (click)="shiftDay(-1)"
-    >
-      <app-icon name="chevron-left" />
-    </button>
-    <app-date-field ariaLabel="Fecha" [value]="date()" (valueChange)="setDate($event)" />
-    <button
-      type="button"
-      class="btn icon"
-      aria-label="Día siguiente"
-      title="Día siguiente"
-      (click)="shiftDay(1)"
-    >
-      <app-icon name="chevron-right" />
-    </button>
-  </div>
+  <app-day-picker align="start" [value]="date()" [today]="today" (valueChange)="setDate($event)" />
   <div class="segmented" role="group" aria-label="Servicio">
     @for (s of settings().services; track s.id) {
       <button
@@ -62,7 +56,7 @@
   </label>
   <ul class="legend" aria-label="Leyenda">
     @for (state of legend; track state) {
-      <li><span class="dot" [class]="'dot ' + state"></span>{{ stateLabels[state] }}</li>
+      <li><span [class]="'swatch ' + state"></span>{{ stateLabels[state] }}</li>
     }
   </ul>
 </div>
@@ -75,7 +69,9 @@
   @if (!loading()) {
     <div class="empty">
       <p>Para ver el servicio hace falta el plano de la sala.</p>
-      <a class="btn primary" routerLink="/restauracion/plano">Crear el plano</a>
+      <a *appIfCan="'/restauracion/plano'" class="btn primary" routerLink="/restauracion/plano"
+        >Crear el plano</a
+      >
     </div>
   }
 } @else {
@@ -122,7 +118,7 @@
               <h2>Propuesta de asignación</h2>
               <button
                 type="button"
-                class="btn ghost sm icon"
+                class="btn ghost icon sm"
                 aria-label="Cerrar la propuesta"
                 (click)="closePanel()"
               >
@@ -137,7 +133,7 @@
             <ul class="items">
               @for (row of proposalList(); track row.reservation.id) {
                 <li class="item" [title]="row.reason">
-                  <span class="badge" [class]="'badge ' + proposalBadges[row.change].tone">{{
+                  <span [class]="'badge ' + proposalBadges[row.change].tone">{{
                     proposalBadges[row.change].label
                   }}</span>
                   <span class="what">
@@ -185,7 +181,7 @@
             @if (result.conflicts.length > 0) {
               <h3>Conflictos</h3>
               <ul class="items">
-                @for (c of result.conflicts; track $index) {
+                @for (c of result.conflicts; track c) {
                   <li class="item unseated">
                     <app-icon name="alert-circle" /><span class="what">{{ c.reason }}</span>
                   </li>
@@ -195,7 +191,7 @@
             @if (result.joinsToPrepare.length > 0) {
               <h3>Mesas que juntar</h3>
               <ul class="items">
-                @for (j of result.joinsToPrepare; track $index) {
+                @for (j of result.joinsToPrepare; track j) {
                   <li class="item">
                     <app-icon name="link" /><span class="what"
                       >{{ tablesOf(j.tableIds) }} desde las {{ j.from }}</span
@@ -223,7 +219,7 @@
               <h2>Distribución sugerida</h2>
               <button
                 type="button"
-                class="btn ghost sm icon"
+                class="btn ghost icon sm"
                 aria-label="Cerrar la sugerencia"
                 (click)="closePanel()"
               >
@@ -236,7 +232,7 @@
               </p>
             } @else {
               <ol class="items moves">
-                @for (move of s.moves; track $index) {
+                @for (move of s.moves; track move) {
                   <li class="item">
                     <app-icon name="arrows-move" /><span class="what">{{ move.reason }}</span>
                   </li>
@@ -305,20 +301,14 @@
           <ul class="items book">
             @for (r of bookList(); track r.id) {
               <li class="item draggable" draggable="true" (dragstart)="onDragStart($event, r)">
-                <app-icon name="grip-vertical" class="grip" />
+                <app-icon name="grip-vertical" />
                 <button type="button" class="what link" (click)="openEdit(r)">
                   <strong>{{ r.time }} {{ r.name }} · {{ r.partySize }}</strong>
                   <span class="muted">
-                    {{ r.tableIds.length ? 'Mesa ' + tablesOf(r.tableIds) : 'Sin mesa'
-                    }}{{ r.locked ? ' · fijada' : '' }}
-                    @for (need of needs(r.needs); track need) {
-                      · {{ need }}
-                    }
+                    {{ r.detail }}
                   </span>
                 </button>
-                <span class="badge" [class]="'badge ' + statusBadge[r.status]">{{
-                  statusLabels[r.status]
-                }}</span>
+                <span [class]="'badge ' + statusBadge[r.status]">{{ statusLabels[r.status] }}</span>
                 @if (selectedTable(); as t) {
                   @if (r.tableIds.length === 0) {
                     <button
@@ -391,7 +381,6 @@
             <span class="now" [style.left.%]="nowLeft()" aria-hidden="true"></span>
             @for (bar of row.bars; track bar.reservationId) {
               <span
-                class="bar"
                 [class]="'bar ' + bar.status"
                 [class.joined]="!!bar.joined"
                 [style.left.%]="bar.left"
@@ -407,38 +396,38 @@
   </section>
 }
 
-@if (settings(); as s) {
+@defer (when asking(); prefetch on idle) {
   <app-reservation-dialog
     [open]="dialogOpen()"
     [reservation]="editing()"
-    [settings]="s"
+    [settings]="settings()"
     [plan]="plan()"
     [book]="reservations()"
     [date]="date()"
     (saved)="onSaved($event)"
     (closed)="dialogOpen.set(false)"
   />
+
+  <app-assign-table-dialog
+    [open]="!!assigning()"
+    [reservation]="assigning()"
+    [choices]="assignChoices()"
+    (assign)="onAssign($event)"
+    (closed)="assigning.set(null)"
+  />
+
+  <app-plan-name-dialog
+    [open]="saveAsOpen()"
+    title="Guardar como plano"
+    action="Guardar"
+    hint="Se crea un plano nuevo con las mesas en su sitio sugerido. El plano actual no cambia."
+    [initial]="suggestedName()"
+    [busy]="saveAsBusy()"
+    [error]="saveAsError()"
+    (confirmed)="saveAsPlan($event)"
+    (closed)="saveAsOpen.set(false)"
+  />
 }
-
-<app-assign-table-dialog
-  [open]="!!assigning()"
-  [reservation]="assigning()"
-  [choices]="assignChoices()"
-  (assign)="onAssign($event)"
-  (closed)="assigning.set(null)"
-/>
-
-<app-plan-name-dialog
-  [open]="saveAsOpen()"
-  title="Guardar como plano"
-  action="Guardar"
-  hint="Se crea un plano nuevo con las mesas en su sitio sugerido. El plano actual no cambia."
-  [initial]="suggestedName()"
-  [busy]="saveAsBusy()"
-  [error]="saveAsError()"
-  (confirmed)="saveAsPlan($event)"
-  (closed)="saveAsOpen.set(false)"
-/>
 
 <app-toast [notice]="notice() || null" [icon]="noticeIcon()" (closed)="notice.set('')">{{
   notice()

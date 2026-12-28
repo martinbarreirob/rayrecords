@@ -22,9 +22,10 @@ import {
   type RestaurantSettings,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from 'primeng/confirmdialog';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { IfCan } from '../../core/auth/if-can';
 import { apiErrorMessage } from '../../core/api/errors';
 import { readStored, writeStored } from '../../core/storage';
 import { AddButton } from '../../core/ui/add-button';
@@ -34,7 +35,8 @@ import { PageHeader } from '../../core/ui/page-header';
 import { Toast } from '../../core/ui/toast';
 import { injectIsPhone } from '../../core/ui/viewport';
 import type { IconName } from '../../core/ui/tabler-icons.generated';
-import { DayPicker } from './day-picker';
+import { relativeDayWord } from '../../core/day-labels';
+import { DayPicker } from '../../core/ui/day-picker';
 import { ReservationCard } from './reservation-card';
 import { ReservationDialog } from './reservation-dialog';
 import {
@@ -50,7 +52,6 @@ import {
   nowTimeIn,
   parseZoom,
   partyLabel,
-  relativeDayWord,
   reservationsLabel,
   slotNewTime,
   slotOf,
@@ -63,6 +64,7 @@ import {
   type BoardSlot,
   type SlotStats,
 } from './reservations-logic';
+import { dangerQuestion } from '../../core/ui/confirmations';
 
 /** Typing this many letters searches every day instead of the one on screen. */
 const SEARCH_MIN = 2;
@@ -89,8 +91,9 @@ type StatBlock = BoardBlock<Reservation> & {
 @Component({
   selector: 'app-reservations-page',
   imports: [
+    IfCan,
     AddButton,
-    ConfirmDialogModule,
+    ConfirmDialog,
     DayPicker,
     FitViewport,
     Icon,
@@ -117,6 +120,8 @@ export class ReservationsPage {
   protected readonly date = signal(this.today);
   protected readonly settings = signal<RestaurantSettings>(DEFAULT_RESTAURANT_SETTINGS);
   protected readonly plan = signal<Plan | null>(null);
+  /** The plans came and there is none: not while they are on their way. */
+  protected readonly noPlan = signal(false);
   protected readonly reservations = signal<Reservation[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
@@ -265,6 +270,7 @@ export class ReservationsPage {
       ]);
       this.settings.set(settings);
       this.plan.set(plans.find((p) => p.isDefault) ?? plans[0] ?? null);
+      this.noPlan.set(!plans.length);
       const service = currentService(settings.services, nowTimeIn(DEFAULT_TIME_ZONE));
       if (service && !this.serviceId()) this.serviceId.set(service.id);
     } catch (error) {
@@ -425,24 +431,25 @@ export class ReservationsPage {
   }
 
   protected confirmDelete(r: Reservation): void {
-    this.confirmation.confirm({
-      header: 'Eliminar reserva',
-      message: `Se eliminará la reserva de ${r.name} (${r.time}, ${partyLabel(r.partySize)}). No se puede deshacer.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Eliminar',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () =>
-        this.api.deleteReservation(r.id).subscribe({
-          next: () => {
-            this.dialogOpen.set(false);
-            this.expandedId.set(null);
-            this.reservations.update((list) => list.filter((x) => x.id !== r.id));
-            this.searchResults.update((list) => (list ? list.filter((x) => x.id !== r.id) : list));
-            this.show(`Reserva de ${r.name} eliminada.`);
-          },
-          error: (error: unknown) => this.show(apiErrorMessage(error), 'alert-circle'),
-        }),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Eliminar reserva',
+        message: `Se eliminará la reserva de ${r.name} (${r.time}, ${partyLabel(r.partySize)}). No se puede deshacer.`,
+        acceptLabel: 'Eliminar',
+        accept: () =>
+          this.api.deleteReservation(r.id).subscribe({
+            next: () => {
+              this.dialogOpen.set(false);
+              this.expandedId.set(null);
+              this.reservations.update((list) => list.filter((x) => x.id !== r.id));
+              this.searchResults.update((list) =>
+                list ? list.filter((x) => x.id !== r.id) : list,
+              );
+              this.show(`Reserva de ${r.name} eliminada.`);
+            },
+            error: (error: unknown) => this.show(apiErrorMessage(error), 'alert-circle'),
+          }),
+      }),
+    );
   }
 }

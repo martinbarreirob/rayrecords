@@ -50,6 +50,9 @@ export const MAX_SCALE = 400;
 export const ZOOM_STEP = 1.25;
 /** Room left around the plan when it is fitted to the canvas, in pixels. */
 export const FIT_MARGIN_PX = 24;
+/** The same where something floats over the canvas: the zoom buttons; the pills and tools of the editor. */
+export const VIEW_INSETS: Insets = { top: 60, right: 24, bottom: 24, left: 24 };
+export const EDIT_INSETS: Insets = { top: 56, right: 24, bottom: 56, left: 72 };
 
 /**
  * The parquet of the floor: straight planks, `PLANK_WIDTH_M` wide and `PLANK_LENGTH_M` long, each
@@ -79,19 +82,24 @@ export function viewBox(view: PlanView, size: ScreenSize): string {
   return `${view.x} ${view.y} ${w} ${h}`;
 }
 
-/** The view that shows the whole room, centred, with a margin around it. */
+/** The view that shows the whole room, centred in what `insets` leave free. */
 export function fitView(
   room: Pick<PlanData, 'widthM' | 'depthM'>,
   size: ScreenSize,
-  marginPx = FIT_MARGIN_PX,
+  insets: Insets = {
+    top: FIT_MARGIN_PX,
+    right: FIT_MARGIN_PX,
+    bottom: FIT_MARGIN_PX,
+    left: FIT_MARGIN_PX,
+  },
 ): PlanView {
-  const usableW = Math.max(1, size.width - 2 * marginPx);
-  const usableH = Math.max(1, size.height - 2 * marginPx);
+  const usableW = Math.max(1, size.width - insets.left - insets.right);
+  const usableH = Math.max(1, size.height - insets.top - insets.bottom);
   const scale = clampScale(Math.min(usableW / room.widthM, usableH / room.depthM));
   return {
     scale,
-    x: room.widthM / 2 - size.width / 2 / scale,
-    y: room.depthM / 2 - size.height / 2 / scale,
+    x: room.widthM / 2 - (insets.left + usableW / 2) / scale,
+    y: room.depthM / 2 - (insets.top + usableH / 2) / scale,
   };
 }
 
@@ -255,6 +263,48 @@ export function handlePositions(
     rotate: rotatable ? at({ x: 0, y: -depth / 2 - offsetM }) : null,
     resize: at({ x: width / 2, y: depth / 2 }),
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The party written on a table
+
+/** What the text takes, in metres: a letter, a figure and the « · » between name and number. */
+const NOTE_LETTER_M = 0.115;
+const NOTE_DIGIT_M = 0.125;
+const NOTE_DOT_M = 0.17;
+/** How far under the centre of the table the text reaches. */
+const NOTE_BOTTOM_M = 0.24;
+
+/** The width of a table where the party is written (the text stays level when the table turns). */
+function noteWidth(table: Pick<Table, 'shape' | 'widthM' | 'depthM' | 'rotation'>): number {
+  if (table.shape === 'round') {
+    return 2 * Math.sqrt(Math.max(0, (table.widthM / 2) ** 2 - NOTE_BOTTOM_M ** 2));
+  }
+  const angle = (table.rotation * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  return Math.min(
+    cos > 0.01 ? table.widthM / cos : Infinity,
+    sin > 0.01 ? table.depthM / sin : Infinity,
+  );
+}
+
+/**
+ * The party of a table («Laura · 4») as it fits on it: whole, with the name cut («Lau… · 4») or,
+ * when under three letters would be left, just its initial («L · 4»).
+ */
+export function fitNote(
+  note: string,
+  table: Pick<Table, 'shape' | 'widthM' | 'depthM' | 'rotation'>,
+): string {
+  const [name = '', party = ''] = note.split(' · ');
+  const free = noteWidth(table) - 0.08 - (party ? NOTE_DOT_M + party.length * NOTE_DIGIT_M : 0);
+  const letters = Math.floor(free / NOTE_LETTER_M);
+  if (name.length <= letters) return note;
+  // The ellipsis is as wide as a letter and a half.
+  const kept = letters - 2;
+  const short = kept >= 3 ? `${name.slice(0, kept)}…` : name.slice(0, 1);
+  return party ? `${short} · ${party}` : short;
 }
 
 // ---------------------------------------------------------------------------------------------

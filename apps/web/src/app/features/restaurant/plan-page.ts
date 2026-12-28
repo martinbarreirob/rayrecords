@@ -18,7 +18,7 @@ import type {
   TableShape,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from 'primeng/confirmdialog';
 import { SelectModule } from 'primeng/select';
 import { apiErrorMessage } from '../../core/api/errors';
 import { FitViewport } from '../../core/ui/fit-viewport';
@@ -54,6 +54,7 @@ import { PlanGenerateDialog, countsFromTables } from './plan-generate-dialog';
 import { PlanNameDialog } from './plan-name-dialog';
 import { PlanProperties } from './plan-properties';
 import type { HasUnsavedChanges } from './unsaved-changes.guard';
+import { dangerQuestion } from '../../core/ui/confirmations';
 
 type Sheet = 'room' | 'issues' | 'combos';
 type ToolMenu = TableShape | 'obstacle';
@@ -75,9 +76,9 @@ const TABLE_TOOLS: readonly { shape: TableShape; label: string; icon: IconName }
  * Room the popover keeps free on the canvas: the toolbar on the left, the pills on top, the zoom
  * buttons and the ruler at the bottom. An open sheet takes the right (its width is in the SCSS).
  */
-const POPOVER_INSETS: Insets = { top: 52, right: 8, bottom: 52, left: 64 };
+const POPOVER_INSETS: Insets = { top: 56, right: 8, bottom: 56, left: 72 };
 const SHEET_WIDTH_PX = 352;
-const DEFAULT_POPOVER_SIZE = { width: 288, height: 240 };
+const DEFAULT_POPOVER_SIZE = { width: 320, height: 240 };
 
 const metres = (n: number) => String(n).replace('.', ',');
 
@@ -108,7 +109,7 @@ function typingTarget(event: KeyboardEvent): boolean {
 @Component({
   selector: 'app-plan-page',
   imports: [
-    ConfirmDialogModule,
+    ConfirmDialog,
     FitViewport,
     FormsModule,
     Icon,
@@ -576,22 +577,21 @@ export class PlanPage implements HasUnsavedChanges {
   protected confirmDelete(): void {
     const plan = this.store.current();
     if (!plan) return;
-    this.confirmation.confirm({
-      header: 'Eliminar plano',
-      message: `Se eliminará «${plan.name}». Las reservas no cambian.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Eliminar',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: async () => {
-        try {
-          await this.store.remove();
-          this.notice.set(`Plano «${plan.name}» eliminado.`);
-        } catch (error) {
-          this.notice.set(apiErrorMessage(error));
-        }
-      },
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Eliminar plano',
+        message: `Se eliminará «${plan.name}». Las reservas no cambian.`,
+        acceptLabel: 'Eliminar',
+        accept: async () => {
+          try {
+            await this.store.remove();
+            this.notice.set(`Plano «${plan.name}» eliminado.`);
+          } catch (error) {
+            this.notice.set(apiErrorMessage(error));
+          }
+        },
+      }),
+    );
   }
 
   protected distribute(inventory: InventoryItem[]): void {

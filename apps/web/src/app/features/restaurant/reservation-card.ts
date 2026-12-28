@@ -5,7 +5,7 @@ import {
   type ReservationStatus,
 } from '@rayrecords/shared';
 import { Icon } from '../../core/ui/icon';
-import { partyLabel, statusActions, type StatusAction } from './reservations-logic';
+import { STATUS_BADGE, statusActions, type StatusAction } from './reservations-logic';
 
 let nextId = 0;
 
@@ -13,43 +13,55 @@ let nextId = 0;
  * One reservation on the board: a light card with a coloured status circle next to the name (its
  * status also as text for screen readers), the party and the table; with `full` also the phone,
  * the needs (VIP, accesible, trona), the notes and the status in words. Pressing it opens a small
- * panel under it with the status actions it allows and «Editar»; Escape closes it.
+ * panel at its foot with the status actions it allows and «Editar»; Escape closes it.
  */
 @Component({
   selector: 'app-reservation-card',
   imports: [Icon],
-  host: { class: 'reservation-card' },
+  host: { class: 'reservation-card', '[class.closed]': 'closed()' },
   styles: `
     @use '../../core/ui/breakpoints' as bp;
 
+    /* As light as a menu in the dark theme, so its controls are the ones of a menu. */
     :host {
+      --control: var(--menu-fill);
+      --control-hover: var(--surface-4);
+      --row-hover: var(--menu-hover);
+
       display: block;
+      overflow: hidden;
+      border-radius: var(--radius-sm);
+      background: var(--note);
+    }
+
+    /* Over and done with: it steps back into the lane. */
+    :host(.closed) {
+      background: color-mix(in srgb, var(--note) 45%, transparent);
     }
 
     .card-btn {
       display: grid;
       gap: 2px;
       width: 100%;
-      padding: var(--space-2);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface);
+      padding: 10px var(--space-3);
+      border: 0;
+      background: none;
       color: var(--text);
       font: inherit;
-      font-size: var(--text-sm);
       text-align: left;
       cursor: pointer;
 
       &:hover {
-        border-color: var(--line-strong);
+        background: var(--row-hover);
       }
 
-      &[aria-expanded='true'] {
-        border-color: var(--accent);
+      /* The host clips an outline drawn outside. */
+      &:focus-visible {
+        border-radius: var(--radius-sm);
+        outline-offset: -2px;
       }
 
       &.closed {
-        background: transparent;
         color: var(--muted);
       }
     }
@@ -70,9 +82,11 @@ let nextId = 0;
       white-space: nowrap;
     }
 
-    .meta {
+    .meta,
+    .notes {
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
+      line-height: 18px;
       font-variant-numeric: tabular-nums;
     }
 
@@ -83,42 +97,41 @@ let nextId = 0;
     .flags {
       display: inline-flex;
       flex: none;
-      gap: var(--space-1);
+      align-items: center;
+      gap: 6px;
       color: var(--muted);
+      font-size: var(--text-sm);
     }
 
     .notes {
       display: -webkit-box;
       overflow: hidden;
-      color: var(--muted);
-      font-size: var(--text-xs);
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
     }
 
-    .status-text {
-      color: var(--muted);
-      font-size: var(--text-xs);
+    .badge {
+      justify-self: start;
+      margin-top: var(--space-1);
     }
 
     /* The status circle: a colour and a shape per status, so it reads without colour too. */
     .status-dot {
       flex: none;
-      box-sizing: border-box;
-      width: 0.625rem;
-      height: 0.625rem;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
 
       &.pending {
-        background: var(--warning);
+        background: var(--warning-solid);
       }
 
       &.confirmed {
-        background: var(--hue-blue);
+        background: var(--accent-text);
       }
 
       &.seated {
-        background: var(--success);
+        background: var(--success-solid);
       }
 
       &.finished {
@@ -126,7 +139,7 @@ let nextId = 0;
       }
 
       &.no_show {
-        background: var(--danger);
+        background: var(--danger-solid);
       }
 
       &.cancelled {
@@ -137,17 +150,9 @@ let nextId = 0;
     .panel {
       display: grid;
       gap: var(--space-2);
-      margin-top: var(--space-1);
-      padding: var(--space-3);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface);
-      box-shadow: var(--shadow-sm);
-      font-size: var(--text-sm);
-    }
-
-    .panel p {
-      margin: 0;
+      margin: 0 var(--space-3);
+      padding: var(--space-3) 0;
+      border-top: 1px solid var(--line);
     }
 
     .panel .contact {
@@ -155,17 +160,14 @@ let nextId = 0;
       flex-wrap: wrap;
       gap: var(--space-1) var(--space-3);
       color: var(--muted);
-      font-size: var(--text-xs);
-
-      a {
-        color: inherit;
-      }
+      font-size: var(--text-sm);
     }
 
     .panel .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-1);
+      gap: 6px;
+      margin-top: var(--space-1);
 
       .btn.primary {
         flex: 1 1 100%;
@@ -177,8 +179,16 @@ let nextId = 0;
     }
 
     @include bp.below(tablet) {
+      :host {
+        border-radius: var(--radius-lg);
+      }
+
       .card-btn {
-        min-height: var(--touch-target);
+        padding: 14px var(--space-4);
+      }
+
+      .panel {
+        margin: 0 var(--space-4);
       }
 
       .panel .btn {
@@ -221,7 +231,7 @@ let nextId = 0;
       </span>
       <span class="meta"
         >{{ reservation().partySize }} pers. · {{ tableText() }}
-        @if (full() && reservation().locked && reservation().tableIds.length) {
+        @if ((full() || expanded()) && reservation().locked && reservation().tableIds.length) {
           <app-icon name="lock" title="Mesa fijada a mano" /><span class="sr-only">(fijada)</span>
         }
         @if (showTime()) {
@@ -235,7 +245,7 @@ let nextId = 0;
         @if (reservation().notes) {
           <span class="notes">{{ reservation().notes }}</span>
         }
-        <span class="status-text" aria-hidden="true">{{ statusLabel() }}</span>
+        <span [class]="'badge bare ' + tone()" aria-hidden="true">{{ statusLabel() }}</span>
       }
     </button>
 
@@ -247,12 +257,6 @@ let nextId = 0;
         [attr.aria-label]="'Reserva de ' + reservation().name"
         (keydown.escape)="close()"
       >
-        <p>
-          <strong>{{ reservation().name }}</strong> · {{ party() }} · {{ tableText() }}
-          @if (reservation().locked && reservation().tableIds.length) {
-            <app-icon name="lock" title="Mesa fijada a mano" />
-          }
-        </p>
         <p class="contact">
           <span>{{ reservation().time }} · {{ statusLabel() }}</span>
           @if (reservation().phone) {
@@ -320,13 +324,13 @@ export class ReservationCard {
   protected readonly statusLabel = computed(
     () => RESERVATION_STATUS_LABELS[this.reservation().status],
   );
+  protected readonly tone = computed(() => STATUS_BADGE[this.reservation().status]);
   protected readonly closed = computed(() =>
     ['finished', 'no_show', 'cancelled'].includes(this.reservation().status),
   );
   protected readonly tableText = computed(() =>
     this.tables() ? `Mesa ${this.tables()}` : 'Sin mesa',
   );
-  protected readonly party = computed(() => partyLabel(this.reservation().partySize));
   protected readonly needs = computed(() => {
     const n = this.reservation().needs;
     return [n.vip && 'VIP', n.accessible && 'Accesible', n.highChair && 'Trona']

@@ -13,15 +13,8 @@ import { TablePicker } from './table-picker';
   selector: 'app-assign-table-dialog',
   imports: [DialogModule, TablePicker],
   styles: `
-    .field {
-      margin: 0;
-    }
-
-    .foot {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
+    .muted {
+      margin-bottom: var(--space-4);
     }
   `,
   template: `
@@ -51,7 +44,7 @@ import { TablePicker } from './table-picker';
         </div>
       }
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
           <button
             type="button"

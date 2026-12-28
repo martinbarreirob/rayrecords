@@ -35,7 +35,6 @@
     <button
       type="button"
       class="chip"
-      [class.accent]="showCancelled()"
       [attr.aria-pressed]="showCancelled()"
       (click)="showCancelled.set(!showCancelled())"
     >
@@ -48,10 +47,12 @@
   <p class="alert" role="alert">{{ error() }}</p>
 }
 
-@if (!plan() && !loading()) {
+@if (noPlan()) {
   <p class="alert info">
     Sin plano de la sala no se pueden asignar mesas.
-    <a routerLink="/restauracion/plano">Crea el plano</a>.
+    <ng-container *appIfCan="'/restauracion/plano'">
+      <a routerLink="/restauracion/plano">Crea el plano</a>.
+    </ng-container>
   </p>
 }
 
@@ -262,20 +263,23 @@
   </div>
 }
 
-<app-reservation-dialog
-  [open]="dialogOpen()"
-  [reservation]="editing()"
-  [settings]="settings()"
-  [plan]="plan()"
-  [book]="reservations()"
-  [date]="date()"
-  [time]="newTime()"
-  (saved)="onSaved($event)"
-  (deleteRequested)="confirmDelete($event)"
-  (closed)="dialogOpen.set(false)"
-/>
-
-<p-confirmdialog />
+@defer (when dialogOpen(); prefetch on idle) {
+  <app-reservation-dialog
+    [open]="dialogOpen()"
+    [reservation]="editing()"
+    [settings]="settings()"
+    [plan]="plan()"
+    [book]="reservations()"
+    [date]="date()"
+    [time]="newTime()"
+    (saved)="onSaved($event)"
+    (deleteRequested)="confirmDelete($event)"
+    (closed)="dialogOpen.set(false)"
+  />
+}
+@defer (on idle) {
+  <p-confirmdialog />
+}
 
 <app-toast [notice]="notice() || null" [icon]="noticeIcon()" (closed)="notice.set('')">{{
   notice()

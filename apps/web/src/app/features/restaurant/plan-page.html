@@ -1,5 +1,9 @@
 <div class="shell" appFitViewport>
-  <app-page-header title="Plano" [eyebrow]="store.current()?.isDefault ? 'Predeterminado' : ''">
+  <app-page-header
+    title="Plano"
+    [eyebrow]="store.current()?.isDefault ? 'Predeterminado' : ''"
+    [hideEyebrowOnMobile]="true"
+  >
     @if (store.plans().length > 0) {
       <div class="picker">
         <label class="sr-only" id="plan-picker">Plano</label>
@@ -16,7 +20,7 @@
         @if (!phone()) {
           <button
             type="button"
-            class="btn ghost sm icon"
+            class="btn ghost icon"
             title="Nuevo plano"
             aria-label="Nuevo plano"
             (click)="openName('new')"
@@ -25,7 +29,7 @@
           </button>
           <button
             type="button"
-            class="btn ghost sm icon"
+            class="btn ghost icon"
             title="Duplicar plano"
             aria-label="Duplicar plano"
             (click)="openName('duplicate')"
@@ -34,7 +38,7 @@
           </button>
           <button
             type="button"
-            class="btn ghost sm icon"
+            class="btn ghost icon"
             title="Renombrar plano"
             aria-label="Renombrar plano"
             (click)="openName('rename')"
@@ -44,7 +48,7 @@
           @if (!store.current()?.isDefault) {
             <button
               type="button"
-              class="btn ghost sm icon"
+              class="btn ghost icon"
               title="Hacer predeterminado"
               aria-label="Hacer predeterminado"
               (click)="makeDefault()"
@@ -54,7 +58,7 @@
           }
           <button
             type="button"
-            class="btn ghost sm icon"
+            class="btn ghost icon"
             title="Eliminar plano"
             aria-label="Eliminar plano"
             [disabled]="store.plans().length < 2"
@@ -130,14 +134,13 @@
                   aria-haspopup="menu"
                   [attr.aria-expanded]="menu() === tool.shape"
                   [attr.data-menu]="tool.shape"
-                  [class.on]="menu() === tool.shape"
                   (click)="toggleMenu(tool.shape)"
                 >
                   <app-icon [name]="tool.icon" />
                 </button>
                 @if (menu() === tool.shape) {
                   <div
-                    class="menu card"
+                    class="menu"
                     role="menu"
                     [attr.aria-label]="tool.label"
                     (keydown)="onMenuKey($event)"
@@ -146,7 +149,7 @@
                       <button
                         type="button"
                         role="menuitem"
-                        class="menu-item"
+                        class="dd-opt"
                         (click)="addTable(preset.id)"
                       >
                         {{ preset.label }}
@@ -167,23 +170,17 @@
                 aria-haspopup="menu"
                 [attr.aria-expanded]="menu() === 'obstacle'"
                 data-menu="obstacle"
-                [class.on]="menu() === 'obstacle'"
                 (click)="toggleMenu('obstacle')"
               >
                 <app-icon name="minus" />
               </button>
               @if (menu() === 'obstacle') {
-                <div
-                  class="menu card"
-                  role="menu"
-                  aria-label="Obstáculo"
-                  (keydown)="onMenuKey($event)"
-                >
+                <div class="menu" role="menu" aria-label="Obstáculo" (keydown)="onMenuKey($event)">
                   @for (kind of obstacleKinds; track kind) {
                     <button
                       type="button"
                       role="menuitem"
-                      class="menu-item"
+                      class="dd-opt"
                       (click)="addObstacle(kind)"
                     >
                       {{ obstacleLabels[kind] }}
@@ -236,7 +233,7 @@
           <div class="corner">
             <button
               type="button"
-              class="btn sm pill"
+              class="btn sm"
               aria-controls="plan-sheet"
               data-sheet="room"
               [attr.aria-expanded]="sheet() === 'room'"
@@ -247,7 +244,7 @@
             </button>
             <button
               type="button"
-              class="btn sm pill"
+              class="btn sm"
               aria-controls="plan-sheet"
               data-sheet="combos"
               [attr.aria-expanded]="sheet() === 'combos'"
@@ -259,7 +256,7 @@
             </button>
             <button
               type="button"
-              class="btn sm pill"
+              class="btn sm"
               aria-controls="plan-sheet"
               data-sheet="issues"
               [class.danger]="store.errors().length > 0"
@@ -290,7 +287,7 @@
 
         @if (!phone()) {
           @if (sheet(); as open) {
-            <section id="plan-sheet" class="sheet card" aria-labelledby="plan-sheet-title">
+            <section id="plan-sheet" class="sheet" aria-labelledby="plan-sheet-title">
               <div class="sheet-head">
                 <h2 id="plan-sheet-title">{{ sheetTitles[open] }}</h2>
                 <button
@@ -433,7 +430,7 @@
           @if (popover(); as pop) {
             <section
               #popover
-              class="popover card"
+              class="popover"
               aria-labelledby="plan-pop-title"
               [attr.data-side]="pop.side"
               [style.left.px]="pop.left"
@@ -456,27 +453,30 @@
   }
 </div>
 
-<app-plan-name-dialog
-  [open]="nameAction() !== null"
-  [title]="nameDialog().title"
-  [action]="nameDialog().action"
-  [initial]="nameInitial()"
-  [busy]="nameBusy()"
-  [error]="nameError()"
-  (confirmed)="confirmName($event)"
-  (closed)="nameAction.set(null)"
-/>
+@defer (when nameAction() !== null || generateOpen(); prefetch on idle) {
+  <app-plan-name-dialog
+    [open]="nameAction() !== null"
+    [title]="nameDialog().title"
+    [action]="nameDialog().action"
+    [initial]="nameInitial()"
+    [busy]="nameBusy()"
+    [error]="nameError()"
+    (confirmed)="confirmName($event)"
+    (closed)="nameAction.set(null)"
+  />
 
-<app-plan-generate-dialog
-  [open]="generateOpen()"
-  [initialCounts]="generateCounts()"
-  [chairsInventory]="store.plan()?.chairsInventory ?? 0"
-  [aisle]="store.settings().aisleMinM"
-  [result]="generateResult()"
-  (generate)="distribute($event)"
-  (closed)="generateOpen.set(false)"
-/>
-
-<p-confirmdialog />
+  <app-plan-generate-dialog
+    [open]="generateOpen()"
+    [initialCounts]="generateCounts()"
+    [chairsInventory]="store.plan()?.chairsInventory ?? 0"
+    [aisle]="store.settings().aisleMinM"
+    [result]="generateResult()"
+    (generate)="distribute($event)"
+    (closed)="generateOpen.set(false)"
+  />
+}
+@defer (on idle) {
+  <p-confirmdialog />
+}
 
 <app-toast [notice]="notice() || null" (closed)="notice.set('')">{{ notice() }}</app-toast>

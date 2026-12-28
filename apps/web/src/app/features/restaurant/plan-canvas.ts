@@ -10,21 +10,27 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import {
   CHAIR_SIZE_M,
   chairPositions,
   planModel,
+  type ObstacleKind,
   type PlanData,
   type PlanPoint,
 } from '@rayrecords/shared';
 import { DRAG_THRESHOLD, trackPointerDrag } from '../../core/ui/pointer-drag';
 import { Icon } from '../../core/ui/icon';
 import {
+  EDIT_INSETS,
   FLOOR_JOINTS_MIN_SCALE,
+  OBSTACLE_LABELS,
   PLANK_LENGTH_M,
   PLANK_WIDTH_M,
+  VIEW_INSETS,
   ZOOM_STEP,
+  fitNote,
   fitView,
   handlePositions,
   panBy,
@@ -84,26 +90,35 @@ export interface CanvasLine {
     '(document:keyup.space)': 'onSpace($event, false)',
   },
   styles: `
+    /* What floats on the plan is one tone above it, whether it lies on the floor or beside it. */
     :host {
+      --control: var(--menu);
+      --control-hover: var(--menu-hover);
+      --control-press: var(--menu-fill);
+
       position: relative;
       display: block;
       overflow: hidden;
       min-height: 12rem;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-container, 14px);
-      background: var(--surface-2);
+      border-radius: var(--radius-container);
+      background: var(--canvas);
       touch-action: none;
       user-select: none;
     }
 
     :host(.panning) svg {
       cursor: grab;
+      will-change: translate;
     }
 
+    /* The texts are measured in metres: the letter spacing of the page, in pixels, would pile them up. */
     svg {
       display: block;
       width: 100%;
       height: 100%;
+      /* The rest of the room is drawn too, for a pan to bring it in. */
+      overflow: visible;
+      letter-spacing: 0;
     }
 
     .room {
@@ -179,23 +194,27 @@ export interface CanvasLine {
       font-weight: 500;
     }
 
+    :is(.st-reserved, .st-seated, .st-releasing) .top {
+      stroke-width: 2;
+    }
+
     .st-reserved .top {
       fill: var(--warning-soft);
-      stroke: var(--warning);
+      stroke: var(--warning-solid);
     }
 
     .st-seated .top {
       fill: var(--accent-soft);
-      stroke: var(--accent);
+      stroke: var(--accent-text);
     }
 
     .st-releasing .top {
       fill: var(--success-soft);
-      stroke: var(--success);
+      stroke: var(--success-solid);
     }
 
     .moved .top {
-      stroke: var(--accent);
+      stroke: var(--accent-text);
       stroke-width: 2.5;
     }
 
@@ -206,20 +225,20 @@ export interface CanvasLine {
     }
 
     .drop-target .top {
-      stroke: var(--accent);
+      stroke: var(--accent-text);
       stroke-width: 3;
     }
 
     .selected {
       fill: none;
-      stroke: var(--accent);
+      stroke: var(--accent-text);
       stroke-width: 2;
       pointer-events: none;
     }
 
     .handle {
       fill: var(--surface);
-      stroke: var(--accent);
+      stroke: var(--accent-text);
       stroke-width: 1.5;
       cursor: pointer;
     }
@@ -255,42 +274,37 @@ export interface CanvasLine {
     }
 
     .el:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--accent-text);
       outline-offset: 2px;
     }
 
     .tools {
       position: absolute;
-      top: var(--space-2);
-      right: var(--space-2);
+      top: var(--space-3);
+      right: var(--space-3);
       display: flex;
-      gap: var(--space-1);
-    }
-
-    .tools .btn {
-      background: var(--surface);
+      gap: 6px;
     }
 
     :host(.tools-bottom) .tools {
       top: auto;
       bottom: var(--space-3);
-      right: var(--space-3);
     }
 
     .ruler {
       position: absolute;
-      bottom: var(--space-2);
+      bottom: var(--space-3);
       left: var(--space-3);
+      padding: 6px 14px 10px;
+      border-radius: var(--radius-lg);
+      background: var(--menu);
       display: flex;
       flex-direction: column;
       gap: 2px;
       color: var(--muted);
       font-size: var(--text-xs);
-      pointer-events: none;
-    }
-
-    .ruler {
       white-space: nowrap;
+      pointer-events: none;
     }
 
     @media (hover: none) {
@@ -314,11 +328,12 @@ export interface CanvasLine {
   `,
   template: `
     <svg
+      #svg
       [attr.viewBox]="box()"
+      [style.translate]="shift()"
       [attr.role]="focusable() ? 'group' : 'img'"
       [attr.aria-label]="ariaLabel()"
       (pointerdown)="onBackground($event)"
-      (wheel)="onWheel($event)"
     >
       <defs>
         <!-- Two rows of planks, the second shifted by half a plank; the joints are thin strips
@@ -668,18 +683,28 @@ export class PlanCanvas {
   protected readonly plank = { length: PLANK_LENGTH_M, width: PLANK_WIDTH_M, joint: 0.008 };
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
   private readonly size = signal({ width: 0, height: 0 });
   private readonly view = signal<PlanView>({ x: 0, y: 0, scale: 40 });
+  /** The view a pan started from: the plan stays drawn there and only its layer moves. */
+  private readonly drawn = signal<PlanView | null>(null);
   protected readonly panning = signal(false);
   protected readonly dropOver = signal<string | null>(null);
   private spaceHeld = false;
   private fitted: unknown = Symbol('none');
+  /** The view of the last fit: while it is the one on screen, a change of size fits the room again. */
+  private fittedView: PlanView | null = null;
 
   protected readonly box = computed(() => {
     const size = this.size();
     return size.width > 0
-      ? viewBox(this.view(), size)
+      ? viewBox(this.drawn() ?? this.view(), size)
       : `0 0 ${this.plan().widthM} ${this.plan().depthM}`;
+  });
+  protected readonly shift = computed(() => {
+    const from = this.drawn();
+    const { x, y, scale } = this.view();
+    return from && `${(from.x - x) * scale}px ${(from.y - y) * scale}px`;
   });
 
   protected readonly ruler = computed(() => {
@@ -696,25 +721,27 @@ export class PlanCanvas {
   protected readonly pad = computed(() => 4 / this.view().scale);
   protected readonly handleRadius = computed(() => 6 / this.view().scale);
 
-  private readonly blocked = computed(() => {
-    const model = planModel(this.plan(), { joinGapM: this.joinGapM() });
-    return model.blocked;
+  /** The chairs that stand at each table: worked out with the plan, not with the time of the day. */
+  private readonly chairs = computed(() => {
+    const { blocked } = planModel(this.plan(), { joinGapM: this.joinGapM() });
+    return this.plan().tables.map((table, index) =>
+      chairPositions(table).filter((chair) => !blocked[index]?.has(chair.index)),
+    );
   });
 
   protected readonly tables = computed(() => {
-    const blocked = this.blocked();
+    const chairs = this.chairs();
     const states = this.states();
     const notes = this.notes();
     const moved = new Set(this.ghosts().map((g) => g.tableId));
     return this.plan().tables.map((table, index) => {
-      const hidden = blocked[index] ?? new Set<number>();
       const note = notes[table.id] ?? '';
       return {
         table,
-        chairs: chairPositions(table).filter((chair) => !hidden.has(chair.index)),
+        chairs: chairs[index]!,
         state: states[table.id] ?? 'free',
         moved: moved.has(table.id),
-        note,
+        note: note && fitNote(note, table),
         title: `Mesa ${table.label} · ${table.seats} sillas${note ? ` · ${note}` : ''}`,
       };
     });
@@ -783,6 +810,10 @@ export class PlanCanvas {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.measure();
+      // Not in the template: there every notch would check the screen, also the ones left to the page.
+      this.svg().nativeElement.addEventListener('wheel', (e) => this.onWheel(e), {
+        passive: false,
+      });
       if (typeof ResizeObserver !== 'function') return;
       const observer = new ResizeObserver(() => this.measure());
       observer.observe(this.host);
@@ -805,8 +836,9 @@ export class PlanCanvas {
     const height = Math.round(rect.height);
     const old = this.size();
     if (width === old.width && height === old.height) return;
+    const untouched = this.view() === this.fittedView;
     // Keep the centre of what was on screen when the canvas changes size.
-    if (old.width > 0 && width > 0) {
+    if (!untouched && old.width > 0 && width > 0) {
       const v = this.view();
       this.view.set({
         ...v,
@@ -815,13 +847,19 @@ export class PlanCanvas {
       });
     }
     this.size.set({ width, height });
+    if (untouched) this.fit();
   }
 
-  /** Shows the whole room. */
+  /** Shows the whole room, clear of what floats over the canvas. */
   fit(): void {
     const size = this.size();
     if (size.width === 0) return;
-    this.view.set(fitView(this.plan(), size));
+    this.fittedView = fitView(
+      this.plan(),
+      size,
+      this.mode() === 'edit' ? EDIT_INSETS : VIEW_INSETS,
+    );
+    this.view.set(this.fittedView);
   }
 
   /** Zooms round the centre of the canvas. */
@@ -857,18 +895,16 @@ export class PlanCanvas {
     };
   }
 
-  /** A pointer position as a room point. */
-  private toPlan(event: { clientX: number; clientY: number }): PlanPoint {
-    const rect = this.host.getBoundingClientRect();
+  /** A pointer position as a room point; a drag measures the canvas once and passes its `rect`. */
+  private toPlan(
+    event: { clientX: number; clientY: number },
+    rect = this.host.getBoundingClientRect(),
+  ): PlanPoint {
     return screenToPlan(this.view(), { x: event.clientX - rect.left, y: event.clientY - rect.top });
   }
 
-  protected obstacleTitle(kind: string): string {
-    return (
-      { wall: 'Pared', column: 'Columna', bar: 'Barra', door: 'Puerta', other: 'Obstáculo' }[
-        kind
-      ] ?? kind
-    );
+  protected obstacleTitle(kind: ObstacleKind): string {
+    return kind === 'other' ? 'Obstáculo' : OBSTACLE_LABELS[kind];
   }
 
   protected onSpace(event: Event, down: boolean): void {
@@ -880,10 +916,11 @@ export class PlanCanvas {
     this.panning.set(down);
   }
 
-  protected onWheel(event: WheelEvent): void {
+  private onWheel(event: WheelEvent): void {
     // Read mode leaves a plain wheel to the page; Ctrl+wheel (and a trackpad pinch) zooms.
     if (this.mode() === 'view' && !event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
+    if (this.drawn()) return;
     const rect = this.host.getBoundingClientRect();
     const factor = event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
     this.view.update((v) =>
@@ -904,16 +941,15 @@ export class PlanCanvas {
   }
 
   private startPan(event: PointerEvent): void {
-    let lastX = event.clientX;
-    let lastY = event.clientY;
+    const from = this.view();
+    this.drawn.set(from);
     this.panning.set(true);
     trackPointerDrag({
-      move: (e) => {
-        this.view.update((v) => panBy(v, e.clientX - lastX, e.clientY - lastY));
-        lastX = e.clientX;
-        lastY = e.clientY;
+      move: (e) => this.view.set(panBy(from, e.clientX - event.clientX, e.clientY - event.clientY)),
+      end: () => {
+        this.drawn.set(null);
+        this.panning.set(this.spaceHeld);
       },
-      end: () => this.panning.set(this.spaceHeld),
     });
   }
 
@@ -957,13 +993,14 @@ export class PlanCanvas {
     ids: string[],
     threshold = DRAG_THRESHOLD,
   ): void {
-    const start = this.toPlan(event);
+    const rect = this.host.getBoundingClientRect();
+    const start = this.toPlan(event, rect);
     const startX = event.clientX;
     const startY = event.clientY;
     let started = threshold === 0;
     let last: CanvasGesture | null = null;
     const emit = (e: PointerEvent, phase: CanvasGesture['phase']) => {
-      const point = this.toPlan(e);
+      const point = this.toPlan(e, rect);
       last = {
         kind,
         phase,

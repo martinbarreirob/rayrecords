@@ -3,10 +3,8 @@ import {
   DEFAULT_TIME_ZONE,
   RESERVATION_STATUS_LABELS,
   RESERVATION_TRANSITIONS,
-  addDays,
   fromMinutes,
   seatingOptions,
-  serviceAt,
   stayOf,
   toMinutes,
   todayIn,
@@ -19,6 +17,8 @@ import {
   type RestaurantService,
   type RestaurantSettings,
 } from '@rayrecords/shared';
+import { capital, dayParts, joinSpanish, relativeDayWord } from '../../core/day-labels';
+import { normalizeText } from '../../core/text';
 import type { IconName } from '../../core/ui/tabler-icons.generated';
 
 /**
@@ -38,24 +38,17 @@ export const SOURCE_LABELS: Readonly<Record<ReservationSource, string>> = {
 /** The badge colour of each status (`.badge` modifiers). */
 export const STATUS_BADGE: Readonly<Record<ReservationStatus, string>> = {
   pending: 'warning',
-  confirmed: 'accent',
+  confirmed: 'accent dot',
   seated: 'success',
   finished: '',
   no_show: 'danger',
   cancelled: '',
 };
 
-const ACTIVE: readonly ReservationStatus[] = ['pending', 'confirmed', 'seated'];
-
 export function matchesStatus(r: Pick<Reservation, 'status'>, filter: StatusFilter): boolean {
   if (filter === 'all') return true;
-  if (filter === 'active') return ACTIVE.includes(r.status);
+  if (filter === 'active') return ACTIVE_RESERVATION_STATUSES.includes(r.status);
   return r.status === filter;
-}
-
-/** Words without accents or case: «Peña» is found typing «pena». */
-export function fold(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 /** Whether every word of `query` is in the name, phone or email (spaces in phones ignored). */
@@ -63,9 +56,9 @@ export function matchesQuery(
   r: Pick<Reservation, 'name' | 'phone' | 'email'>,
   query: string,
 ): boolean {
-  const words = fold(query).split(/\s+/).filter(Boolean);
+  const words = normalizeText(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
-  const haystack = fold(
+  const haystack = normalizeText(
     `${r.name} ${r.phone ?? ''} ${(r.phone ?? '').replace(/\s+/g, '')} ${r.email ?? ''}`,
   );
   return words.every((word) => haystack.includes(word));
@@ -94,7 +87,7 @@ export function bookTotals(reservations: readonly Pick<Reservation, 'status' | '
   reservations: number;
   covers: number;
 } {
-  const active = reservations.filter((r) => ACTIVE.includes(r.status));
+  const active = reservations.filter((r) => ACTIVE_RESERVATION_STATUSES.includes(r.status));
   return { reservations: active.length, covers: active.reduce((sum, r) => sum + r.partySize, 0) };
 }
 
@@ -129,7 +122,7 @@ export function statusActions(
     status,
     ...ACTION_LABELS[status],
     ...(index === 0 && status !== 'cancelled' && { primary: true as const }),
-    ...((status === 'cancelled' || status === 'no_show') && { danger: true as const }),
+    ...(status === 'cancelled' && { danger: true as const }),
   }));
   // The API undoes only a change made today (in the restaurant's time zone).
   const today =
@@ -178,9 +171,7 @@ export function tableLabels(
   plan: Pick<PlanData, 'tables'> | null,
   tableIds: readonly string[],
 ): string {
-  if (tableIds.length === 0) return '';
-  const labels = new Map((plan?.tables ?? []).map((t) => [t.id, t.label]));
-  return tableIds.map((id) => labels.get(id) ?? id).join('+');
+  return tableIds.map((id) => plan?.tables.find((t) => t.id === id)?.label ?? id).join('+');
 }
 
 /** A way to seat a reservation by hand: a table alone or tables pushed together. */
@@ -215,10 +206,12 @@ export function tableChoices(
     partySize: number;
   },
 ): TableChoice[] {
-  const active = new Set<string>(ACTIVE_RESERVATION_STATUSES);
   const mine = stayOf(target, settings.bufferMinutes);
   const others = book.filter(
-    (r) => r.id !== target.id && r.date === target.date && active.has(r.status),
+    (r) =>
+      r.id !== target.id &&
+      r.date === target.date &&
+      ACTIVE_RESERVATION_STATUSES.includes(r.status),
   );
   const holder = (tableIds: readonly string[]) =>
     others.find((r) => {
@@ -291,20 +284,6 @@ export function availabilityMessage(
   };
 }
 
-/** «a, b y c». */
-export function joinSpanish(items: readonly string[]): string {
-  if (items.length <= 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
-}
-
-/** The service a time belongs to (start to last seating), or the first one as a fallback. */
-export function serviceForTime(
-  services: readonly RestaurantService[],
-  time: string,
-): RestaurantService | undefined {
-  return serviceAt(services, time);
-}
-
 /** The service on now (or the next one today, or the last), for the default tab. */
 export function currentService(
   services: readonly RestaurantService[],
@@ -316,114 +295,12 @@ export function currentService(
   return sorted.find((s) => s.start > nowTime) ?? sorted[sorted.length - 1];
 }
 
-const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const MONTHS = [
-  'ene',
-  'feb',
-  'mar',
-  'abr',
-  'may',
-  'jun',
-  'jul',
-  'ago',
-  'sept',
-  'oct',
-  'nov',
-  'dic',
-];
-
 /** «Hoy · martes 9 dic», «Mañana · ...», or just the date. */
 export function dayLabel(date: string, today: string): string {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  const weekday = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]!;
-  const text = `${weekday} ${d} ${MONTHS[m - 1]}`;
-  const diff = Math.round((Date.UTC(y, m - 1, d) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-  if (diff === 0) return `Hoy · ${text}`;
-  if (diff === 1) return `Mañana · ${text}`;
-  if (diff === -1) return `Ayer · ${text}`;
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-const WEEKDAYS_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const MONTHS_LONG = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-];
-
-function partsOf(date: string): [number, number, number] {
-  return date.split('-').map(Number) as [number, number, number];
-}
-
-function weekdayOf(date: string): number {
-  const [y, m, d] = partsOf(date);
-  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-}
-
-/** «Jue 10 dic»: the label of the date button. */
-export function shortDayLabel(date: string): string {
-  const [, m, d] = partsOf(date);
-  return `${WEEKDAYS_SHORT[weekdayOf(date)]} ${d} ${MONTHS[m - 1]}`;
-}
-
-/** «jueves 10 de diciembre de 2026»: what a day of the calendar reads aloud. */
-export function longDayLabel(date: string): string {
-  const [y, m, d] = partsOf(date);
-  return `${WEEKDAYS[weekdayOf(date)]} ${d} de ${MONTHS_LONG[m - 1]} de ${y}`;
-}
-
-/** «Hoy», «Mañana», «Ayer» or nothing: the word next to the title. */
-export function relativeDayWord(date: string, today: string): string {
-  if (date === today) return 'Hoy';
-  if (date === addDays(today, 1)) return 'Mañana';
-  if (date === addDays(today, -1)) return 'Ayer';
-  return '';
-}
-
-/** «diciembre 2026» for a `YYYY-MM` month. */
-export function monthTitle(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return `${MONTHS_LONG[m - 1]} ${y}`;
-}
-
-/** The month `n` months away from a `YYYY-MM` month. */
-export function shiftMonth(month: string, n: number): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const index = y * 12 + (m - 1) + n;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
-}
-
-export interface CalendarDay {
-  date: string;
-  /** Part of the month on screen (the others fill the first and last week). */
-  inMonth: boolean;
-}
-
-/** The weeks of a month for a calendar, Monday first, filled with the days around it. */
-export function monthGrid(month: string): CalendarDay[][] {
-  const first = `${month}-01`;
-  // Monday = 0 ... Sunday = 6.
-  const lead = (weekdayOf(first) + 6) % 7;
-  const weeks: CalendarDay[][] = [];
-  let day = addDays(first, -lead);
-  do {
-    const week: CalendarDay[] = [];
-    for (let i = 0; i < 7; i++) {
-      week.push({ date: day, inMonth: day.startsWith(month) });
-      day = addDays(day, 1);
-    }
-    weeks.push(week);
-  } while (day.startsWith(month));
-  return weeks;
+  const { weekday, day, monthShort } = dayParts(date);
+  const text = `${weekday} ${day} ${monthShort}`;
+  const word = relativeDayWord(date, today);
+  return word ? `${word} · ${text}` : capital(text);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -10,22 +10,14 @@ import {
   currentService,
   dayLabel,
   defaultSlot,
-  fold,
   groupByTime,
-  joinSpanish,
-  longDayLabel,
   matchesQuery,
   matchesStatus,
-  monthGrid,
-  monthTitle,
   needsLabels,
   nowTimeIn,
   parseZoom,
   partyLabel,
-  relativeDayWord,
   reservationsLabel,
-  shiftMonth,
-  shortDayLabel,
   slotNewTime,
   slotOf,
   slotStats,
@@ -57,7 +49,6 @@ describe('filters and search', () => {
     expect(matchesQuery(r, 'ejemplo')).toBe(true);
     expect(matchesQuery(r, 'lopez')).toBe(false);
     expect(matchesQuery(r, '  ')).toBe(true);
-    expect(fold('Ñandú')).toBe('nandu');
   });
 });
 
@@ -99,6 +90,7 @@ describe('status actions', () => {
     expect(ids(confirmed)).toEqual(['seated', 'cancelled', 'no_show']);
     expect(confirmed[0]).toMatchObject({ label: 'Sentar', primary: true });
     expect(confirmed[1]).toMatchObject({ label: 'Cancelar', danger: true });
+    expect(confirmed[2]).not.toHaveProperty('danger');
     expect(ids(statusActions({ status: 'seated' }))).toEqual(['finished']);
     expect(ids(statusActions({ status: 'finished' }))).toEqual([]);
   });
@@ -149,7 +141,6 @@ describe('labels', () => {
     expect(tableLabels(null, [])).toBe('');
     expect(partyLabel(1)).toBe('1 persona');
     expect(partyLabel(6)).toBe('6 personas');
-    expect(joinSpanish(['21:00', '21:15', '21:30'])).toBe('21:00, 21:15 y 21:30');
   });
 
   it('names the day relative to today', () => {
@@ -233,41 +224,6 @@ describe('table choices', () => {
     // Editing Eva herself: her own table is free for her.
     const mine = tableChoices(plan, SETTINGS, book, { ...target, id: 'x'.repeat(24) });
     expect(mine.find((c) => c.label === '3')!.busyWith).toBeNull();
-  });
-});
-
-describe('day labels and the month calendar', () => {
-  it('names the day for the date button and for screen readers', () => {
-    expect(shortDayLabel('2026-12-10')).toBe('Jue 10 dic');
-    expect(shortDayLabel('2026-03-01')).toBe('Dom 1 mar');
-    expect(longDayLabel('2026-12-10')).toBe('jueves 10 de diciembre de 2026');
-    expect(relativeDayWord('2026-12-10', '2026-12-10')).toBe('Hoy');
-    expect(relativeDayWord('2026-12-11', '2026-12-10')).toBe('Mañana');
-    expect(relativeDayWord('2026-12-09', '2026-12-10')).toBe('Ayer');
-    expect(relativeDayWord('2026-12-24', '2026-12-10')).toBe('');
-  });
-
-  it('moves between months across years', () => {
-    expect(monthTitle('2026-12')).toBe('diciembre 2026');
-    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
-    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
-    expect(shiftMonth('2026-05', -17)).toBe('2024-12');
-  });
-
-  it('lays a month in whole weeks from Monday, filled with the days around it', () => {
-    // December 2026 starts on a Tuesday and ends on a Thursday.
-    const weeks = monthGrid('2026-12');
-    expect(weeks).toHaveLength(5);
-    expect(weeks.every((w) => w.length === 7)).toBe(true);
-    expect(weeks[0]![0]).toEqual({ date: '2026-11-30', inMonth: false });
-    expect(weeks[0]![1]).toEqual({ date: '2026-12-01', inMonth: true });
-    expect(weeks[4]![3]).toEqual({ date: '2026-12-31', inMonth: true });
-    expect(weeks[4]![6]).toEqual({ date: '2027-01-03', inMonth: false });
-    // February 2027 starts on a Monday and fills exactly four weeks.
-    const feb = monthGrid('2027-02');
-    expect(feb).toHaveLength(4);
-    expect(feb[0]![0]!.date).toBe('2027-02-01');
-    expect(feb.flat().every((d) => d.inMonth)).toBe(true);
   });
 });
 

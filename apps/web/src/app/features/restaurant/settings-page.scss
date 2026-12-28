@@ -1,89 +1,52 @@
 @use '../../core/ui/breakpoints' as bp;
+@use './setting-rows';
+
+@include setting-rows.rows(7rem);
 
 .body {
   display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
+  grid-template-columns: 14rem minmax(0, 1fr);
   gap: var(--space-5);
 }
 
-.menu {
-  align-self: start;
-  display: flex;
-  flex-direction: column;
+app-side-menu {
+  --entry-icon: var(--muted);
+
   gap: var(--space-1);
+  font-weight: 500;
+  white-space: nowrap;
 
-  button {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--surface-2);
-    }
-
-    &[aria-current='true'] {
-      --icon-stroke: 2.4;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-    }
-  }
-
-  .hint {
-    margin-top: var(--space-3);
+  + .hint {
+    margin-top: var(--space-4);
+    padding: 0 var(--space-4);
   }
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--gap);
   max-width: 52rem;
   min-width: 0;
-}
-
-.hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
 }
 
 .service {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  min-width: 0;
   margin: 0;
-  padding: var(--space-3);
 
   .remove {
     align-self: flex-start;
-  }
-
-  .alert {
-    margin: 0;
+    margin: 0 0 -6px -14px;
   }
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.field {
-  margin: 0;
-}
-
-.narrow {
-  max-width: 26rem;
+  gap: var(--space-4);
 }
 
 .add {
@@ -91,27 +54,40 @@
 }
 
 .turns {
-  max-width: 26rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 
-  .input {
-    width: 7rem;
+  .table {
+    --cell-height: 60px;
+
+    max-width: 30rem;
+  }
+
+  td:last-child {
+    text-align: right;
+  }
+}
+
+// Three in a row leave no room for the two sizes of a slot.
+@include bp.below(laptop) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
 @include bp.below(tablet) {
   .body {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
   }
 
-  .menu {
-    flex-flow: row wrap;
+  app-side-menu {
+    --entry-bg: var(--control);
 
-    button {
-      min-height: var(--touch-target);
+    + .hint {
+      margin-top: var(--space-1);
+      padding: 0;
     }
-  }
-
-  .grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }

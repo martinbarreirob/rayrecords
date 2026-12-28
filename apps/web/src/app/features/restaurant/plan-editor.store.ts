@@ -177,8 +177,13 @@ export class PlanEditorStore {
   readonly current = computed(() => this.plans().find((p) => p.id === this.currentId()) ?? null);
 
   private readonly history = signal<History<PlanData> | null>(null);
-  /** A change in progress (a drag), drawn but not yet in the history. */
-  private readonly transient = signal<PlanData | null>(null);
+  /**
+   * A change in progress (a drag), drawn but not yet in the history. Most moves of the pointer stay
+   * on the same step of the grid: they are no change, so the plan is not checked nor drawn again.
+   */
+  private readonly transient = signal<PlanData | null>(null, {
+    equal: (a, b) => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b)),
+  });
   /** The plan as last loaded or saved: the editor is dirty while the present is another one. */
   private readonly saved = signal<PlanData | null>(null);
 

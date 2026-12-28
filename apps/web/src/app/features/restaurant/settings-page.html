@@ -21,22 +21,17 @@
   <div class="empty" role="status">Cargando ajustes…</div>
 } @else {
   <div class="body">
-    <nav class="menu" aria-label="Apartados de los ajustes">
-      @for (entry of sections; track entry.id) {
-        <button
-          type="button"
-          [attr.aria-current]="section() === entry.id"
-          (click)="section.set(entry.id)"
-        >
-          <app-icon [name]="entry.icon" />
-          {{ entry.label }}
-        </button>
-      }
+    <div>
+      <app-side-menu
+        aria-label="Apartados de los ajustes"
+        [sections]="sections"
+        [(active)]="section"
+      />
       <p class="hint">
         Se guarda con «Guardar»{{ dirty() ? ': hay cambios sin guardar' : '' }}. Los servicios se
         comprueban juntos (no pueden solaparse).
       </p>
-    </nav>
+    </div>
 
     <form
       class="form"
@@ -144,7 +139,7 @@
               </fieldset>
             }
             @if (draft().services.length < 6) {
-              <button type="button" class="btn sm add" (click)="addService()">
+              <button type="button" class="btn add" (click)="addService()">
                 <app-icon name="plus" />
                 Añadir servicio
               </button>
@@ -156,118 +151,132 @@
               usa la primera regla que cubre al grupo; el margen se añade entre una reserva y la
               siguiente en la misma mesa.
             </p>
-            <table class="table turns">
-              <thead>
-                <tr>
-                  <th scope="col">Hasta (personas)</th>
-                  <th scope="col">Minutos</th>
-                  <th scope="col"><span class="sr-only">Quitar</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (t of draft().turnMinutes; track $index; let i = $index) {
+            <div class="card turns">
+              <table class="table">
+                <thead>
                   <tr>
-                    <td>
-                      <input
-                        class="input"
-                        type="number"
-                        min="1"
-                        [max]="maxParty"
-                        [attr.aria-label]="'Hasta, regla ' + (i + 1)"
-                        [attr.aria-invalid]="invalid().has('turn-maxParty-' + i)"
-                        [value]="t.maxParty"
-                        (change)="setTurn(i, 'maxParty', $any($event.target).value)"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        class="input"
-                        type="number"
-                        min="15"
-                        max="600"
-                        step="15"
-                        [attr.aria-label]="'Minutos, regla ' + (i + 1)"
-                        [attr.aria-invalid]="invalid().has('turn-minutes-' + i)"
-                        [value]="t.minutes"
-                        (change)="setTurn(i, 'minutes', $any($event.target).value)"
-                      />
-                    </td>
-                    <td>
-                      @if (draft().turnMinutes.length > 1) {
-                        <button
-                          type="button"
-                          class="btn ghost sm icon"
-                          [attr.aria-label]="'Quitar la regla ' + (i + 1)"
-                          (click)="removeTurn(i)"
-                        >
-                          <app-icon name="trash" />
-                        </button>
-                      }
-                    </td>
+                    <th scope="col">Hasta (personas)</th>
+                    <th scope="col">Minutos</th>
+                    <th scope="col"><span class="sr-only">Quitar</span></th>
                   </tr>
-                }
-              </tbody>
-            </table>
-            <button type="button" class="btn sm add" (click)="addTurn()">
-              <app-icon name="plus" /> Añadir regla
-            </button>
-            <div class="field narrow">
-              <label for="buffer">Margen entre reservas (min)</label>
-              <input
-                id="buffer"
-                [attr.aria-invalid]="invalid().has('bufferMinutes')"
-                class="input"
-                type="number"
-                min="0"
-                max="120"
-                step="5"
-                [value]="draft().bufferMinutes"
-                (change)="setNumber('bufferMinutes', $any($event.target).value, 0, 120)"
-              />
-              <span class="hint">Para recoger y montar la mesa antes del siguiente grupo.</span>
+                </thead>
+                <tbody>
+                  @for (t of draft().turnMinutes; track $index; let i = $index) {
+                    <tr>
+                      <td>
+                        <input
+                          class="input"
+                          type="number"
+                          min="1"
+                          [max]="maxParty"
+                          [attr.aria-label]="'Hasta, regla ' + (i + 1)"
+                          [attr.aria-invalid]="invalid().has('turn-maxParty-' + i)"
+                          [value]="t.maxParty"
+                          (change)="setTurn(i, 'maxParty', $any($event.target).value)"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          class="input"
+                          type="number"
+                          min="15"
+                          max="600"
+                          step="15"
+                          [attr.aria-label]="'Minutos, regla ' + (i + 1)"
+                          [attr.aria-invalid]="invalid().has('turn-minutes-' + i)"
+                          [value]="t.minutes"
+                          (change)="setTurn(i, 'minutes', $any($event.target).value)"
+                        />
+                      </td>
+                      <td>
+                        @if (draft().turnMinutes.length > 1) {
+                          <button
+                            type="button"
+                            class="btn ghost sm icon"
+                            [attr.aria-label]="'Quitar la regla ' + (i + 1)"
+                            (click)="removeTurn(i)"
+                          >
+                            <app-icon name="trash" />
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              <button type="button" class="btn sm add" (click)="addTurn()">
+                <app-icon name="plus" /> Añadir regla
+              </button>
+            </div>
+            <div class="card settings">
+              <div class="setting">
+                <div>
+                  <label for="buffer">Margen entre reservas (min)</label>
+                  <span class="hint">Para recoger y montar la mesa antes del siguiente grupo.</span>
+                </div>
+                <input
+                  id="buffer"
+                  [attr.aria-invalid]="invalid().has('bufferMinutes')"
+                  class="input"
+                  type="number"
+                  min="0"
+                  max="120"
+                  step="5"
+                  [value]="draft().bufferMinutes"
+                  (change)="setNumber('bufferMinutes', $any($event.target).value, 0, 120)"
+                />
+              </div>
             </div>
           }
           @case ('room') {
-            @for (f of roomFields; track f.key) {
-              <div class="field narrow">
-                <label [for]="'room-' + f.key">{{ f.label }} ({{ f.unit }})</label>
-                <input
-                  class="input"
-                  type="number"
-                  [id]="'room-' + f.key"
-                  [attr.aria-invalid]="invalid().has(f.key)"
-                  [min]="f.min"
-                  [max]="f.max"
-                  [step]="f.step"
-                  [value]="draft()[f.key]"
-                  (change)="setNumber(f.key, $any($event.target).value, f.min, f.max)"
-                />
-                <span class="hint">{{ f.help }}</span>
-              </div>
-            }
+            <div class="card settings">
+              @for (f of roomFields; track f.key) {
+                <div class="setting">
+                  <div>
+                    <label [for]="'room-' + f.key">{{ f.label }} ({{ f.unit }})</label>
+                    <span class="hint">{{ f.help }}</span>
+                  </div>
+                  <input
+                    class="input"
+                    type="number"
+                    [id]="'room-' + f.key"
+                    [attr.aria-invalid]="invalid().has(f.key)"
+                    [min]="f.min"
+                    [max]="f.max"
+                    [step]="f.step"
+                    [value]="draft()[f.key]"
+                    (change)="setNumber(f.key, $any($event.target).value, f.min, f.max)"
+                  />
+                </div>
+              }
+            </div>
           }
           @case ('planner') {
             <p class="hint">
               El planificador busca la asignación de menor coste. Cada peso dice cuánto pesa una
               cosa frente a las demás: sube el de lo que más te importe evitar.
             </p>
-            @for (f of weightFields; track f.key) {
-              <div class="field narrow">
-                <label [for]="'w-' + f.key">{{ f.label }}</label>
-                <input
-                  class="input"
-                  type="number"
-                  min="0"
-                  step="1"
-                  [id]="'w-' + f.key"
-                  [attr.aria-invalid]="invalid().has('w-' + f.key)"
-                  [value]="draft().weights[f.key]"
-                  (change)="setWeight(f.key, $any($event.target).value)"
-                />
-                <span class="hint">{{ f.help }}</span>
-              </div>
-            }
-            <button type="button" class="btn sm ghost add" (click)="restoreDefaults()">
+            <div class="card settings">
+              @for (f of weightFields; track f.key) {
+                <div class="setting">
+                  <div>
+                    <label [for]="'w-' + f.key">{{ f.label }}</label>
+                    <span class="hint">{{ f.help }}</span>
+                  </div>
+                  <input
+                    class="input"
+                    type="number"
+                    min="0"
+                    step="1"
+                    [id]="'w-' + f.key"
+                    [attr.aria-invalid]="invalid().has('w-' + f.key)"
+                    [value]="draft().weights[f.key]"
+                    (change)="setWeight(f.key, $any($event.target).value)"
+                  />
+                </div>
+              }
+            </div>
+            <button type="button" class="btn ghost add" (click)="restoreDefaults()">
               <app-icon name="refresh" />
               Volver a los valores de fábrica
             </button>
