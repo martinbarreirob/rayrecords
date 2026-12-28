@@ -1,15 +1,27 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { salesCents, deferredRefs, voidedLaterRefs, type CashClose } from '@rayrecords/shared';
-import { formatCents, formatSignedCents } from '../../../core/format';
+import { formatCents, formatDateTime, formatSignedCents } from '../../../core/format';
+import { SortButton } from '../../../core/ui/data-table/sort-button';
+import { createTable, type TableSort } from '../../../core/ui/data-table/table-model';
 import { Icon } from '../../../core/ui/icon';
-import { formatTicketDate } from '../tickets/tickets-logic';
 import { CashCloseTickets, CloseTicketsCache } from './cash-close-tickets';
 import { CashExpectedSums } from './cash-expected-sums';
 import { CashSalesFigures } from './cash-sales-figures';
 import {
   BALANCE_BADGES,
   BALANCE_LABELS,
+  CLOSES_PAGE,
+  CLOSE_COLUMNS,
   balanceChip,
   balanceOf,
   closesSummary,
@@ -19,9 +31,12 @@ import {
   ticketsRangeLine,
 } from './cash-logic';
 
+const NEWEST_FIRST: TableSort = { id: 'number', direction: 'desc' };
+
 /**
- * The closes made, newest first, as the table of the screen: number, date, tickets, total and
- * whether the count matched. A row opens under it with the close laid out as the card of the open
+ * The closes made as the table of the screen: number, date, tickets, total and whether the count
+ * matched. They go newest first until a header is pressed; any other order needs all of them, so it
+ * asks for the ones still to load. A row opens under it with the close laid out as the card of the open
  * till (which tickets, what was sold, the float and how the cash moved up to what should have been
  * there, then the count, what stayed and what went to the bank), its note, its tickets, what it
  * said before a reopening or a correction, and the buttons that print its Z again and (the last one
@@ -29,31 +44,59 @@ import {
  */
 @Component({
   selector: 'app-cash-closes-table',
-  imports: [NgTemplateOutlet, Icon, CashCloseTickets, CashExpectedSums, CashSalesFigures],
+  imports: [
+    NgTemplateOutlet,
+    Icon,
+    SortButton,
+    CashCloseTickets,
+    CashExpectedSums,
+    CashSalesFigures,
+  ],
   // The tickets of each close, loaded once while the table lives.
   providers: [CloseTicketsCache],
   styles: `
     @use '../../../core/ui/breakpoints' as bp;
+    @use '../../../core/ui/skeleton';
+    @use '../../../core/ui/surface';
 
     :host {
       display: block;
       min-width: 0;
+      --fold: var(--motion-slow) var(--ease);
     }
 
-    .list {
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
+    /* Dimmed while the closes still to load come to take their place. */
+    .frame {
+      position: relative;
+
+      @include skeleton.refreshing;
     }
 
-    .scroll {
-      overflow-x: auto;
+    /* The rows go under the labels, which stay, inside the round corners of the card. */
+    .corners {
+      @include surface.corners;
     }
 
     th {
-      height: 36px;
-      white-space: nowrap;
+      @include surface.sticky-head;
+    }
+
+    .table {
+      --cell-height: var(--row-height);
+    }
+
+    /* The row under the pointer is not filled: its date is underlined. */
+    @media (hover: hover) {
+      .close-row:hover {
+        .when {
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+
+        .c-chev {
+          color: var(--text);
+        }
+      }
     }
 
     /* Not «row»: that global utility is a flex box and would break the table row apart. */
@@ -61,12 +104,16 @@ import {
       cursor: pointer;
     }
 
-    .c-when {
+    th {
+      white-space: nowrap;
+    }
+
+    td.c-when {
       color: var(--muted);
       white-space: nowrap;
     }
 
-    .c-total {
+    td.c-total {
       font-weight: 500;
       white-space: nowrap;
     }
@@ -74,59 +121,91 @@ import {
     /* A long difference and «Rev. N» go one under the other rather than widen the table. */
     .c-balance .badge {
       margin-block: 1px;
-      white-space: nowrap;
     }
 
     .c-chev {
       width: 44px;
       color: var(--muted);
-      text-align: right;
 
       app-icon {
-        display: inline-block;
-        transition: transform 0.15s;
+        display: block;
+        width: 1em;
+        margin-left: auto;
+        transition: transform var(--fold);
       }
     }
 
     tr.close-row.is-open {
-      td {
-        border-bottom-color: transparent;
-        background: var(--row-hover);
-      }
-
       .c-chev app-icon {
         transform: rotate(90deg);
       }
     }
 
     /* The close just made, until it is opened. */
-    tr.close-row.fresh td {
-      background: var(--success-soft);
+    .table tr.close-row.fresh td {
+      background-color: var(--success-soft);
     }
 
-    tr.detail-row td {
-      padding-top: 0;
-      padding-bottom: var(--space-4);
-      background: var(--row-hover);
+    .table tr.detail-row td {
+      @include surface.no-rule;
+
+      /* Under the last close it keeps the air the row over it had. */
+      height: 0;
+      padding: 0 0 var(--pad-bottom);
     }
 
-    /* The detail keeps its own background on hover: it is not a row to pick. */
-    .table tbody tr.detail-row:hover td {
-      background: var(--row-hover);
+    /* What a row opens grows from nothing and goes back to it. */
+    .fold {
+      display: grid;
+      grid-template-rows: 1fr;
+      /* The columns are as wide as their figures, whatever is open. */
+      contain: inline-size;
+
+      > div {
+        min-height: 0;
+        overflow: hidden;
+        contain: paint;
+      }
+    }
+
+    /* The row has an animation of its own so that its removal waits for the fold. */
+    :is(.opening, .closing) {
+      animation: hold var(--fold);
+    }
+
+    .opening .fold {
+      animation: unfold var(--fold);
+    }
+
+    .closing .fold {
+      animation: unfold var(--fold) reverse forwards;
+    }
+
+    @keyframes hold {
+      from,
+      to {
+        visibility: visible;
+      }
+    }
+
+    @keyframes unfold {
+      from {
+        grid-template-rows: 0fr;
+        opacity: 0;
+      }
     }
 
     .detail {
+      @include surface.on-card;
+
       display: grid;
       gap: var(--space-3);
+      padding: 0 var(--space-3) var(--space-3);
 
       /* The close as the card of the open till: its tickets, what it sold and the sums. */
       .sheet {
         display: grid;
         gap: var(--space-3);
-        padding: var(--space-4);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-lg);
-        background: var(--surface);
       }
 
       /* The close's tickets and dates on the left, its buttons on the right. */
@@ -136,16 +215,13 @@ import {
         align-items: center;
         justify-content: space-between;
         gap: var(--space-2) var(--space-3);
+        padding-inline: var(--space-2);
+        color: var(--muted);
+        font-size: var(--text-sm);
       }
 
       .head-lines {
         min-width: 0;
-      }
-
-      .sheet-head p {
-        margin: 0;
-        color: var(--muted);
-        font-size: var(--text-sm);
       }
 
       /* What should have been there and the count: side by side when there is room. */
@@ -156,8 +232,9 @@ import {
         gap: var(--space-3);
       }
 
-      .note {
-        margin: 0;
+      .note,
+      .history {
+        padding-inline: var(--space-2);
         color: var(--muted);
         font-size: var(--text-sm);
         overflow-wrap: anywhere;
@@ -165,20 +242,12 @@ import {
 
       .history {
         margin: 0;
-        padding: 0;
-        color: var(--muted);
-        font-size: var(--text-xs);
         list-style: none;
-
-        li + li {
-          margin-top: 2px;
-        }
       }
 
       .buttons {
         display: flex;
         flex-wrap: wrap;
-        justify-content: flex-end;
         gap: var(--space-2);
       }
     }
@@ -189,23 +258,44 @@ import {
       align-items: center;
       justify-content: space-between;
       gap: var(--space-2);
-      min-height: 28px;
-      margin-top: var(--space-2);
+      min-height: var(--control-height-sm);
+      margin-top: var(--space-1);
+      padding-left: var(--space-4);
       color: var(--muted);
-      font-size: var(--text-sm);
     }
 
-    .none {
-      margin: 0;
-      padding: var(--space-6) var(--space-4);
-      color: var(--muted);
-      font-size: var(--text-sm);
-      text-align: center;
+    /*
+     * Beside the day, the rows scroll in what is left of the window. Stacked under it, or on a phone,
+     * it is the page that scrolls.
+     */
+    @include bp.from(laptop) {
+      :host,
+      section,
+      .frame {
+        display: flex;
+        flex: 0 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        max-height: 100%;
+      }
+
+      .scroll {
+        @include surface.scroll-rows;
+      }
+
+      .foot {
+        flex: none;
+      }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .c-chev app-icon {
-        transition: none;
+    /* Beside the day in a narrow window: smaller figures, closer together. */
+    @media (1024px <= width < 1240px) {
+      .table {
+        font-size: var(--text-sm);
+
+        :is(th, td):not(:first-child, :last-child) {
+          padding-inline: 6px;
+        }
       }
     }
 
@@ -216,8 +306,7 @@ import {
 
     /*
      * A phone: the row keeps the number, the date, the total and the chevron, so the table fits the
-     * screen with no sideways scroll; the tickets count and the count's chip go to the detail, whose
-     * sides get slimmer and whose sums stack.
+     * screen with no sideways scroll; the tickets count and the count's chip go to the detail.
      */
     @include bp.below(tablet) {
       .c-tickets,
@@ -225,250 +314,247 @@ import {
         display: none;
       }
 
-      .table :is(th, td) {
-        padding-right: var(--space-2);
-        padding-left: var(--space-2);
-      }
-
-      .c-when {
-        font-size: var(--text-sm);
+      td.c-when {
         white-space: normal;
       }
 
       .c-chev {
         width: var(--space-6);
-      }
-
-      tr.detail-row td {
-        padding-bottom: var(--space-3);
+        padding-left: 0;
       }
 
       .detail {
-        .sheet {
-          padding: var(--space-3);
-        }
-
         .sheet-chips {
           display: flex;
           flex-wrap: wrap;
           gap: var(--space-1);
-          margin-bottom: var(--space-1);
         }
 
-        .sums {
-          grid-template-columns: minmax(0, 1fr);
-        }
-
-        /* The buttons take a row of their own, each half of it, with their labels on one line. */
+        /* The buttons take a row of their own, sharing it, with their labels on one line. */
         .buttons {
           flex: 1 1 100%;
         }
 
         .buttons .btn {
-          flex: 1 1 0;
-          white-space: nowrap;
+          flex: 1 1 auto;
         }
       }
     }
   `,
   template: `
-    <section class="list" aria-label="Cierres realizados" [attr.aria-busy]="loading()">
+    <section aria-label="Cierres realizados" [attr.aria-busy]="loading() || completing()">
       @if (closes().length) {
-        <div class="scroll">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">N.º</th>
-                <th scope="col">Fecha</th>
-                <th scope="col" class="num c-tickets">Tickets</th>
-                <th scope="col" class="num">Total</th>
-                <th scope="col" class="c-balance">Arqueo</th>
-                <th scope="col" class="c-chev"><span class="sr-only">Detalle</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of rows(); track row.close.id) {
-                @let close = row.close;
-                @let isOpen = openNumber() === close.number;
-                <!-- The chips of the count: in the row, and at the head of the detail on a phone. -->
-                <ng-template #chips>
-                  @if (close.reopenedAt) {
-                    <span class="badge warning">Reabierto</span>
-                  } @else {
-                    <span class="badge" [class]="row.badge">{{ row.chip }}</span>
-                    @if ((close.revision ?? 1) > 1) {
-                      <span
-                        class="badge"
-                        title="Guardado de nuevo: reabierto o con el arqueo corregido"
-                      >
-                        Rev. {{ close.revision }}
-                      </span>
-                    }
-                  }
-                </ng-template>
-                <tr
-                  class="close-row"
-                  [class.reopened]="!!close.reopenedAt"
-                  [class.is-open]="isOpen"
-                  [class.fresh]="fresh() === close.number && !isOpen"
-                  (click)="toggle(close.number)"
-                >
-                  <td>
-                    <button
-                      type="button"
-                      class="row-key"
-                      [attr.aria-expanded]="isOpen"
-                      [attr.aria-label]="'Cierre n.º ' + close.number + ': ver el detalle'"
-                      (click)="$event.stopPropagation(); toggle(close.number)"
+        <div class="frame" [class.is-refreshing]="completing()">
+          <div class="scroll">
+            <table class="table ruled">
+              <thead>
+                <tr>
+                  @for (column of table.columns; track column.id) {
+                    <th
+                      scope="col"
+                      [class]="'c-' + column.id"
+                      [class.num]="column.numeric"
+                      [attr.aria-sort]="table.ariaSort(column)"
                     >
-                      #{{ close.number }}
-                    </button>
-                  </td>
-                  <td class="c-when">{{ row.date }}</td>
-                  <td class="num c-tickets">{{ close.totals.tickets }}</td>
-                  <td class="num c-total">{{ row.total }}</td>
-                  <td class="c-balance"><ng-container [ngTemplateOutlet]="chips" /></td>
-                  <td class="c-chev" aria-hidden="true"><app-icon name="chevron-right" /></td>
+                      <app-sort-button [table]="table" [column]="column" />
+                    </th>
+                  }
+                  <th scope="col" class="c-chev"><span class="sr-only">Detalle</span></th>
                 </tr>
-                @if (isOpen) {
-                  <tr class="detail-row">
-                    <td colspan="6">
-                      <div class="detail">
-                        <section class="sheet" [attr.aria-label]="'Cierre n.º ' + close.number">
-                          <header class="sheet-head">
-                            @if (!close.reopenedAt) {
-                              <div class="sheet-chips">
-                                <ng-container [ngTemplateOutlet]="chips" />
-                              </div>
-                            }
-                            <div class="head-lines">
-                              @if (row.tickets) {
-                                <p>{{ row.tickets }}</p>
-                              }
-                              <p>{{ row.since }}</p>
-                              @if (row.correction) {
-                                <p>{{ row.correction }}</p>
-                              }
-                            </div>
-                            <div class="buttons">
-                              @if (!close.reopenedAt) {
-                                <button
-                                  type="button"
-                                  class="btn"
-                                  [title]="'Imprimir otra vez el Z n.º ' + close.number"
-                                  (click)="reprint.emit(close)"
-                                >
-                                  <app-icon name="printer" />
-                                  Imprimir Z
-                                </button>
-                              }
-                              @if (reopenable() === close.number) {
-                                <button
-                                  type="button"
-                                  class="btn"
-                                  title="Corrige el recuento, lo que se deja en caja y la nota sin reabrirlo"
-                                  (click)="recount.emit(close)"
-                                >
-                                  <app-icon name="coins" />
-                                  Corregir arqueo
-                                </button>
-                              }
-                              @if (reopenable() === close.number) {
-                                <button
-                                  type="button"
-                                  class="btn primary"
-                                  title="Vuelve a abrir este cierre para corregirlo o añadir tickets"
-                                  (click)="reopen.emit(close)"
-                                >
-                                  <app-icon name="lock-open" />
-                                  Reabrir
-                                </button>
-                              }
-                            </div>
-                          </header>
-                          <app-cash-sales-figures [totals]="close.totals" />
-                          <div class="sums">
-                            <app-cash-expected-sums
-                              [figures]="close"
-                              [first]="close.since === null"
-                              label="Lo que debía haber en caja"
-                            />
-                            <dl class="sum-list" aria-label="Arqueo">
-                              <div>
-                                <dt>Contado</dt>
-                                <dd>{{ money(close.countedCents) }}</dd>
-                              </div>
-                              <div class="diff" [attr.data-balance]="row.balance">
-                                <dt>{{ row.balanceLabel }}</dt>
-                                <dd>{{ signed(close.differenceCents) }}</dd>
-                              </div>
-                              <div>
-                                <dt>Se dejó en caja</dt>
-                                <dd>{{ money(close.keptCents) }}</dd>
-                              </div>
-                              <div class="sum">
-                                <dt>Al banco</dt>
-                                <dd>{{ money(close.withdrawnCents) }}</dd>
-                              </div>
-                            </dl>
-                          </div>
-                        </section>
-                        @if (close.note) {
-                          <p class="note">«{{ close.note }}»</p>
-                        }
-                        @if (close.reopenedAt) {
-                          <p class="alert warning" role="status">
-                            Reabierto el {{ when(close.reopenedAt) }}
-                            @if (close.reopenReason) {
-                              («{{ close.reopenReason }}»)
-                            }
-                            : sus tickets están abiertos en «Ventas de hoy». Al cerrar la caja se
-                            guarda otra vez como el n.º {{ close.number }}.
-                          </p>
-                        } @else {
-                          <app-cash-close-tickets [close]="close" />
-                          @if (deferredLabel(close); as deferred) {
-                            <p class="note">
-                              Pasaron al siguiente cierre:
-                              {{ deferred }} ({{ money(close.deferredCents ?? 0) }}
-                              en efectivo, que se quedó en la caja).
-                            </p>
-                          }
-                          @if (row.voidedLater) {
-                            <p class="note voided-later">
-                              Anulados después del cierre: {{ row.voidedLater }}. Las cifras del
-                              cierre siguen como se contaron.
-                            </p>
-                          }
-                        }
-                        @if (close.revisions?.length) {
-                          <ul class="history" aria-label="Versiones anteriores">
-                            @for (old of close.revisions; track old.revision) {
-                              <li>{{ revisionLine(old, money) }}</li>
-                            }
-                          </ul>
-                        }
-                      </div>
+              </thead>
+              <tbody>
+                @for (row of rows(); track row.close.id) {
+                  @let close = row.close;
+                  @let isOpen = openNumber() === close.number;
+                  <!-- The chips of the count: in the row, and at the head of the detail on a phone. -->
+                  <ng-template #chips>
+                    @if (close.reopenedAt) {
+                      <span class="badge warning">Reabierto</span>
+                    } @else {
+                      <span class="badge" [class]="row.badge">{{ row.chip }}</span>
+                      @if ((close.revision ?? 1) > 1) {
+                        <span
+                          class="badge"
+                          title="Guardado de nuevo: reabierto o con el arqueo corregido"
+                        >
+                          Rev. {{ close.revision }}
+                        </span>
+                      }
+                    }
+                  </ng-template>
+                  <tr
+                    class="close-row"
+                    [class.is-open]="isOpen"
+                    [class.fresh]="fresh() === close.number && !isOpen"
+                    (click)="toggle(close.number)"
+                  >
+                    <td>
+                      <button
+                        type="button"
+                        class="row-key"
+                        [attr.aria-expanded]="isOpen"
+                        [attr.aria-label]="'Cierre n.º ' + close.number + ': ver el detalle'"
+                        (click)="$event.stopPropagation(); toggle(close.number)"
+                      >
+                        #{{ close.number }}
+                      </button>
                     </td>
+                    <td class="c-when">
+                      <span class="when">{{ row.date }}</span>
+                    </td>
+                    <td class="num c-tickets">{{ close.totals.tickets }}</td>
+                    <td class="num c-total">{{ row.total }}</td>
+                    <td class="c-balance"><ng-container [ngTemplateOutlet]="chips" /></td>
+                    <td class="c-chev" aria-hidden="true"><app-icon name="chevron-right" /></td>
                   </tr>
+                  @if (isOpen) {
+                    <tr class="detail-row" animate.enter="opening" animate.leave="closing">
+                      <td colspan="6">
+                        <div class="fold">
+                          <div>
+                            <div class="detail">
+                              <section
+                                class="sheet"
+                                [attr.aria-label]="'Cierre n.º ' + close.number"
+                              >
+                                <header class="sheet-head">
+                                  @if (!close.reopenedAt) {
+                                    <div class="sheet-chips">
+                                      <ng-container [ngTemplateOutlet]="chips" />
+                                    </div>
+                                  }
+                                  <div class="head-lines">
+                                    @if (row.tickets) {
+                                      <p>{{ row.tickets }}</p>
+                                    }
+                                    <p>{{ row.since }}</p>
+                                    @if (row.correction) {
+                                      <p>{{ row.correction }}</p>
+                                    }
+                                  </div>
+                                  <div class="buttons">
+                                    @if (!close.reopenedAt) {
+                                      <button
+                                        type="button"
+                                        class="btn sm"
+                                        [title]="'Imprimir otra vez el Z n.º ' + close.number"
+                                        (click)="reprint.emit(close)"
+                                      >
+                                        <app-icon name="printer" />
+                                        Imprimir Z
+                                      </button>
+                                    }
+                                    @if (reopenable() === close.number) {
+                                      <button
+                                        type="button"
+                                        class="btn sm"
+                                        title="Corrige el recuento, lo que se deja en caja y la nota sin reabrirlo"
+                                        (click)="recount.emit(close)"
+                                      >
+                                        <app-icon name="coins" />
+                                        Corregir arqueo
+                                      </button>
+                                      <button
+                                        type="button"
+                                        class="btn sm primary"
+                                        title="Vuelve a abrir este cierre para corregirlo o añadir tickets"
+                                        (click)="reopen.emit(close)"
+                                      >
+                                        <app-icon name="lock-open" />
+                                        Reabrir
+                                      </button>
+                                    }
+                                  </div>
+                                </header>
+                                <app-cash-sales-figures [totals]="close.totals" />
+                                <div class="sums">
+                                  <app-cash-expected-sums
+                                    [figures]="close"
+                                    [first]="close.since === null"
+                                    label="Lo que debía haber en caja"
+                                  />
+                                  <dl class="sum-list" aria-label="Arqueo">
+                                    <div>
+                                      <dt>Contado</dt>
+                                      <dd>{{ money(close.countedCents) }}</dd>
+                                    </div>
+                                    <div class="diff" [attr.data-balance]="row.balance">
+                                      <dt>{{ row.balanceLabel }}</dt>
+                                      <dd>{{ signed(close.differenceCents) }}</dd>
+                                    </div>
+                                    <div>
+                                      <dt>Se dejó en caja</dt>
+                                      <dd>{{ money(close.keptCents) }}</dd>
+                                    </div>
+                                    <div class="sum">
+                                      <dt>Al banco</dt>
+                                      <dd>{{ money(close.withdrawnCents) }}</dd>
+                                    </div>
+                                  </dl>
+                                </div>
+                              </section>
+                              @if (close.note) {
+                                <p class="note">«{{ close.note }}»</p>
+                              }
+                              @if (close.reopenedAt) {
+                                <p class="alert warning" role="status">
+                                  Reabierto el {{ when(close.reopenedAt) }}
+                                  @if (close.reopenReason) {
+                                    («{{ close.reopenReason }}»)
+                                  }
+                                  : sus tickets están abiertos en «Ventas de hoy». Al cerrar la caja
+                                  se guarda otra vez como el n.º {{ close.number }}.
+                                </p>
+                              } @else {
+                                <app-cash-close-tickets [close]="close" />
+                                @if (deferredLabel(close); as deferred) {
+                                  <p class="note">
+                                    Pasaron al siguiente cierre:
+                                    {{ deferred }} ({{ money(close.deferredCents ?? 0) }}
+                                    en efectivo, que se quedó en la caja).
+                                  </p>
+                                }
+                                @if (row.voidedLater) {
+                                  <p class="note voided-later">
+                                    Anulados después del cierre: {{ row.voidedLater }}. Las cifras
+                                    del cierre siguen como se contaron.
+                                  </p>
+                                }
+                              }
+                              @if (close.revisions?.length) {
+                                <ul class="history" aria-label="Versiones anteriores">
+                                  @for (old of close.revisions; track old.revision) {
+                                    <li>{{ revisionLine(old, money) }}</li>
+                                  }
+                                </ul>
+                              }
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  }
                 }
-              }
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
+          <span class="corners" aria-hidden="true"></span>
         </div>
       } @else if (!loading()) {
-        <p class="none">Todavía no hay cierres. El primero recoge todos los tickets hechos.</p>
+        <p class="empty none">
+          Todavía no hay cierres. El primero recoge todos los tickets hechos.
+        </p>
       }
     </section>
     @if (closes().length) {
       <div class="foot">
         <span class="num">{{ summary() }}</span>
-        @if (hasMore()) {
+        @if (hasMore() || rows().length < closes().length) {
           <button
             type="button"
             class="btn ghost sm"
             [disabled]="loadingMore()"
-            (click)="more.emit()"
+            (click)="showMore()"
           >
             {{ loadingMore() ? 'Cargando…' : 'Ver más' }}
           </button>
@@ -489,7 +575,10 @@ export class CashClosesTable {
    * reopened already).
    */
   readonly reopenable = input<number | null>(null);
+  /** The next page is needed. */
   readonly more = output<void>();
+  /** All the closes left are needed: the order chosen is not the one they are loaded in. */
+  readonly all = output<void>();
   readonly reprint = output<CashClose>();
   readonly reopen = output<CashClose>();
   /** «Corregir arqueo» on the last close. */
@@ -498,19 +587,51 @@ export class CashClosesTable {
   protected readonly money = formatCents;
   protected readonly signed = formatSignedCents;
   protected readonly revisionLine = revisionLine;
-  protected readonly when = (iso: string) => formatTicketDate(iso);
+  protected readonly when = formatDateTime;
   protected readonly deferredLabel = deferredRefs;
 
   protected readonly openNumber = signal<number | null>(null);
   protected readonly summary = computed(() => closesSummary(this.closes(), formatCents));
+  protected readonly table = createTable<CashClose>({
+    id: 'cash-closes',
+    sort: NEWEST_FIRST,
+    columns: CLOSE_COLUMNS,
+  });
+  /** The order the closes are loaded in, a page at a time: the number and the date go together. */
+  private readonly newestFirst = computed(() => {
+    const sort = this.table.sort();
+    return !sort || (sort.direction === 'desc' && ['number', 'when'].includes(sort.id));
+  });
+  /** On the way to have them all, to put them in order. */
+  protected readonly completing = computed(() => !this.newestFirst() && this.loadingMore());
+  /** How many rows are on the page; each order starts over. */
+  private readonly drawn = linkedSignal({
+    source: () => this.table.sort(),
+    computation: () => CLOSES_PAGE,
+  });
   /** What each row shows, worked out once per list instead of on every check. */
-  protected readonly rows = computed(() => this.closes().map(closeRow));
+  protected readonly rows = computed(() =>
+    this.table.sorted(this.closes()).slice(0, this.drawn()).map(closeRow),
+  );
 
   constructor() {
     effect(() => {
-      const fresh = this.fresh();
-      if (fresh !== null) untracked(() => this.openNumber.set(fresh));
+      if (!this.newestFirst() && this.hasMore()) untracked(() => this.all.emit());
     });
+    effect(() => {
+      const fresh = this.fresh();
+      if (fresh === null) return;
+      untracked(() => {
+        // The close just made heads the list, whatever the order was.
+        this.table.sortForVisit(NEWEST_FIRST);
+        this.openNumber.set(fresh);
+      });
+    });
+  }
+
+  protected showMore(): void {
+    this.drawn.update((drawn) => drawn + CLOSES_PAGE);
+    if (this.hasMore() && this.closes().length < this.drawn()) this.more.emit();
   }
 
   protected toggle(number: number): void {
@@ -526,7 +647,7 @@ function closeRow(close: CashClose) {
   const balance = balanceOf(close.differenceCents);
   return {
     close,
-    date: formatTicketDate(close.createdAt),
+    date: formatDateTime(close.createdAt),
     total: formatCents(salesCents(close.totals)),
     chip: balanceChip(close.differenceCents, formatCents),
     badge: BALANCE_BADGES[balance],

@@ -10,7 +10,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { Manufacturer, Product, StockCategory } from '@rayrecords/shared';
+import { MAX_UNITS, type Manufacturer, type Product, type StockCategory } from '@rayrecords/shared';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { formatCents, formatUnits } from '../../../core/format';
@@ -25,12 +25,10 @@ import { marginText, priceText, restockedMessage, type ProductRow } from './stoc
 /** The quick steps to either side of the amount; anything else is typed (a minus takes units out). */
 const ADD_STEPS = [1, 5, 10] as const;
 const TAKE_STEPS = [-10, -5, -1] as const;
-/** The most units a product can hold (the API's limit). */
-const MAX_UNITS = 1_000_000;
 
 /**
  * The phone's way to see and edit a product: a bottom sheet over the stock list. Peeking it shows
- * the product (its figures and the actions "Ajustar stock", "Editar" and "Eliminar"; the stock
+ * the product (its figures and the actions "Ajustar stock", "Editar", "Desactivar" and "Eliminar"; the stock
  * level tag sits at the right of the title); "Ajustar stock" swaps that for the current stock over
  * a plain field with −10/−5/−1 on its left and +1/+5/+10 on its right (typed, a minus takes units
  * out); expanded it is the shared `ProductForm`. With no `row` it creates a new product, directly expanded.
@@ -39,6 +37,8 @@ const MAX_UNITS = 1_000_000;
   selector: 'app-product-sheet',
   imports: [BottomSheet, ProductForm, CategoryBadge, Icon],
   styles: `
+    @use '../../../core/ui/surface';
+
     .title {
       display: flex;
       align-items: center;
@@ -58,27 +58,23 @@ const MAX_UNITS = 1_000_000;
     }
 
     .name {
-      overflow: hidden;
       font-size: var(--text-lg);
       font-weight: 600;
       line-height: 24px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
 
-    .sub {
-      overflow: hidden;
-      color: var(--muted);
+    :is(.sub, .meta) {
       font-size: var(--text-sm);
       line-height: 20px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    }
+
+    /* An amount and its share: too long for half the sheet. */
+    .margin {
+      grid-column: 1 / -1;
     }
 
     .meta {
-      margin: var(--space-3) 0 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
+      margin-top: var(--space-3);
     }
 
     .actions {
@@ -86,39 +82,34 @@ const MAX_UNITS = 1_000_000;
     }
 
     .restock {
-      display: flex;
-      flex-direction: column;
+      display: grid;
       gap: var(--space-3);
+
+      .alert {
+        margin: 0;
+      }
     }
 
     .restock-now {
+      @include surface.inset(var(--space-3) var(--space-4));
+
       display: flex;
       align-items: baseline;
-      gap: var(--space-2);
-      padding: var(--space-3) var(--space-4);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-    }
-
-    .restock-now .label {
-      flex: 1 1 auto;
-      color: var(--muted);
-      font-size: var(--text-sm);
+      justify-content: space-between;
     }
 
     .restock-qty {
       font-size: var(--text-xl);
       font-weight: 600;
+
+      small {
+        margin-left: var(--space-1);
+        font-weight: 400;
+      }
     }
 
+    .small,
     .restock-qty small {
-      margin-left: var(--space-1);
-      color: var(--muted);
-      font-size: var(--text-sm);
-      font-weight: 400;
-    }
-
-    .restock-title {
       color: var(--muted);
       font-size: var(--text-sm);
     }
@@ -126,51 +117,36 @@ const MAX_UNITS = 1_000_000;
     .restock-pick {
       display: flex;
       gap: var(--space-2);
-    }
 
-    .restock-pick .segmented {
-      flex: 1 1 0;
-      min-width: 0;
-    }
+      .segmented,
+      .segmented > button {
+        flex: 1 1 0;
+        min-width: 0;
+      }
 
-    .restock-pick .segmented > button {
-      flex: 1 1 0;
-      min-width: 0;
-      padding-inline: 0;
-      font-variant-numeric: tabular-nums;
-    }
+      .segmented > button {
+        padding-inline: 0;
+        font-variant-numeric: tabular-nums;
+      }
 
-    .restock-pick .input {
-      flex: none;
-      width: 72px;
-      font-size: max(16px, var(--text-base));
-      text-align: center;
+      .input {
+        flex: none;
+        width: 72px;
+        text-align: center;
+      }
     }
 
     .restock-after {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
-      font-variant-numeric: tabular-nums;
       text-align: center;
-    }
 
-    .restock-after.negative {
-      color: var(--danger);
-    }
-
-    .restock .alert {
-      margin: 0;
+      &.negative {
+        color: var(--danger);
+      }
     }
 
     .restock-actions {
       display: flex;
       gap: var(--space-2);
-    }
-
-    .restock-actions .btn {
-      flex: 1 1 0;
-      min-height: var(--touch-target);
     }
 
     .scroll {
@@ -188,16 +164,15 @@ const MAX_UNITS = 1_000_000;
       gap: var(--space-2);
       padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
       border-top: 1px solid var(--line);
+
+      .alert {
+        flex: 1 1 100%;
+        margin: 0;
+      }
     }
 
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    .foot .btn {
+    :is(.foot, .restock-actions) .btn {
       flex: 1 1 0;
-      min-height: var(--touch-target);
     }
   `,
   template: `
@@ -210,15 +185,17 @@ const MAX_UNITS = 1_000_000;
         @if (row(); as product) {
           <app-category-badge size="xl" [look]="product.category ?? uncategorized" />
           <span class="heading">
-            <span class="name">{{ product.name }}</span>
-            <span class="sub">
+            <span class="name truncate">{{ product.name }}</span>
+            <span class="sub muted truncate">
               {{ product.categoryName }}
               @if (product.sku) {
                 · Ref. {{ product.sku }}
               }
             </span>
           </span>
-          @if (product.level === 'out') {
+          @if (product.inactive) {
+            <span class="badge level">Inactivo</span>
+          } @else if (product.level === 'out') {
             <span class="badge danger level">Agotado</span>
           } @else if (product.level === 'low') {
             <span class="badge warning level">Bajo</span>
@@ -233,12 +210,12 @@ const MAX_UNITS = 1_000_000;
           @if (restocking()) {
             <form class="restock" (submit)="$event.preventDefault(); restock(product)">
               <div class="restock-now">
-                <span class="label">En stock</span>
+                <span class="small">En stock</span>
                 <span class="restock-qty num">
                   {{ units(product.quantity) }}<small>uds.</small>
                 </span>
               </div>
-              <span class="restock-title" id="restock-title">Unidades que salen o entran</span>
+              <span class="small" id="restock-title">Unidades que salen o entran</span>
               <div class="restock-pick" role="group" aria-labelledby="restock-title">
                 <div class="segmented">
                   @for (step of takeSteps; track step) {
@@ -273,7 +250,7 @@ const MAX_UNITS = 1_000_000;
                 </div>
               </div>
               @if (amountValue(); as change) {
-                <p class="restock-after" [class.negative]="outOfRange()">
+                <p class="small num restock-after" [class.negative]="outOfRange()">
                   Quedarán {{ units(product.quantity) }} {{ change < 0 ? '−' : '+' }}
                   {{ units(change < 0 ? -change : change) }} =
                   <strong>{{ units(remaining()) }} uds.</strong>
@@ -294,7 +271,7 @@ const MAX_UNITS = 1_000_000;
               </div>
             </form>
           } @else {
-            <dl class="stat-strip">
+            <dl class="stat-strip grid">
               <div>
                 <dt>Stock</dt>
                 <dd>{{ product.level === 'none' ? 'No lleva' : units(product.quantity) }}</dd>
@@ -308,16 +285,16 @@ const MAX_UNITS = 1_000_000;
                 <dd>{{ money(product.costCents) }}</dd>
               </div>
               <div>
-                <dt>Margen</dt>
-                <dd>{{ product.openPrice ? '—' : margin(product) }}</dd>
-              </div>
-              <div>
                 <dt>Valor total</dt>
                 <dd>{{ product.level === 'none' ? '—' : money(product.valueCents) }}</dd>
               </div>
+              <div class="margin">
+                <dt>Margen</dt>
+                <dd>{{ product.openPrice ? '—' : margin(product) }}</dd>
+              </div>
             </dl>
             @if (meta(product); as text) {
-              <p class="meta">{{ text }}</p>
+              <p class="meta muted">{{ text }}</p>
             }
             <div class="action-list actions">
               @if (product.level !== 'none') {
@@ -329,6 +306,10 @@ const MAX_UNITS = 1_000_000;
               <button type="button" class="action-row" (click)="state.set('expanded')">
                 <app-icon name="pencil" />
                 Editar producto
+              </button>
+              <button type="button" class="action-row" (click)="saleToggled.emit(product)">
+                <app-icon [name]="product.inactive ? 'eye' : 'eye-off'" />
+                {{ product.inactive ? 'Activar' : 'Desactivar' }}
               </button>
               <button type="button" class="action-row danger" (click)="removed.emit(product)">
                 <app-icon name="trash" />
@@ -383,6 +364,8 @@ export class ProductSheet {
   readonly saved = output<Product>();
   readonly categoryCreated = output<StockCategory>();
   readonly manufacturerCreated = output<Manufacturer>();
+  /** Desactivar, or Activar, was pressed: the page saves it. */
+  readonly saleToggled = output<ProductRow>();
   /** Eliminar was pressed: the page asks to confirm and deletes. */
   readonly removed = output<ProductRow>();
 

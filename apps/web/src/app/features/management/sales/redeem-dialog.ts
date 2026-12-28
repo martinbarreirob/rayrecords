@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  DEFAULT_TIME_ZONE,
   ticketNumberLabel,
   unitsLeft,
   voucherHasCredit,
@@ -22,20 +21,13 @@ import { DialogModule } from 'primeng/dialog';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { BusinessStore } from '../../../core/business/business.store';
-import { formatCents } from '../../../core/format';
+import { formatCents, formatLongDate } from '../../../core/format';
 import {
   isPastPeriod,
   parseRedeemCode,
   ticketAgeDays,
   type AppliedVoucher,
 } from './exchange-logic';
-
-const DAY = new Intl.DateTimeFormat('es-ES', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: DEFAULT_TIME_ZONE,
-});
 
 /** What the code found: a ticket (by its number or its gift code) or a voucher. */
 type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Voucher };
@@ -50,25 +42,9 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
   selector: 'app-redeem-dialog',
   imports: [DialogModule, FormsModule],
   styles: `
-    .hint {
-      margin: 0 0 var(--space-2);
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
+    @use '../tickets/dialogs';
 
-    form {
-      display: flex;
-      gap: var(--space-2);
-    }
-
-    form .input {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .alert {
-      margin: var(--space-3) 0 0;
-    }
+    @include dialogs.lookup;
 
     .choices {
       display: grid;
@@ -79,23 +55,9 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
       }
     }
 
-    .preview {
-      display: grid;
-      gap: var(--space-2);
+    form + .hint,
+    .alert + .hint {
       margin-top: var(--space-4);
-      padding: var(--space-3) var(--space-4);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface-2);
-      font-size: var(--text-sm);
-    }
-
-    .preview h3 {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--space-2);
-      margin: 0;
-      font-size: var(--text-base);
     }
 
     table {
@@ -104,38 +66,19 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
     }
 
     td {
-      padding: var(--space-1) 0;
+      padding: var(--space-2) 0;
       border-top: 1px solid var(--line);
       vertical-align: top;
+    }
+
+    tr:last-child td {
+      padding-bottom: 0;
     }
 
     td:last-child {
       padding-left: var(--space-3);
       text-align: right;
       white-space: nowrap;
-    }
-
-    dl {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: var(--space-1) var(--space-4);
-      margin: 0;
-    }
-
-    dt {
-      color: var(--muted);
-    }
-
-    dd {
-      margin: 0;
-      text-align: right;
-    }
-
-    .foot {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
     }
   `,
   template: `
@@ -289,7 +232,7 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
       }
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
           <button type="button" class="btn primary" [disabled]="!usable()" (click)="load()">
             {{ loadLabel() }}
@@ -376,7 +319,7 @@ export class RedeemDialog {
   }
 
   protected day(iso: string): string {
-    return DAY.format(new Date(iso));
+    return formatLongDate(iso);
   }
 
   protected search(event: Event): void {
@@ -411,8 +354,8 @@ export class RedeemDialog {
       });
       return;
     }
-    const query = code.kind === 'ticket' ? { number: code.numbers } : { giftCode: code.giftCode };
-    this.api.tickets({ ...query, limit: 100 }).subscribe({
+    const by = code.kind === 'ticket' ? { number: code.numbers } : { giftCode: code.giftCode };
+    this.api.lookUpTickets(by).subscribe({
       next: (tickets) => {
         this.searching.set(false);
         const [ticket] = tickets;

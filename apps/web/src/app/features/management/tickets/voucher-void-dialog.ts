@@ -13,9 +13,9 @@ import { formatCents } from '../../../core/format';
   selector: 'app-voucher-void-dialog',
   imports: [DialogModule, FormsModule],
   styles: `
-    @use './void-dialog' as vd;
+    @use './dialogs';
 
-    @include vd.void-dialog;
+    @include dialogs.void;
   `,
   template: `
     <p-dialog
@@ -31,7 +31,7 @@ import { formatCents } from '../../../core/format';
           <span class="muted">Le quedan {{ money(balanceCents()) }}</span>
           <strong>{{ code() }}</strong>
         </div>
-        <p class="hint">
+        <p class="muted">
           El vale dejará de funcionar y el cliente perderá lo que le queda. Seguirá en la lista
           marcado como anulado; las ventas que ya pagó no cambian. No se puede deshacer.
         </p>
@@ -54,7 +54,7 @@ import { formatCents } from '../../../core/format';
       </form>
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (error(); as text) {
             <p class="alert" role="alert">{{ text }}</p>
           }

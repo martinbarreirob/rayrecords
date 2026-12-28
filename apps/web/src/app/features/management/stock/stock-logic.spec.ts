@@ -126,6 +126,15 @@ describe('filterProducts', () => {
     expect(names({ level: 'ok' })).toEqual(['Café molido', 'Pilas']);
   });
 
+  it('has the products off sale apart, whatever is left of them', () => {
+    const off = rows.map((row) => ({ ...row, inactive: row.name === 'Agua' }));
+    const level = (level: typeof NO_FILTERS.level) =>
+      filterProducts(off, { ...NO_FILTERS, level }).map((row) => row.name);
+    expect(level('off')).toEqual(['Agua']);
+    expect(level('low')).toEqual([]);
+    expect(level('all')).toHaveLength(4);
+  });
+
   it('combines the search with the filters', () => {
     expect(names({ query: 'a', category: DRINKS, level: 'low' })).toEqual(['Agua']);
   });

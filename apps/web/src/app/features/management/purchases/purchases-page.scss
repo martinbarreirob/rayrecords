@@ -1,327 +1,39 @@
+@use '../../../core/ui/list-detail';
 @use '../../../core/ui/breakpoints' as bp;
-@use '../../../core/ui/skeleton';
 
 :host {
-  display: block;
-  // Sizes the screen is built from; a parent can override them.
-  --search-width: 380px;
-  --date-width: 170px;
-  --detail-min: 320px;
-  --provider-width: 240px;
+  --search-width: 460px;
 }
 
-.alert {
-  margin-bottom: var(--space-3);
-}
-
-.toolbar {
+.number {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.search {
-  width: var(--search-width);
-  max-width: 100%;
-
-  .input {
-    appearance: none;
-  }
-}
-
-.shown {
-  font-size: var(--text-sm);
-}
-
-.filters-toggle {
-  gap: var(--space-2);
-
-  &[aria-expanded='true'] {
-    border-color: var(--line-strong);
-    background: var(--surface-2);
-  }
-
-  .caret {
-    color: var(--muted);
-    font-size: var(--text-2xs);
-  }
-}
-
-/* Folding filter panel: the manufacturer, the date shortcuts and the exact days. */
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3) var(--space-5);
-  margin-bottom: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-
-  &[hidden] {
-    display: none;
-  }
-
-  .field {
-    min-width: 0;
-  }
-
-  .field > label {
-    color: var(--muted);
-  }
-
-  .date {
-    width: var(--date-width);
-  }
-
-  .provider {
-    width: var(--provider-width);
-  }
-}
-
-:host ::ng-deep .filters .p-select {
-  width: 100%;
-}
-
-/* List on the left, the chosen purchase on the right. */
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(var(--detail-min), 2fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.table-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/*
- * From a tablet up the screen fits the window: the list scrolls inside its own box and the chosen
- * purchase takes the whole height left under the toolbar.
- */
-@include bp.from(tablet) {
-  .layout {
-    height: max(20rem, calc(100dvh - var(--fit-top, 0px) - var(--page-pad-bottom)));
-  }
-
-  .list {
-    max-height: 100%;
-    align-self: start;
-  }
-
-  .detail {
-    height: 100%;
-  }
-}
-
-.list > .empty {
-  margin: var(--space-3);
-
-  .btn {
-    margin-left: var(--space-2);
-  }
-}
-
-.table {
-  /* The header row of the list is closed with a line, like the rows under it. */
-  thead th {
-    border-bottom: 1px solid var(--line);
-  }
-
-  th.num,
-  td.num {
-    text-align: right;
-  }
-
-  tbody tr {
-    cursor: pointer;
-  }
-
-  tbody tr.selected > td {
-    background: var(--accent-soft);
-  }
-}
-
-@media (hover: hover) {
-  .table tbody tr:not(.selected):hover > td {
-    background: var(--row-hover);
-  }
-}
-
-.c-when {
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.c-total {
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.capped {
-  margin: 0;
-  padding: var(--space-3);
-  border-top: 1px solid var(--line);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-
-/*
- * The detail fills the height of the layout: the head and the totals stay put and the lines
- * scroll between them, so a purchase with many products still shows its total.
- */
-.detail {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.detail-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-bottom: 1px dashed var(--line-strong);
-
-  .muted {
-    font-size: var(--text-sm);
-  }
-
-  h2 {
-    margin: 0;
-  }
-}
-
-/* The number and the state, with the date on its own line below; never under the buttons. */
-.head-title {
-  flex: 1 1 auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-2);
-  min-width: 0;
-}
-
-.head-date {
-  flex-basis: 100%;
+  gap: 2px 8px;
 }
 
 /* Edit and annul, always together at the end of the top row. */
 .head-actions {
   flex: none;
   display: flex;
-  gap: var(--space-3);
-
-  .open-link {
-    text-decoration: none;
-  }
+  gap: var(--space-2);
 }
 
-td .badge {
-  margin-left: var(--space-2);
+.head-title .badge {
+  margin-left: var(--space-1);
+  vertical-align: 3px;
 }
 
-/* Who delivered it and under which delivery note; the date lives in the header. */
-.meta {
-  flex: none;
+/* The base and the VAT over the total, the figures under one another. */
+.sums {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
+  gap: 6px;
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px dashed var(--line-strong);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
 
-  dt {
-    color: var(--muted);
-    font-size: var(--text-xs);
-  }
-
-  dd {
-    margin: 0;
-  }
-
-  .meta-notes {
-    grid-column: 1 / -1;
-  }
-}
-
-.lines {
-  flex: 1 1 auto;
-  min-height: 0;
-  margin: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-2) var(--space-4);
-  list-style: none;
-
-  li {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: var(--space-2);
-    padding: var(--space-2) 0;
-  }
-}
-
-.line-qty {
-  color: var(--muted);
-}
-
-.line-name small {
-  display: block;
-  font-size: var(--text-xs);
-}
-
-.line-total {
-  white-space: nowrap;
-}
-
-.detail-foot {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-4);
-  border-top: 1px dashed var(--line-strong);
-  font-size: var(--text-sm);
-}
-
-/* Base and VAT over the total, figures aligned to the right. */
-.totals {
-  display: grid;
-  gap: 2px;
-  margin: 0 0 0 auto;
-
-  div {
+  > div {
     display: flex;
-    align-items: baseline;
     justify-content: flex-end;
-    gap: var(--space-3);
+    gap: var(--space-4);
   }
 
   dt {
@@ -329,241 +41,20 @@ td .badge {
   }
 
   dd {
-    min-width: 6.5em;
+    min-width: 124px;
     margin: 0;
     text-align: right;
   }
-
-  .grand dd {
-    font-size: var(--text-xl);
-    font-weight: 600;
-  }
 }
 
-.detail-empty {
-  margin: 0;
-  padding: var(--space-5) var(--space-4);
-  font-size: var(--text-sm);
-  text-align: center;
-}
-
-/* Loading skeleton */
-.skel-in {
-  @include skeleton.reveal;
-}
-
-.ghosts {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  list-style: none;
-
-  li {
-    padding: var(--space-3) 0;
-  }
-
-  .skeleton {
-    display: block;
-    height: 12px;
-  }
-}
-
-/* Phone-only pieces are hidden on desktop. */
-.summary,
-.clear-panel {
-  display: none;
+.detail-foot {
+  gap: 6px;
 }
 
 @include bp.below(tablet) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Search and filters button share one row at the height of every control. */
-  .toolbar {
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-  }
-
-  .search {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
-  }
-
-  .desk-only,
-  .spacer,
-  .clear-toolbar {
-    display: none;
-  }
-
-  .filters-toggle {
-    position: relative;
-    flex: 0 0 var(--control-height);
-    width: var(--control-height);
-    padding: 0;
-
-    .label,
-    .caret {
-      display: none;
-    }
-
-    .badge {
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      min-width: 18px;
-      padding: 0 var(--space-1);
-      border: 1px solid var(--accent);
-      text-align: center;
-      line-height: 16px;
-    }
-  }
-
-  /* The panel opens below the row, full width and inside the screen. */
-  .filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    gap: var(--space-3);
-    padding: var(--space-3);
-
-    &[hidden] {
-      display: none;
-    }
-
-    .provider,
-    .presets {
-      grid-column: 1 / -1;
-      width: auto;
-    }
-
-    .date {
-      width: auto;
-    }
-
-    .segmented {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
-      width: 100%;
-      box-sizing: border-box;
-
-      > button {
-        min-width: 0;
-        padding: 0 var(--space-2);
-        white-space: nowrap;
-      }
-    }
-
-    .clear-panel {
-      display: inline-flex;
-      grid-column: 1 / -1;
-    }
-  }
-
-  /* Same box as .input, also the native date input that overflows its cell. */
-  :host ::ng-deep .rr-date-field {
-    display: block;
-    min-width: 0;
-  }
-
-  :host ::ng-deep .rr-date-field input {
-    min-width: 0;
-    max-width: 100%;
-    min-height: var(--control-height);
-    box-sizing: border-box;
-    font: inherit;
-    font-size: var(--text-sm);
-  }
-
-  .table tbody td {
-    height: var(--touch-target);
-  }
-
-  .c-units {
-    display: none;
-  }
-
-  .c-when,
-  .c-provider {
-    font-size: var(--text-sm);
-  }
-
-  :host ::ng-deep .filters .p-select {
-    min-height: var(--touch-target);
-  }
-
-  .meta {
-    padding-top: 0;
-  }
-
-  /* Count and total live under the list on a phone, not above it. */
-  .summary {
-    display: block;
-    margin: 0;
-    padding: var(--space-3);
-    border-top: 1px solid var(--line);
-    font-size: var(--text-xs);
-    text-align: center;
-  }
-
-  /* The list runs edge to edge: no side margins or rounded corners. */
-  .list {
-    margin: 0 calc(-1 * var(--page-gutter));
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-  }
-
-  /* Without an open sheet no row looks picked: the newest purchase is only the desktop default. */
-  :host(:not(.sheet-open)) {
-    .table tbody tr.selected > td {
-      background: transparent;
-    }
-
-    .row-key[aria-pressed='true'] {
-      background: var(--surface-2);
-      color: var(--text);
-    }
-  }
-
-  /* The purchase is a bottom sheet (the shared one); its head is the title over the date. */
-  .sheet-title {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-
-    .sheet-name {
-      font-size: var(--text-lg);
-      font-weight: 600;
-    }
-
-    .muted {
-      font-size: var(--text-sm);
-    }
-  }
-
-  .detail-sheet {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
   .sheet-actions {
     display: grid;
     gap: var(--space-2);
-    padding: 0 var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
-
-    .btn {
-      width: 100%;
-      min-height: var(--touch-target);
-      justify-content: center;
-    }
-  }
-
-  .line-name {
-    overflow-wrap: anywhere;
+    padding: 0 var(--card-pad) var(--space-5);
   }
 }

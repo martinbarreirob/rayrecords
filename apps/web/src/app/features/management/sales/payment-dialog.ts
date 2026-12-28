@@ -12,7 +12,6 @@ import {
 import { FormsModule } from '@angular/forms';
 import { cashSuggestions, changeCents, type PaymentMethod } from '@rayrecords/shared';
 import { DialogModule } from 'primeng/dialog';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { centsToField, eurosToCents, formatCents } from '../../../core/format';
 import { readStored, writeStored } from '../../../core/storage';
 import { Icon } from '../../../core/ui/icon';
@@ -28,20 +27,21 @@ export interface PaymentChoice {
 }
 
 /**
- * «Cobrar» (or «Devolver», for a rectifying invoice that gives money back): what is due, in large, over two large buttons, Efectivo and Tarjeta. With «Calcular el
- * cambio» on, cash asks for what the customer hands over (typed, or one of the usual notes) and
- * shows the change before it is taken; the ticket prints it.
+ * «Cobrar» (or «Devolver», for a rectifying invoice that gives money back): what is due, in large,
+ * over two large buttons, Efectivo and Tarjeta. With «Calcular el cambio» on, cash asks for what the
+ * customer hands over (typed, or one of the usual notes) and shows the change before it is taken;
+ * the ticket prints it.
  */
 @Component({
   selector: 'app-payment-dialog',
-  imports: [DialogModule, FormsModule, ToggleSwitchModule, Icon, NumericInput],
+  imports: [DialogModule, FormsModule, Icon, NumericInput],
   styles: `
     @use '../../../core/ui/breakpoints' as bp;
+    @use '../../../core/ui/surface';
 
     .refund-hint {
-      margin: 0 0 var(--space-3);
+      margin-bottom: var(--space-3);
       color: var(--muted);
-      font-size: var(--text-sm);
       text-align: center;
     }
 
@@ -49,36 +49,32 @@ export interface PaymentChoice {
       display: grid;
       justify-items: center;
       gap: var(--space-1);
-      margin: 0 0 var(--space-4);
+      margin-bottom: var(--space-5);
       color: var(--muted);
-      font-size: var(--text-sm);
 
       strong {
         color: var(--text);
         font-size: var(--text-3xl);
         font-weight: 700;
         letter-spacing: -0.02em;
-        line-height: 1.1;
+        line-height: 1.18;
       }
     }
 
     .change-switch {
+      @include surface.inset(var(--space-3) var(--space-4));
+
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: var(--space-3);
       margin-bottom: var(--space-3);
-      padding: var(--space-2) var(--space-3);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface-2);
-      font-size: var(--text-sm);
       cursor: pointer;
     }
 
     .cash-box {
       display: grid;
-      gap: var(--space-2);
+      gap: var(--space-3);
       margin-bottom: var(--space-4);
     }
 
@@ -86,30 +82,29 @@ export interface PaymentChoice {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: end;
-      gap: var(--space-3);
-    }
-
-    .given .field {
-      display: grid;
-      gap: var(--space-1);
-      font-size: var(--text-sm);
+      gap: var(--space-4);
     }
 
     .given input {
+      min-height: var(--control-height-lg);
       font-size: var(--text-xl);
-      font-variant-numeric: tabular-nums;
+      font-weight: 600;
     }
 
     .change {
       display: grid;
       justify-items: end;
+      gap: 6px;
       color: var(--muted);
       font-size: var(--text-sm);
+      line-height: 18px;
 
       strong {
         color: var(--text);
         font-size: var(--text-2xl);
         font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: var(--control-height-lg);
       }
 
       &.short strong {
@@ -117,19 +112,7 @@ export interface PaymentChoice {
       }
     }
 
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
-
-    .chips .btn[aria-pressed='true'] {
-      border-color: var(--hue-text);
-      background: var(--hue-soft);
-      color: var(--hue-text);
-    }
-
-    /* The two ways to pay: large, side by side, tinted blue on hover and focus. */
+    /* The two ways to pay: large, side by side, neither ahead of the other. */
     .methods {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -141,58 +124,38 @@ export interface PaymentChoice {
       justify-items: center;
       align-content: center;
       gap: var(--space-2);
-      min-height: 148px;
+      min-height: 136px;
       padding: var(--space-4);
-      border: 1px solid var(--line-strong);
+      border: 0;
       border-radius: var(--radius-lg);
-      background: var(--surface);
+      background: var(--control);
       color: var(--text);
-      font: inherit;
       font-size: var(--text-lg);
       font-weight: 600;
       cursor: pointer;
-      transition:
-        background-color 0.15s ease-out,
-        border-color 0.15s ease-out,
-        box-shadow 0.15s ease-out,
-        color 0.15s ease-out;
+      transition: background-color var(--motion-fast);
 
       app-icon {
-        font-size: 40px;
+        font-size: 36px;
       }
 
       small {
         color: var(--muted);
-        font-size: var(--text-xs);
+        font-size: var(--text-sm);
         font-weight: 400;
       }
 
-      &:hover:not(:disabled),
-      &:focus-visible {
-        border-color: var(--hue);
-        background: var(--hue-soft);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue) 22%, transparent);
-        color: var(--hue-text);
-        outline: none;
-
-        small {
-          color: var(--hue-text);
-        }
+      &:hover:not(:disabled) {
+        background: var(--control-hover);
       }
 
       &:active:not(:disabled) {
-        background: color-mix(in srgb, var(--hue) 18%, var(--surface));
+        background: var(--control-press);
       }
 
       &:disabled {
-        opacity: 0.5;
+        opacity: 0.4;
         cursor: not-allowed;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .method {
-        transition: none;
       }
     }
 
@@ -224,15 +187,16 @@ export interface PaymentChoice {
       } @else {
         <label class="change-switch">
           <span>Calcular el cambio en efectivo</span>
-          <p-toggleswitch
-            [ngModel]="changeOn()"
-            (ngModelChange)="setChangeOn($event)"
-            ariaLabel="Calcular el cambio en efectivo"
+          <input
+            type="checkbox"
+            role="switch"
+            [checked]="changeOn()"
+            (change)="setChangeOn($any($event.target).checked)"
           />
         </label>
 
         @if (changeOn()) {
-          <div class="cash-box hue-blue">
+          <div class="cash-box">
             <div class="given">
               <label class="field">
                 <span>Entregado</span>
@@ -258,7 +222,7 @@ export interface PaymentChoice {
                 }
               </p>
             </div>
-            <div class="chips" role="group" aria-label="Importes habituales">
+            <div class="row chips" role="group" aria-label="Importes habituales">
               @for (cents of suggestions(); track cents) {
                 <button
                   type="button"
@@ -274,7 +238,7 @@ export interface PaymentChoice {
         }
       }
 
-      <div class="methods hue-blue">
+      <div class="methods">
         <button
           type="button"
           class="method"

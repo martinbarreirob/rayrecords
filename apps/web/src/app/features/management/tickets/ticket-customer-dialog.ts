@@ -18,13 +18,7 @@ const EMPTY: TicketCustomer = { name: '', taxId: '', address: '' };
   styles: `
     form {
       display: grid;
-      gap: var(--space-3);
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
+      gap: var(--space-4);
     }
 
     /* No wider than its text: hovering it shows the info tip, hovering the field does not. */
@@ -33,40 +27,10 @@ const EMPTY: TicketCustomer = { name: '', taxId: '', address: '' };
       align-self: flex-start;
       align-items: center;
       gap: var(--space-1);
-      color: var(--muted);
     }
 
-    .input[aria-invalid='true'] {
-      border-color: var(--danger);
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    .foot .remove {
+    .remove {
       margin-right: auto;
-    }
-
-    @media (width <= 767px) {
-      .input {
-        min-height: var(--touch-target);
-        font-size: max(16px, var(--text-base));
-      }
-
-      .foot .btn {
-        min-height: var(--touch-target);
-      }
     }
   `,
   template: `
@@ -79,7 +43,7 @@ const EMPTY: TicketCustomer = { name: '', taxId: '', address: '' };
       [style]="{ width: 'min(480px, 94vw)' }"
     >
       <form id="ticket-customer-form" novalidate (submit)="submit($event)">
-        <p class="hint">
+        <p class="muted">
           Con estos datos el ticket vale como factura simplificada a nombre del cliente, con el IVA
           desglosado.
         </p>
@@ -138,7 +102,7 @@ const EMPTY: TicketCustomer = { name: '', taxId: '', address: '' };
       </form>
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (message() || error(); as text) {
             <p class="alert" role="alert">{{ text }}</p>
           }

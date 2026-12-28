@@ -1,14 +1,19 @@
-import type { DashboardTile, DashboardWidget } from '@rayrecords/shared';
+import {
+  DASHBOARD_MAX_H,
+  DASHBOARD_MAX_W,
+  type DashboardTile,
+  type DashboardWidget,
+} from '@rayrecords/shared';
+import type { MaxSpan } from '../../../core/ui/tile-grid/tile-layout';
 
 /**
  * What the dashboard can show and how it is laid out when the user has not arranged anything. The
  * arrangement itself is an ordered list of tiles packed by `tile-layout.ts`, like the lists screen.
  */
 
-/** Columns of the grid on a laptop and up. */
-export const WIDGET_COLUMNS = 4;
 /** Height of a row of the grid, in px: a headline figure with its two lines of context. */
-export const WIDGET_ROW = 132;
+export const WIDGET_ROW = 172;
+export const WIDGET_MAX_SPAN: MaxSpan = { w: DASHBOARD_MAX_W, h: DASHBOARD_MAX_H };
 
 export interface WidgetInfo {
   id: DashboardWidget;

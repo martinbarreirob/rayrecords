@@ -5,39 +5,12 @@ import { ProductForm } from './product-form';
 
 /**
  * Creates a product or edits an existing one, in a dialog around the shared `ProductForm`. It
- * notifies with `saved`. On a phone it fills the screen (the stock page uses a bottom sheet there
- * instead); with unsaved changes a click outside does not close it.
+ * notifies with `saved`. With unsaved changes a click outside does not close it. A phone has the
+ * bottom sheet instead (`ProductSheet`).
  */
 @Component({
   selector: 'app-product-dialog',
   imports: [DialogModule, ProductForm],
-  styles: `
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    @media (width <= 767px) {
-      :host ::ng-deep .product-dialog {
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
-      }
-
-      .foot .btn {
-        min-height: var(--touch-target);
-      }
-    }
-  `,
   template: `
     <p-dialog
       [header]="product() ? 'Editar producto' : 'Nuevo producto'"
@@ -48,8 +21,7 @@ import { ProductForm } from './product-form';
       [draggable]="false"
       [dismissableMask]="!form()?.dirty()"
       [closeOnEscape]="!form()?.nestedOpen()"
-      [style]="{ width: 'min(620px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+      [style]="{ width: 'min(640px, 94vw)' }"
       styleClass="product-dialog"
     >
       <app-product-form
@@ -64,7 +36,7 @@ import { ProductForm } from './product-form';
       />
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (form()?.error(); as message) {
             <p class="alert" role="alert">{{ message }}</p>
           }

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import type {
   AddPurchaseLine,
@@ -93,7 +93,7 @@ describe('PurchasePage', () => {
   // The optional columns are remembered by the browser: each test starts with none.
   beforeEach(() => localStorage.removeItem(PURCHASE_COLUMNS_KEY));
 
-  function setup(start: Purchase, overrides: Partial<Record<keyof ApiClient, unknown>> = {}) {
+  async function setup(start: Purchase, overrides: Partial<Record<keyof ApiClient, unknown>> = {}) {
     let current = start;
     const answer = (next: Purchase) => {
       current = next;
@@ -170,6 +170,9 @@ describe('PurchasePage', () => {
     const fixture = TestBed.createComponent(PurchasePage);
     fixture.componentRef.setInput('id', start.id);
     fixture.detectChanges();
+    // What the page leaves for later: its dialogs and the fields of its filters.
+    for (const later of await fixture.getDeferBlocks())
+      await later.render(DeferBlockState.Complete);
     return { fixture, api, navigate };
   }
 
@@ -209,7 +212,7 @@ describe('PurchasePage', () => {
   }
 
   it('shows the manufacturer card, the lines and the VAT of each rate on its summed base', async () => {
-    const { fixture } = setup(purchase([line(RING, 10), line(CHAIN, 2)]));
+    const { fixture } = await setup(purchase([line(RING, 10), line(CHAIN, 2)]));
     await settle(fixture);
     expect(text(el(fixture).querySelector('h1'))).toBe('Compra n.º 7');
     expect(text(el(fixture).querySelector('.crumb a'))).toBe('Compras');
@@ -247,8 +250,8 @@ describe('PurchasePage', () => {
   });
 
   it('shows the totals asked for from the columns menu and remembers them', async () => {
-    const { fixture } = setup(purchase([line(RING, 10), line(CHAIN, 2)]));
-    el(fixture).querySelector<HTMLButtonElement>('.columns-menu .trigger')!.click();
+    const { fixture } = await setup(purchase([line(RING, 10), line(CHAIN, 2)]));
+    el(fixture).querySelector<HTMLButtonElement>('.columns-menu button')!.click();
     await settle(fixture);
     const options = [...document.querySelectorAll<HTMLLabelElement>('.column-opt')];
     expect(options.map((label) => text(label))).toEqual([
@@ -282,7 +285,7 @@ describe('PurchasePage', () => {
 
   it('saves the PVP and the sale VAT on the product, apart from the VAT it was bought at', async () => {
     localStorage.setItem(PURCHASE_COLUMNS_KEY, '["saleVat"]');
-    const { fixture, api } = setup(purchase([line(RING, 10, 350, 23)]));
+    const { fixture, api } = await setup(purchase([line(RING, 10, 350, 23)]));
     await settle(fixture);
     expect(byId('purchase-vat-' + RING.id).value).toBe('23');
     expect(byId('purchase-saleVat-' + RING.id).value).toBe('21');
@@ -298,7 +301,7 @@ describe('PurchasePage', () => {
   });
 
   it('adds the next product at the VAT rate of the last line added or changed', async () => {
-    const { fixture, api } = setup(purchase([line(RING, 1, 350, 23)]));
+    const { fixture, api } = await setup(purchase([line(RING, 1, 350, 23)]));
     await search(fixture, 'Cadena');
     press('purchase-add', 'Enter');
     await settle(fixture);
@@ -319,7 +322,7 @@ describe('PurchasePage', () => {
   });
 
   it('leaves the VAT rate of the first product of an empty purchase to the server', async () => {
-    const { fixture, api } = setup(purchase([]));
+    const { fixture, api } = await setup(purchase([]));
     await search(fixture, 'Anillo');
     press('purchase-add', 'Enter');
     await settle(fixture);
@@ -330,7 +333,7 @@ describe('PurchasePage', () => {
   });
 
   it('saves a cell as soon as it is left and keeps the stock in step', async () => {
-    const { fixture, api } = setup(purchase([line(RING, 10)]));
+    const { fixture, api } = await setup(purchase([line(RING, 10)]));
     await edit(fixture, 'purchase-quantity-' + RING.id, '12');
     expect(api.updatePurchaseLine).toHaveBeenCalledWith(expect.any(String), RING.id, {
       quantity: 12,
@@ -347,7 +350,7 @@ describe('PurchasePage', () => {
   });
 
   it('says why a wrong value cannot be taken and puts the old one back', async () => {
-    const { fixture, api } = setup(purchase([line(RING, 10)]));
+    const { fixture, api } = await setup(purchase([line(RING, 10)]));
     await edit(fixture, 'purchase-quantity-' + RING.id, '0');
     expect(api.updatePurchaseLine).not.toHaveBeenCalled();
     expect(text(el(fixture).querySelector('.alert'))).toContain('La cantidad debe ser');
@@ -359,7 +362,7 @@ describe('PurchasePage', () => {
       status: 409,
       error: { error: { message: 'Ya no quedan en stock' } },
     });
-    const { fixture } = setup(purchase([line(RING, 10)]), {
+    const { fixture } = await setup(purchase([line(RING, 10)]), {
       updatePurchaseLine: () => throwError(() => refused),
     });
     await edit(fixture, 'purchase-quantity-' + RING.id, '2');
@@ -368,7 +371,7 @@ describe('PurchasePage', () => {
   });
 
   it('finds the products of the manufacturer first and adds one at its stock cost', async () => {
-    const { fixture, api } = setup(purchase([line(RING, 1)]));
+    const { fixture, api } = await setup(purchase([line(RING, 1)]));
     await search(fixture, '');
     // The ones already on the purchase are not offered again.
     expect(suggestions(fixture)).toEqual(['Cadena Stock 5']);
@@ -392,7 +395,7 @@ describe('PurchasePage', () => {
   });
 
   it('creates a product from the search, bought from this manufacturer', async () => {
-    const { fixture, api } = setup(purchase([]));
+    const { fixture, api } = await setup(purchase([]));
     expect(text(el(fixture).querySelector('.empty-row'))).toContain('Todavía no hay productos');
     await search(fixture, 'Broche dorado');
     const create = [...el(fixture).querySelectorAll<HTMLElement>('.suggestions li')].at(-1)!;
@@ -422,7 +425,7 @@ describe('PurchasePage', () => {
   });
 
   it('creates a new product without a reference, with the name as corrected', async () => {
-    const { fixture, api } = setup(purchase([]));
+    const { fixture, api } = await setup(purchase([]));
     await search(fixture, 'broche');
     [...el(fixture).querySelectorAll<HTMLElement>('.suggestions li')].at(-1)!.click();
     await settle(fixture);
@@ -436,7 +439,7 @@ describe('PurchasePage', () => {
   });
 
   it('does not create a new product without a name', async () => {
-    const { fixture, api } = setup(purchase([]));
+    const { fixture, api } = await setup(purchase([]));
     await search(fixture, 'broche');
     [...el(fixture).querySelectorAll<HTMLElement>('.suggestions li')].at(-1)!.click();
     await settle(fixture);
@@ -448,7 +451,7 @@ describe('PurchasePage', () => {
   });
 
   it('goes back to the search with the name when the new product is cancelled', async () => {
-    const { fixture, api } = setup(purchase([]));
+    const { fixture, api } = await setup(purchase([]));
     await search(fixture, 'Broche dorado');
     [...el(fixture).querySelectorAll<HTMLElement>('.suggestions li')].at(-1)!.click();
     await settle(fixture);
@@ -460,7 +463,7 @@ describe('PurchasePage', () => {
   });
 
   it('removes a line', async () => {
-    const { fixture, api } = setup(purchase([line(RING, 1), line(CHAIN, 1)]));
+    const { fixture, api } = await setup(purchase([line(RING, 1), line(CHAIN, 1)]));
     el(fixture)
       .querySelector<HTMLButtonElement>('[aria-label="Quitar Anillo de la compra"]')!
       .click();
@@ -472,7 +475,7 @@ describe('PurchasePage', () => {
   });
 
   it('saves the day, the delivery note and the notes, clearing them when emptied', async () => {
-    const { fixture, api } = setup(purchase([], { reference: 'ALB-1' }));
+    const { fixture, api } = await setup(purchase([], { reference: 'ALB-1' }));
     const reference = el(fixture).querySelector<HTMLInputElement>('.meta .pair input.input')!;
     reference.value = ' ALB-2 ';
     reference.dispatchEvent(new Event('change'));
@@ -485,7 +488,7 @@ describe('PurchasePage', () => {
   });
 
   it('closes the purchase, which fixes its lines, and reopens it', async () => {
-    const { fixture, api } = setup(purchase([line(RING, 4)]));
+    const { fixture, api } = await setup(purchase([line(RING, 4)]));
     const button = (label: string) =>
       [...el(fixture).querySelectorAll<HTMLButtonElement>('.actions .btn')].find(
         (node) => text(node) === label,
@@ -506,7 +509,7 @@ describe('PurchasePage', () => {
   });
 
   it('changes the manufacturer from the picker of the card, and its count of purchases', async () => {
-    const { fixture, api } = setup(purchase([line(RING, 1)]));
+    const { fixture, api } = await setup(purchase([line(RING, 1)]));
     el(fixture).querySelector<HTMLButtonElement>('.edit-supplier')!.click();
     await settle(fixture);
     const picker = document.querySelector<HTMLElement>('.supplier-picker')!;
@@ -515,7 +518,7 @@ describe('PurchasePage', () => {
       .find((node) => node.textContent?.includes('Beta'))!
       .click();
     await settle(fixture);
-    picker.querySelector<HTMLButtonElement>('.foot .btn.primary')!.click();
+    picker.querySelector<HTMLButtonElement>('.dialog-foot .btn.primary')!.click();
     await settle(fixture);
     expect(api.updatePurchase).toHaveBeenCalledWith(expect.any(String), {
       manufacturerId: BETA.id,
@@ -526,7 +529,7 @@ describe('PurchasePage', () => {
 
   it('offers nothing until the stock is read, so a name already there is never created', async () => {
     const stock = new Subject<Product[]>();
-    const { fixture } = setup(purchase([]), { products: () => stock });
+    const { fixture } = await setup(purchase([]), { products: () => stock });
     await search(fixture, 'Anillo');
     expect(suggestions(fixture)).toEqual([]);
     stock.next([RING, CHAIN, OTHER]);
@@ -536,7 +539,7 @@ describe('PurchasePage', () => {
   });
 
   it('reads the stock again after the lines changed it', async () => {
-    const { fixture, api } = setup(purchase([line(RING, 1)]));
+    const { fixture, api } = await setup(purchase([line(RING, 1)]));
     await search(fixture, '');
     await search(fixture, 'a');
     expect(api.products).toHaveBeenCalledTimes(1);
@@ -546,20 +549,20 @@ describe('PurchasePage', () => {
   });
 
   it('discards a purchase left untouched, and keeps one with something on it', async () => {
-    const empty = setup(purchase([]));
+    const empty = await setup(purchase([]));
     empty.fixture.destroy();
     await new Promise((resolve) => setTimeout(resolve));
     expect(empty.api.deletePurchase).toHaveBeenCalledWith(purchase([]).id);
     TestBed.resetTestingModule();
 
-    const noted = setup(purchase([], { notes: 'Pendiente de llegar' }));
+    const noted = await setup(purchase([], { notes: 'Pendiente de llegar' }));
     noted.fixture.destroy();
     await new Promise((resolve) => setTimeout(resolve));
     expect(noted.api.deletePurchase).not.toHaveBeenCalled();
   });
 
   it('annuls the purchase after confirming it and goes back to the list', async () => {
-    const { fixture, api, navigate } = setup(purchase([line(RING, 3)]));
+    const { fixture, api, navigate } = await setup(purchase([line(RING, 3)]));
     [...el(fixture).querySelectorAll<HTMLButtonElement>('.actions .btn')]
       .find((node) => text(node) === 'Anular compra')!
       .click();
@@ -576,12 +579,12 @@ describe('PurchasePage', () => {
     expect(api.deletePurchase).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the error when the purchase cannot be read', () => {
+  it('shows the error when the purchase cannot be read', async () => {
     const missing = new HttpErrorResponse({
       status: 404,
       error: { error: { message: 'La compra no existe' } },
     });
-    const { fixture } = setup(purchase([]), { purchase: () => throwError(() => missing) });
+    const { fixture } = await setup(purchase([]), { purchase: () => throwError(() => missing) });
     expect(text(el(fixture).querySelector('.alert'))).toContain('La compra no existe');
     expect(text(el(fixture).querySelector('h1'))).toBe('Compra');
   });

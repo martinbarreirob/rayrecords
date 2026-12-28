@@ -25,7 +25,7 @@ export type ExpectedCashFigures = Pick<
 
     .carried {
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
   `,
   template: `

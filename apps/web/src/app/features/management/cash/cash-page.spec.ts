@@ -10,9 +10,10 @@ import type {
   RecountCashClose,
   Ticket,
 } from '@rayrecords/shared';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../../core/api/api-client';
+import { signIn } from '../../../core/auth/sign-in.testing';
 import { TicketPrinter } from '../../../core/print/ticket-printer';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
 import { CashPage } from './cash-page';
@@ -137,6 +138,7 @@ describe('CashPage', () => {
         { provide: TicketPrinter, useValue: printer },
       ],
     });
+    signIn();
     const fixture = TestBed.createComponent(CashPage);
     fixture.detectChanges();
     return { fixture, api, printer };
@@ -288,7 +290,7 @@ describe('CashPage', () => {
     );
   });
 
-  it('gives the header tools the secondary look, with labels a phone hides but reads aloud', () => {
+  it('gives the header tools the secondary look, each with its name', () => {
     const { fixture } = setup({
       currentCash: vi.fn(() =>
         of({ ...current, movements: { count: 2, inCents: 0, outCents: 1500 } }),
@@ -297,17 +299,39 @@ describe('CashPage', () => {
     const header = el(fixture).querySelector('app-page-header')!;
     const link = header.querySelector<HTMLAnchorElement>('a[href="/gestion/exportacion"]')!;
     expect(link.classList).toContain('btn');
-    expect(link.classList).toContain('icon-phone');
     expect(link.classList).not.toContain('ghost');
-    expect(text(link.querySelector('.label'))).toBe('Exportar');
+    expect(text(link)).toBe('Exportar');
     expect(link.getAttribute('title')).toBe('Exportar para la gestoría');
-    const movements = button(header, 'Movimientos')!;
-    expect(movements.classList).toContain('icon-phone');
-    expect(text(movements.querySelector('.badge'))).toBe('2');
-    expect(text(button(header, 'Contar efectivo')!.querySelector('.label'))).toBe(
-      'Contar efectivo',
-    );
+    expect(text(button(header, 'Movimientos')!.querySelector('.badge'))).toBe('2');
+    expect(text(button(header, 'Contar efectivo'))).toBe('Contar efectivo');
     expect(text(header.querySelector('h1'))).toBe('Caja');
+  });
+
+  it('keeps only the export in the header of a phone, the other tools in a menu', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('width < 768px'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { fixture } = setup();
+      const header = el(fixture).querySelector('app-page-header')!;
+      expect(text(header.querySelector('a[href="/gestion/exportacion"]'))).toBe('Exportar');
+      header
+        .querySelector<HTMLButtonElement>('button[aria-label="Más opciones de la caja"]')!
+        .click();
+      await fixture.whenStable();
+      const menu = document.querySelector('[role="menu"][aria-label="Más opciones de la caja"]')!;
+      expect([...menu.querySelectorAll('[role="menuitem"]')].map(text)).toEqual([
+        'Movimientos',
+        'Contar efectivo',
+      ]);
+      await press(fixture, menu, 'Contar efectivo');
+      expect(dialog('Contar efectivo')).toBeTruthy();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it('puts the chip of the count at the head of an opened close too, for a phone', async () => {
@@ -522,6 +546,69 @@ describe('CashPage', () => {
     expect(cashCloses).toHaveBeenLastCalledWith({ limit: 20, before: 11 });
     expect(el(fixture).querySelectorAll('tbody tr.close-row').length).toBe(21);
     expect(button(el(fixture), 'Ver más')).toBeUndefined();
+  });
+
+  const numbersOf = (fixture: Fixture) =>
+    [...el(fixture).querySelectorAll('tbody tr.close-row td:first-child')].map(text);
+
+  it('sorts the closes by what a header says, and marks which one', async () => {
+    const { fixture } = setup({
+      cashCloses: vi.fn(() =>
+        of([
+          close(3, { differenceCents: 200 }),
+          close(2, { differenceCents: -3000 }),
+          close(1, { differenceCents: 0 }),
+        ]),
+      ),
+    });
+    const head = el(fixture).querySelector('app-cash-closes-table thead')!;
+    expect(head.querySelector('.c-number')?.getAttribute('aria-sort')).toBe('descending');
+    await press(fixture, head, 'Arqueo');
+    expect(numbersOf(fixture)).toEqual(['#2', '#1', '#3']);
+    expect(head.querySelector('.c-balance')?.getAttribute('aria-sort')).toBe('ascending');
+    await press(fixture, head, 'Arqueo');
+    expect(numbersOf(fixture)).toEqual(['#3', '#1', '#2']);
+  });
+
+  it('asks for all the closes to sort them, and shows a page of them', async () => {
+    const page = Array.from({ length: 20 }, (_, i) => close(50 - i));
+    const rest = Array.from({ length: 30 }, (_, i) => close(30 - i));
+    const cashCloses = vi.fn(() => of(page));
+    cashCloses.mockReturnValueOnce(of(page)).mockReturnValueOnce(of(rest));
+    const { fixture } = setup({ cashCloses });
+    const table = el(fixture).querySelector('app-cash-closes-table')!;
+    await press(fixture, table.querySelector('thead')!, 'N.º');
+    expect(cashCloses).toHaveBeenLastCalledWith({ limit: 500, before: 31 });
+    expect(cashCloses).toHaveBeenCalledTimes(2);
+    expect(numbersOf(fixture)).toHaveLength(20);
+    expect(numbersOf(fixture)[0]).toBe('#1');
+    // The rest is here already: more rows, no more requests.
+    await press(fixture, table, 'Ver más');
+    expect(numbersOf(fixture)).toHaveLength(40);
+    expect(cashCloses).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the room of the tickets of a close while they load, and sorts them', async () => {
+    const answer = new Subject<Ticket[]>();
+    const { fixture } = setup({ tickets: vi.fn(() => answer) });
+    const table = el(fixture).querySelector('app-cash-closes-table')!;
+    await press(fixture, table.querySelector('tbody tr.close-row')!, '#2');
+    const ghosts = table.querySelector<HTMLElement>('app-cash-close-tickets .ghosts')!;
+    expect(ghosts.style.height).toBe(`${totals.tickets * 40}px`);
+
+    answer.next([openTicket(9, 'card'), openTicket(8, 'card'), openTicket(7, 'cash')]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(table.querySelector('.ghosts')).toBeNull();
+    const listed = () =>
+      [...table.querySelectorAll('app-cash-ticket-cells')].map((row) => text(row)?.slice(0, 6));
+    // As they were sold, until a header is pressed.
+    expect(listed()).toEqual(['000007', '000008', '000009']);
+    const heads = table.querySelector('app-cash-close-tickets .cols')!;
+    await press(fixture, heads, 'Fecha');
+    expect(listed()).toEqual(['000009', '000008', '000007']);
+    await press(fixture, heads, 'Pago');
+    expect(listed()[0]).toBe('000007');
   });
 
   it('says when there are no closes yet', () => {

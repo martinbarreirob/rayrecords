@@ -1,6 +1,7 @@
 import { NO_CATEGORY } from '../../categories/uncategorized';
 import {
   DEFAULT_VAT_RATE,
+  MAX_UNITS,
   isVatRate,
   stockLevel,
   type CreateProduct,
@@ -13,11 +14,13 @@ import {
 } from '@rayrecords/shared';
 import { centsToField, eurosToCents, formatCents, formatUnits } from '../../../core/format';
 import { normalizeText } from '../../../core/text';
+import type { TableColumn } from '../../../core/ui/data-table/table-model';
 
 /** Category filter: every product, only the uncategorized ones, or one category id. */
 export type CategoryFilter = 'all' | 'none' | (string & {});
 
-export type LevelFilter = 'all' | StockLevel;
+/** One of the stock levels, or `off` for the products that are off sale, whatever is left of them. */
+export type LevelFilter = 'all' | 'off' | StockLevel;
 
 /** Manufacturer filter: every product, or the ones of one manufacturer id. */
 export type ManufacturerFilter = 'all' | (string & {});
@@ -50,9 +53,72 @@ export interface ProductRow extends Product {
   level: StockLevel;
   /** Quantity times unit price. */
   valueCents: number;
+  /** What the search looks at, folded: name, reference, category and manufacturer, one per line. */
+  searchText: string;
   /** Unit price without its VAT minus unit cost: what one unit leaves. */
   marginCents: number;
 }
+
+/** The columns of the stock; what a row shows as a dash is sorted as empty. */
+export const STOCK_COLUMNS: readonly TableColumn<ProductRow>[] = [
+  {
+    id: 'name',
+    label: 'Producto',
+    width: 299,
+    minWidth: 140,
+    hideable: false,
+    sort: (row) => row.name,
+  },
+  { id: 'cat', label: 'Categoría', width: 162, minWidth: 96, sort: (row) => row.categoryName },
+  {
+    id: 'qty',
+    label: 'Cantidad',
+    numeric: true,
+    width: 150,
+    minWidth: 118,
+    sort: (row) => (row.level === 'none' ? null : row.quantity),
+  },
+  {
+    id: 'sold',
+    label: 'Vendidos',
+    numeric: true,
+    width: 117,
+    minWidth: 88,
+    sort: (row) => row.soldUnits,
+  },
+  {
+    id: 'cost',
+    label: 'Compra',
+    numeric: true,
+    width: 112,
+    minWidth: 88,
+    sort: (row) => row.costCents,
+  },
+  {
+    id: 'price',
+    label: 'PVP',
+    numeric: true,
+    width: 112,
+    minWidth: 88,
+    sort: (row) => (row.openPrice ? null : row.priceCents),
+  },
+  {
+    id: 'margin',
+    label: 'Margen',
+    numeric: true,
+    width: 152,
+    minWidth: 126,
+    sort: (row) => (row.openPrice ? null : row.marginCents),
+  },
+  {
+    id: 'value',
+    label: 'Valor',
+    numeric: true,
+    width: 138,
+    minWidth: 100,
+    sort: (row) => (row.level === 'none' ? null : row.valueCents),
+  },
+];
 
 export const LEVEL_CHOICES: readonly { id: LevelFilter; label: string }[] = [
   { id: 'all', label: 'Todos' },
@@ -60,6 +126,7 @@ export const LEVEL_CHOICES: readonly { id: LevelFilter; label: string }[] = [
   { id: 'low', label: 'Stock bajo' },
   { id: 'out', label: 'Agotado' },
   { id: 'none', label: 'No llevan stock' },
+  { id: 'off', label: 'Inactivos' },
 ];
 
 /** What the price column says of a product whose price is asked at each sale. */
@@ -82,11 +149,17 @@ export function toRows(
   return products.map((product) => {
     // A category deleted elsewhere reads as none until the list reloads.
     const category = (product.categoryId && byId.get(product.categoryId)) || null;
+    const categoryName = category?.name ?? NO_CATEGORY;
+    const manufacturerName =
+      (product.manufacturerId && makers.get(product.manufacturerId)?.name) || '';
     return {
       ...product,
       category,
-      categoryName: category?.name ?? NO_CATEGORY,
-      manufacturerName: (product.manufacturerId && makers.get(product.manufacturerId)?.name) || '',
+      categoryName,
+      manufacturerName,
+      searchText: normalizeText(
+        [product.name, product.sku, categoryName, manufacturerName].join('\n'),
+      ),
       soldUnits: sold.get(product.id) ?? 0,
       level: stockLevel(product),
       valueCents: product.quantity * product.priceCents,
@@ -114,13 +187,12 @@ export function filterProducts<T extends ProductRow>(
     ) {
       return false;
     }
-    if (filters.level !== 'all' && row.level !== filters.level) return false;
+    if (filters.level !== 'all' && (row.inactive ? 'off' : row.level) !== filters.level) {
+      return false;
+    }
     const manufacturer = filters.manufacturer ?? 'all';
     if (manufacturer !== 'all' && row.manufacturerId !== manufacturer) return false;
-    if (needle === '') return true;
-    return [row.name, row.sku ?? '', row.categoryName, row.manufacturerName].some((text) =>
-      normalizeText(text).includes(needle),
-    );
+    return row.searchText.includes(needle);
   });
 }
 
@@ -162,7 +234,7 @@ export function productCounts(products: readonly Product[]): Map<string, number>
 export function parseQuantity(text: string): number | null {
   const trimmed = text.trim();
   if (trimmed === '') return 0;
-  return /^\d{1,7}$/.test(trimmed) && Number(trimmed) <= 1_000_000 ? Number(trimmed) : null;
+  return /^\d{1,7}$/.test(trimmed) && Number(trimmed) <= MAX_UNITS ? Number(trimmed) : null;
 }
 
 /** The product form as the user types it: everything is text. */

@@ -1,7 +1,10 @@
 import { Injectable, signal } from '@angular/core';
-import type { Product, Ticket, TicketCustomer } from '@rayrecords/shared';
+import type { AppointmentCharge, Product, Ticket, TicketCustomer } from '@rayrecords/shared';
 import type { AppliedVoucher, ReturnChoice } from './exchange-logic';
 import { addToCart, removeLine, setLinePrice, setQuantity, type CartLine } from './sales-logic';
+
+/** The appointment a sale charges, sent from the agenda. */
+export type ChargedAppointment = Pick<AppointmentCharge, 'id' | 'name' | 'serviceName'>;
 
 /** A sale set aside while another customer is served: everything the cart held. */
 export interface ParkedSale {
@@ -14,6 +17,7 @@ export interface ParkedSale {
   gift: boolean;
   rectifying: boolean;
   prices: Record<string, number>;
+  appointment: ChargedAppointment | null;
 }
 
 /**
@@ -47,6 +51,8 @@ export class CartStore {
   readonly rectifying = signal(false);
   /** Only while rectifying: the unit prices the cashier corrected, by product. */
   readonly prices = signal<Record<string, number>>({});
+  /** «Cobrar» in the agenda: the ticket is noted on this appointment. */
+  readonly appointment = signal<ChargedAppointment | null>(null);
   /** «Aparcar venta»: one sale waiting while the next customer pays. */
   readonly parked = signal<ParkedSale | null>(null);
 
@@ -89,6 +95,7 @@ export class CartStore {
   clear(): void {
     this.lines.set([]);
     this.giftVouchers.set([]);
+    this.appointment.set(null);
     this.asking.set(null);
   }
 }

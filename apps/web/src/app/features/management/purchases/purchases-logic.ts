@@ -8,6 +8,7 @@ import {
 } from '@rayrecords/shared';
 import { centsToField, eurosToCents } from '../../../core/format';
 import { byName, normalizeText } from '../../../core/text';
+import { NO_MANUFACTURER } from '../manufacturers/manufacturers-logic';
 import { parseQuantity, parseVatRate } from '../stock/stock-logic';
 
 /** How many purchases the screen asks for: the newest ones. */
@@ -15,9 +16,6 @@ export const PURCHASES_LIMIT = 200;
 
 /** How many products the search of a purchase lists at once. */
 const PICKER_LIMIT = 8;
-
-/** What a purchase bought from nobody in particular shows as its provider. */
-export const NO_MANUFACTURER = 'Sin proveedor';
 
 /** A purchase with what the list shows already worked out. */
 export interface PurchaseRow extends Purchase {

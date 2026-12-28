@@ -20,21 +20,8 @@ import { Icon } from '../../../core/ui/icon';
       min-width: 0;
     }
 
-    .stat-strip {
-      background: var(--surface);
-
-      dt {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-      }
-
-      dd {
-        white-space: nowrap;
-      }
+    .stat-strip dd {
+      white-space: nowrap;
     }
 
     .aside {
@@ -64,11 +51,7 @@ import { Icon } from '../../../core/ui/icon';
     /* A phone: the four figures stay two by two, with slimmer cells so the amounts fit. */
     @include bp.below(tablet) {
       .stat-strip > div {
-        padding: var(--space-2) var(--space-3);
-      }
-
-      .aside {
-        padding: 0 var(--space-3);
+        padding-inline: var(--space-3);
       }
     }
   `,

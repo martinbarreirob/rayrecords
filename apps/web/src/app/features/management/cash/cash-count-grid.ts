@@ -40,16 +40,11 @@ import {
 
     .total {
       display: grid;
-      gap: var(--space-1);
       max-width: 260px;
       margin-bottom: var(--space-4);
 
-      label {
-        color: var(--muted);
-      }
-
       .input {
-        min-height: var(--touch-target);
+        min-height: var(--control-height-lg);
         font-size: var(--text-xl);
         font-weight: 600;
         text-align: right;
@@ -71,16 +66,6 @@ import {
       margin: 0;
       padding: 0;
       border: 0;
-
-      legend {
-        margin-bottom: var(--space-2);
-        padding: 0;
-        color: var(--muted);
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-      }
     }
 
     .denom {
@@ -90,8 +75,7 @@ import {
       gap: var(--space-3);
 
       .input {
-        min-height: 32px;
-        padding: 0 var(--space-2);
+        min-height: var(--control-height-sm);
         text-align: right;
       }
     }
@@ -110,7 +94,6 @@ import {
 
       &.muted {
         color: var(--muted);
-        opacity: 0.7;
       }
     }
 

@@ -35,9 +35,6 @@ import { drawerCentsFrom, followField } from './cash-logic';
 
       .hint {
         grid-column: 1 / -1;
-        margin: 0;
-        color: var(--muted);
-        font-size: var(--text-xs);
 
         &.danger {
           color: var(--danger);
@@ -46,7 +43,7 @@ import { drawerCentsFrom, followField } from './cash-logic';
 
       .link {
         margin-left: var(--space-1);
-        font-size: var(--text-xs);
+        font-size: inherit;
       }
     }
   `,

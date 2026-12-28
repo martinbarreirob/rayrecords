@@ -22,7 +22,7 @@ import {
   type UpdatePurchase,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from 'primeng/confirmdialog';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
@@ -37,13 +37,13 @@ import { prefersNativePickers } from '../../../core/ui/native-pickers';
 import { moveSelection } from '../../../core/palette/palette-logic';
 import { NoticeService } from '../../../core/ui/notice.service';
 import {
+  NO_MANUFACTURER,
   movePurchase,
   purchasesLabel,
   withManufacturer,
 } from '../manufacturers/manufacturers-logic';
 import { SupplierAvatar } from '../manufacturers/supplier-avatar';
 import {
-  NO_MANUFACTURER,
   OPTIONAL_COLUMNS,
   PURCHASE_COLUMNS_KEY,
   annulMessage,
@@ -65,6 +65,7 @@ import {
   type ProductCell,
 } from './purchases-logic';
 import { SupplierPicker } from './supplier-picker';
+import { dangerQuestion } from '../../../core/ui/confirmations';
 
 /** One entry of the product search: a product of the stock, or a new one with the text typed. */
 type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name: string };
@@ -83,7 +84,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
     DateField,
     Dropdown,
     NumericInput,
-    ConfirmDialogModule,
+    ConfirmDialog,
     SupplierAvatar,
     SupplierPicker,
   ],
@@ -99,7 +100,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
     />
 
     @if (error(); as message) {
-      <p class="alert" role="alert">{{ message }}</p>
+      <p class="alert page-alert" role="alert">{{ message }}</p>
     }
 
     @if (purchase(); as p) {
@@ -109,7 +110,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
             @if (manufacturer(); as m) {
               <app-supplier-avatar [name]="m.name" [color]="m.color" [textColor]="m.textColor" />
               <div class="who">
-                <span class="name">{{ m.name }}</span>
+                <span class="name truncate">{{ m.name }}</span>
                 <span class="muted small">{{ purchases(m.purchaseCount) }}</span>
               </div>
             } @else {
@@ -120,7 +121,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
             }
             <button
               type="button"
-              class="btn ghost icon edit-supplier"
+              class="btn icon sm edit-supplier"
               aria-label="Cambiar o editar el proveedor"
               title="Cambiar o editar el proveedor"
               (click)="pickerOpen.set(true)"
@@ -172,7 +173,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
           </section>
 
           <section class="totals" aria-live="polite">
-            <dl>
+            <dl class="sum-list">
               <div>
                 <dt>Base</dt>
                 <dd class="num">{{ money(totals().baseCents) }}</dd>
@@ -186,13 +187,13 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
                   <dd class="num">{{ money(row.vatCents) }}</dd>
                 </div>
               }
-              <div class="grand">
+              <div class="sum">
                 <dt>Total</dt>
                 <dd class="num">{{ money(totals().totalCents) }}</dd>
               </div>
             </dl>
             @if (units(); as count) {
-              <p class="stocked small">
+              <p class="muted small">
                 {{ count === 1 ? '1 unidad sumada' : count + ' unidades sumadas' }} al stock
               </p>
             }
@@ -208,9 +209,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
                   Reabrir compra
                 </button>
               }
-              <button type="button" class="btn ghost danger" (click)="annul()">
-                Anular compra
-              </button>
+              <button type="button" class="btn danger" (click)="annul()">Anular compra</button>
             </div>
           </section>
         </aside>
@@ -223,7 +222,12 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
                 Compra cerrada: reábrela para cambiar sus productos.
               </p>
             }
-            <app-dropdown class="columns-menu" label="Elegir las columnas de la tabla">
+            <app-dropdown
+              class="columns-menu"
+              buttonClass="btn"
+              align="end"
+              label="Elegir las columnas de la tabla"
+            >
               <app-icon trigger name="adjustments-horizontal" />
               <span trigger>Columnas</span>
               <div panel class="dd-menu" role="group" aria-label="Columnas opcionales">
@@ -240,9 +244,9 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
               </div>
             </app-dropdown>
           </div>
-          <div class="card table-card">
-            <div class="table-scroll">
-              <table class="grid" [class.readonly]="!open()">
+          <div>
+            <div class="table-wrap">
+              <table class="table grid" [class.many]="columns() > 6">
                 <thead>
                   <tr>
                     <th scope="col" class="c-name">Producto</th>
@@ -283,7 +287,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
                         }
                       </td>
                       @for (cell of cells; track cell) {
-                        <td class="num">
+                        <td class="num" [attr.data-label]="shortLabels[cell]">
                           @if (open()) {
                             <input
                               #field
@@ -306,7 +310,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
                         </td>
                       }
                       @for (cell of productCells(); track cell) {
-                        <td class="num">
+                        <td class="num" [attr.data-label]="shortLabels[cell]">
                           @if (!product) {
                             <span class="muted">—</span>
                           } @else if (open()) {
@@ -331,13 +335,17 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
                         </td>
                       }
                       @if (shown('base')) {
-                        <td class="num total">{{ money(lineBase(line)) }}</td>
+                        <td class="num total" data-label="Total sin IVA">
+                          {{ money(lineBase(line)) }}
+                        </td>
                       }
                       @if (shown('total')) {
-                        <td class="num total">{{ money(lineTotal(line)) }}</td>
+                        <td class="num total" data-label="Total con IVA">
+                          {{ money(lineTotal(line)) }}
+                        </td>
                       }
                       @if (shown('retail')) {
-                        <td class="num total">
+                        <td class="num total" data-label="Total PVP">
                           @if (product) {
                             {{ money(lineRetail(line, product)) }}
                           } @else {
@@ -481,15 +489,19 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
       <p class="muted" role="status">Cargando la compra…</p>
     }
 
-    <app-supplier-picker
-      [open]="pickerOpen()"
-      [manufacturers]="manufacturers()"
-      [selectedId]="purchase()?.manufacturerId ?? null"
-      (picked)="setManufacturer($event)"
-      (manufacturerSaved)="onManufacturerSaved($event)"
-      (closed)="pickerOpen.set(false)"
-    />
-    <p-confirmdialog />
+    @defer (when pickerOpen(); prefetch on idle) {
+      <app-supplier-picker
+        [open]="pickerOpen()"
+        [manufacturers]="manufacturers()"
+        [selectedId]="purchase()?.manufacturerId ?? null"
+        (picked)="setManufacturer($event)"
+        (manufacturerSaved)="onManufacturerSaved($event)"
+        (closed)="pickerOpen.set(false)"
+      />
+    }
+    @defer (on idle) {
+      <p-confirmdialog />
+    }
   `,
 })
 export class PurchasePage {
@@ -519,6 +531,14 @@ export class PurchasePage {
     vat: 'IVA de compra',
     price: 'PVP',
     saleVat: 'IVA de venta',
+  };
+  /** The same, as short as the heading of its column. */
+  protected readonly shortLabels: Record<LineCell | ProductCell, string> = {
+    quantity: 'Cantidad',
+    cost: 'Precio ud.',
+    vat: 'IVA',
+    price: 'PVP',
+    saleVat: 'IVA venta',
   };
   protected readonly optionalColumns = OPTIONAL_COLUMNS;
   /** The optional columns shown, as this browser remembers them. */
@@ -972,22 +992,21 @@ export class PurchasePage {
   protected annul(): void {
     const purchase = this.purchase();
     if (!purchase) return;
-    this.confirmation.confirm({
-      header: 'Anular compra',
-      message: annulMessage(purchase),
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Anular',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () =>
-        this.api.deletePurchase(purchase.id).subscribe({
-          next: () => {
-            this.annulled = true;
-            this.notices.done('Compra anulada.');
-            void this.router.navigate(['/gestion/compras']);
-          },
-          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-        }),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Anular compra',
+        message: annulMessage(purchase),
+        acceptLabel: 'Anular',
+        accept: () =>
+          this.api.deletePurchase(purchase.id).subscribe({
+            next: () => {
+              this.annulled = true;
+              this.notices.done('Compra anulada.');
+              void this.router.navigate(['/gestion/compras']);
+            },
+            error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+          }),
+      }),
+    );
   }
 }

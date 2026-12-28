@@ -4,9 +4,12 @@ import { DialogModule } from 'primeng/dialog';
 import { Icon } from '../../../core/ui/icon';
 import { prefersNativePickers } from '../../../core/ui/native-pickers';
 import { ManufacturerDialog } from '../manufacturers/manufacturer-dialog';
-import { filterManufacturers, purchasesLabel } from '../manufacturers/manufacturers-logic';
+import {
+  NO_MANUFACTURER,
+  filterManufacturers,
+  purchasesLabel,
+} from '../manufacturers/manufacturers-logic';
 import { SupplierAvatar } from '../manufacturers/supplier-avatar';
-import { NO_MANUFACTURER } from './purchases-logic';
 
 /**
  * Picks who a purchase is bought from: before a new purchase starts and to change the one of an
@@ -16,18 +19,21 @@ import { NO_MANUFACTURER } from './purchases-logic';
   selector: 'app-supplier-picker',
   imports: [DialogModule, Icon, SupplierAvatar, ManufacturerDialog],
   styles: `
+    @use '../../../core/ui/breakpoints' as bp;
+
     .body {
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
     }
 
+    /* The rows reach a little past the search box, so that their text lines up with it. */
     .options {
       display: flex;
       flex-direction: column;
       gap: 2px;
       max-height: min(52vh, 420px);
-      margin: 0;
+      margin: 0 calc(-1 * var(--space-2));
       padding: 0;
       overflow-y: auto;
       list-style: none;
@@ -37,8 +43,8 @@ import { NO_MANUFACTURER } from './purchases-logic';
       display: flex;
       align-items: center;
       gap: var(--space-1);
-      padding-right: var(--space-1);
-      border-radius: var(--radius-sm);
+      padding-right: var(--space-2);
+      border-radius: var(--radius-md);
 
       &:hover {
         background: var(--row-hover);
@@ -55,13 +61,17 @@ import { NO_MANUFACTURER } from './purchases-logic';
       align-items: center;
       gap: var(--space-3);
       min-width: 0;
+      min-height: var(--row-height);
       padding: var(--space-2);
       border: 0;
-      border-radius: var(--radius-sm);
+      border-radius: var(--radius-md);
       background: transparent;
-      color: var(--text);
       text-align: left;
       cursor: pointer;
+
+      &:focus-visible {
+        outline-offset: -2px;
+      }
     }
 
     .who {
@@ -71,29 +81,22 @@ import { NO_MANUFACTURER } from './purchases-logic';
     }
 
     .name {
-      overflow: hidden;
       font-weight: 500;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
 
     .count {
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
 
     .check {
-      margin-left: auto;
-      color: var(--accent);
-    }
-
-    .edit {
       flex: none;
-      width: 32px;
-      min-height: 32px;
-      color: var(--muted);
+      margin-left: auto;
+      color: var(--accent-text);
+      font-size: 18px;
     }
 
+    /* As round and as big as the avatars under it. */
     .new-mark {
       display: inline-flex;
       flex: none;
@@ -101,9 +104,10 @@ import { NO_MANUFACTURER } from './purchases-logic';
       justify-content: center;
       width: 32px;
       height: 32px;
-      border: 1px dashed var(--line-strong);
-      border-radius: var(--radius-sm);
-      color: var(--muted);
+      border-radius: 50%;
+      background: var(--control);
+      color: var(--accent-text);
+      font-size: 18px;
     }
 
     .none .name {
@@ -111,40 +115,14 @@ import { NO_MANUFACTURER } from './purchases-logic';
       font-weight: 400;
     }
 
-    .empty {
-      margin: 0;
+    .nothing {
       padding: var(--space-3) var(--space-2);
       color: var(--muted);
-      font-size: var(--text-sm);
     }
 
-    .foot {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    @media (width <= 767px) {
-      ::ng-deep .supplier-picker {
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
-      }
-
+    @include bp.below(tablet) {
       .options {
         max-height: none;
-      }
-
-      .choice,
-      .edit,
-      .foot .btn,
-      .input {
-        min-height: var(--touch-target);
-      }
-
-      .edit {
-        width: var(--touch-target);
       }
     }
   `,
@@ -160,10 +138,11 @@ import { NO_MANUFACTURER } from './purchases-logic';
       [closeOnEscape]="!editorOpen()"
       [style]="{ width: 'min(480px, 94vw)' }"
       [breakpoints]="{ '767px': '100vw' }"
-      styleClass="supplier-picker"
+      styleClass="supplier-picker fill-phone"
     >
       <div class="body">
-        <label>
+        <label class="search">
+          <app-icon name="search" />
           <span class="sr-only">Buscar proveedor</span>
           <input
             id="supplier-picker-search"
@@ -183,7 +162,7 @@ import { NO_MANUFACTURER } from './purchases-logic';
           <li>
             <button type="button" class="choice" (click)="startCreate()">
               <span class="new-mark"><app-icon name="plus" /></span>
-              <span class="name">Nuevo proveedor</span>
+              <span class="name truncate">Nuevo proveedor</span>
             </button>
           </li>
           @for (manufacturer of shown(); track manufacturer.id) {
@@ -203,7 +182,7 @@ import { NO_MANUFACTURER } from './purchases-logic';
                   [textColor]="manufacturer.textColor"
                 />
                 <span class="who">
-                  <span class="name">{{ manufacturer.name }}</span>
+                  <span class="name truncate">{{ manufacturer.name }}</span>
                   <span class="count">{{ purchases(manufacturer.purchaseCount) }}</span>
                 </span>
                 @if (chosen) {
@@ -212,7 +191,7 @@ import { NO_MANUFACTURER } from './purchases-logic';
               </button>
               <button
                 type="button"
-                class="btn ghost icon edit"
+                class="btn ghost icon sm edit"
                 [attr.aria-label]="'Editar ' + manufacturer.name"
                 [title]="'Editar ' + manufacturer.name"
                 (click)="startEdit(manufacturer)"
@@ -222,7 +201,7 @@ import { NO_MANUFACTURER } from './purchases-logic';
             </li>
           } @empty {
             @if (query().trim()) {
-              <li><p class="empty">Ningún proveedor coincide con la búsqueda.</p></li>
+              <li><p class="nothing">Ningún proveedor coincide con la búsqueda.</p></li>
             }
           }
           @if (!query().trim()) {
@@ -235,7 +214,7 @@ import { NO_MANUFACTURER } from './purchases-logic';
                 (dblclick)="pick(null)"
               >
                 <app-supplier-avatar size="sm" [name]="null" />
-                <span class="name">{{ noProvider }}</span>
+                <span class="name truncate">{{ noProvider }}</span>
                 @if (choice() === null) {
                   <app-icon class="check" name="check" />
                 }
@@ -246,7 +225,7 @@ import { NO_MANUFACTURER } from './purchases-logic';
       </div>
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
           <button type="button" class="btn primary" (click)="pick(choice())">
             {{ confirmLabel() }}

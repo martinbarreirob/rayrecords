@@ -6,7 +6,6 @@ import {
   ticketLinesToCsv,
   ticketsFileName,
   ticketsToCsv,
-  formatTicketDate,
   isRangeActive,
   orderedRange,
   presetOf,
@@ -28,6 +27,7 @@ import {
   ticketTitle,
   type TicketRow,
   type VoucherRow,
+  paymentText,
 } from './tickets-logic';
 
 function ticket(number: number, lines: [string, number, number][], createdAt: string): Ticket {
@@ -58,22 +58,20 @@ const tickets = [
   ),
 ];
 
-describe('formatTicketDate', () => {
-  it('shows day, month, year and time in the app time zone', () => {
-    expect(formatTicketDate('2026-11-18T09:32:00.000Z')).toBe('18 nov 2026, 10:32');
-  });
-
-  it('uses the local day, not the UTC one', () => {
-    expect(formatTicketDate('2026-07-01T22:30:00.000Z')).toBe('2 jul 2026, 00:30');
-    expect(formatTicketDate('2026-07-01T22:30:00.000Z', 'UTC')).toBe('1 jul 2026, 22:30');
-  });
-});
-
 describe('toTicketRows', () => {
   it('adds up the units and formats the date', () => {
     const rows = toTicketRows(tickets);
     expect(rows.map((row) => row.units)).toEqual([2, 6, 3]);
     expect(rows[0]?.when).toBe('18 nov 2026, 10:32');
+  });
+});
+
+describe('paymentText', () => {
+  it('names how a ticket was paid, and nothing when no money went through the till', () => {
+    const paid = ticket(1, [['Agua', 1, 60]], '2026-11-18T09:32:00.000Z');
+    expect(paymentText({ ...paid, payment: 'card' })).toBe('Tarjeta');
+    expect(paymentText({ ...paid, payment: 'cash' })).toBe('Efectivo');
+    expect(paymentText({ ...paid, payment: 'cash', totalCents: 0 })).toBe('');
   });
 });
 

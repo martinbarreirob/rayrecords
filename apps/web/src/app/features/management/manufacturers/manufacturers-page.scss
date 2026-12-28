@@ -1,218 +1,62 @@
 @use '../../../core/ui/breakpoints' as bp;
-@use '../../../core/ui/skeleton';
 
 :host {
   display: block;
-  // Sizes the screen is built from; a parent can override them.
-  --search-width: 320px;
 }
 
 .alert {
   margin-bottom: var(--space-3);
 }
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.search {
-  width: var(--search-width);
-  max-width: 100%;
-
-  .input {
-    appearance: none;
-  }
-}
-
-.shown {
-  font-size: var(--text-sm);
-}
-
-.list {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.list > .empty {
-  margin: var(--space-3);
-
-  .btn {
-    margin-left: var(--space-2);
-  }
-}
-
-/* A table wider than its box scrolls inside it, never the page. */
-.table-scroll {
-  overflow-x: auto;
-}
-
-.table {
-  thead th {
-    border-bottom: 1px solid var(--line);
-  }
-
-  th.num,
-  td.num {
-    text-align: right;
-  }
-
-  td {
-    vertical-align: middle;
-  }
-
-  a:not(.btn) {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: var(--line-strong);
-    text-underline-offset: 2px;
-  }
-}
-
-@media (hover: hover) {
-  .table a:not(.btn):hover {
-    text-decoration-color: currentColor;
-  }
+app-data-table {
+  --row-height: 64px;
 }
 
 /* The supplier's own avatar (its initials in its colours) next to its name and tax id. */
-.name-cell {
+.supplier {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 10px;
 }
 
-.name-text {
+.who {
+  flex: 1 1 0;
   min-width: 0;
-}
 
-.c-name {
+  > * {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .name {
     font-weight: 500;
   }
 
   small {
-    display: block;
-    font-size: var(--text-xs);
-  }
-}
-
-.c-contact,
-.c-phone,
-.c-email {
-  color: var(--muted);
-}
-
-.c-phone,
-.c-actions {
-  white-space: nowrap;
-}
-
-.c-email {
-  overflow-wrap: anywhere;
-}
-
-.c-actions {
-  width: 1%;
-  text-align: right;
-}
-
-/* The row menu lives at the end of the page, but keeps this screen's styles. */
-.dd-opt {
-  text-decoration: none;
-
-  app-icon {
-    color: var(--muted);
-  }
-
-  &.danger,
-  &.danger app-icon {
-    color: var(--danger);
-  }
-}
-
-/* Loading skeleton */
-.skel-in {
-  @include skeleton.reveal;
-}
-
-.ghosts {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  list-style: none;
-
-  li {
-    padding: var(--space-3) 0;
-  }
-
-  .skeleton {
-    display: block;
-    height: 12px;
-  }
-}
-
-/* The email is the first column to go when the table gets tight. */
-@include bp.below(laptop) {
-  .c-email {
-    display: none;
+    font-size: var(--text-sm);
+    line-height: 18px;
   }
 }
 
 @include bp.below(tablet) {
-  .toolbar {
-    flex-wrap: nowrap;
-    gap: var(--space-2);
+  .who .name {
+    white-space: normal;
   }
 
-  .search {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
+  /* The phone stays in the row, to call from the list; its reach goes past its line. */
+  .call {
+    width: fit-content;
+    margin-block: -10px;
+    padding-block: 12px;
   }
 
-  .spacer,
-  .shown {
-    display: none;
-  }
-
-  /* The list runs edge to edge: no side margins or rounded corners. */
-  .list {
-    margin: 0 calc(-1 * var(--page-gutter));
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-  }
-
-  /* The contact goes; the phone stays, to call from the list. */
-  .c-contact {
-    display: none;
-  }
-
-  .table tbody td {
-    height: var(--touch-target);
-  }
-
-  .table th,
-  .table td {
-    padding-right: var(--space-2);
-    padding-left: var(--space-2);
-  }
-
-  .c-count a {
+  .count {
     display: inline-flex;
+    flex: none;
     align-items: center;
-    justify-content: flex-end;
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
-  }
-
-  .c-actions ::ng-deep .btn {
+    justify-content: center;
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }

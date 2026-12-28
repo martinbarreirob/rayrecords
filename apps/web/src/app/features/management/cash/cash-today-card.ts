@@ -17,65 +17,44 @@ import { CashSalesFigures } from './cash-sales-figures';
   selector: 'app-cash-today-card',
   imports: [Icon, CashSalesFigures, CashExpectedSums],
   styles: `
-    @use '../../../core/ui/breakpoints' as bp;
+    @use '../../../core/ui/surface';
 
     :host {
       display: block;
       min-width: 0;
     }
 
+    /* Tight, so that its blocks sit close to its edges and follow its corners. */
     .today {
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
+      @include surface.card(var(--space-3));
+
+      display: grid;
+      gap: var(--space-3);
     }
 
     .head {
-      display: grid;
-      gap: 2px;
-      padding: var(--space-4) var(--space-4) var(--space-3);
-      border-bottom: 1px solid var(--line-soft);
+      padding: var(--space-2) var(--space-2) 0;
+      color: var(--muted);
+      font-size: var(--text-sm);
 
       h2 {
-        margin: 0;
-        font-size: var(--text-lg);
-        font-weight: 600;
-      }
-
-      p {
-        margin: 0;
-        color: var(--muted);
-        font-size: var(--text-sm);
+        margin-bottom: var(--space-1);
+        color: var(--text);
+        font-size: var(--text-xl);
+        font-weight: 700;
+        letter-spacing: -0.02em;
       }
     }
 
-    .body {
+    .actions {
       display: grid;
-      gap: var(--space-3);
-      padding: var(--space-4);
-    }
-
-    /* Taller than a desktop control, and never under the touch target on a phone. */
-    .close {
-      width: 100%;
-      min-height: max(40px, var(--control-height));
-      font-size: var(--text-base);
+      gap: var(--space-2);
     }
 
     .skel {
       display: grid;
       gap: var(--space-2);
-    }
-
-    /* A phone: the card takes the width of the screen with slimmer sides, for the figures. */
-    @include bp.below(tablet) {
-      .head {
-        padding: var(--space-3) var(--space-3) var(--space-2);
-      }
-
-      .body {
-        padding: var(--space-3);
-      }
+      padding: var(--space-2);
     }
   `,
   template: `
@@ -96,16 +75,16 @@ import { CashSalesFigures } from './cash-sales-figures';
         }
       </header>
 
-      <div class="body">
-        @if (cash(); as c) {
-          @if (open()) {
-            <app-cash-sales-figures [totals]="c.totals" />
+      @if (cash(); as c) {
+        @if (open()) {
+          <app-cash-sales-figures [totals]="c.totals" />
 
-            <app-cash-expected-sums [figures]="c" [first]="!c.lastClose" />
+          <app-cash-expected-sums [figures]="c" [first]="!c.lastClose" />
 
+          <div class="actions">
             <button
               type="button"
-              class="btn primary close"
+              class="btn primary lg"
               [disabled]="busy()"
               (click)="closeRequested.emit()"
             >
@@ -115,28 +94,28 @@ import { CashSalesFigures } from './cash-sales-figures';
             @if (c.reopened) {
               <button
                 type="button"
-                class="btn close"
+                class="btn lg"
                 [disabled]="busy()"
                 (click)="undoReopenRequested.emit()"
               >
                 Deshacer reapertura
               </button>
             }
-          } @else {
-            <p class="empty">
-              Ningún ticket desde el último cierre. En caja quedan
-              {{ money(c.openingCents) }} de fondo.
-            </p>
-          }
-        } @else if (loading()) {
-          <p class="sr-only" role="status">Cargando la caja…</p>
-          <div class="skel" aria-hidden="true">
-            @for (width of [60, 90, 75]; track $index) {
-              <span class="skeleton line" [style.width.%]="width"></span>
-            }
           </div>
+        } @else {
+          <p class="empty">
+            Ningún ticket desde el último cierre. En caja quedan
+            {{ money(c.openingCents) }} de fondo.
+          </p>
         }
-      </div>
+      } @else if (loading()) {
+        <p class="sr-only" role="status">Cargando la caja…</p>
+        <div class="skel" aria-hidden="true">
+          @for (width of [60, 90, 75]; track $index) {
+            <span class="skeleton line" [style.width.%]="width"></span>
+          }
+        </div>
+      }
     </section>
   `,
 })

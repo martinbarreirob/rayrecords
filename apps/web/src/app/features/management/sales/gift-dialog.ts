@@ -1,15 +1,9 @@
 import { Component, computed, effect, inject, input, output, untracked } from '@angular/core';
-import { DEFAULT_TIME_ZONE, expiryAfter } from '@rayrecords/shared';
+import { expiryAfter } from '@rayrecords/shared';
 import { DialogModule } from 'primeng/dialog';
 import { BusinessStore } from '../../../core/business/business.store';
+import { formatLongDate } from '../../../core/format';
 import type { CartRow } from './sales-logic';
-
-const DAY = new Intl.DateTimeFormat('es-ES', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: DEFAULT_TIME_ZONE,
-});
 
 /**
  * «Ticket regalo»: shows the copy without prices that will be printed with the ticket, with the
@@ -20,29 +14,9 @@ const DAY = new Intl.DateTimeFormat('es-ES', {
   selector: 'app-gift-dialog',
   imports: [DialogModule],
   styles: `
-    .hint {
-      margin: 0 0 var(--space-3);
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
+    @use '../tickets/dialogs';
 
-    .preview {
-      display: grid;
-      gap: var(--space-2);
-      padding: var(--space-3) var(--space-4);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface-2);
-      font-size: var(--text-sm);
-    }
-
-    .preview h3 {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--space-2);
-      margin: 0;
-      font-size: var(--text-base);
-    }
+    @include dialogs.preview;
 
     ul {
       margin: 0;
@@ -51,19 +25,11 @@ const DAY = new Intl.DateTimeFormat('es-ES', {
     }
 
     li {
-      padding: var(--space-1) 0;
+      padding: var(--space-2) 0;
       border-top: 1px solid var(--line);
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .remove {
+    .remove {
       margin-right: auto;
     }
   `,
@@ -101,7 +67,7 @@ const DAY = new Intl.DateTimeFormat('es-ES', {
       }
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (on()) {
             <button type="button" class="btn ghost remove" (click)="removed.emit()">
               Quitar regalo
@@ -136,7 +102,7 @@ export class GiftDialog {
   /** The last day for exchanges, as the gift copy prints it; none when the shop sets no period. */
   protected readonly until = computed(() => {
     const last = expiryAfter(new Date(), this.business.business().giftDays);
-    return last ? DAY.format(last) : '';
+    return last ? formatLongDate(last) : '';
   });
 
   constructor() {

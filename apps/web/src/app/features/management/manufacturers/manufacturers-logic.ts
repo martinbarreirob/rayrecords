@@ -6,6 +6,9 @@ import type {
 } from '@rayrecords/shared';
 import { byName, normalizeText } from '../../../core/text';
 
+/** What a product or a purchase with no manufacturer shows as its own. */
+export const NO_MANUFACTURER = 'Sin proveedor';
+
 /** A manufacturer with what the table shows already worked out. */
 export interface ManufacturerRow extends Manufacturer {
   /** How many products of the stock are bought from it. */

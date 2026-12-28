@@ -1,11 +1,12 @@
 import { Router, provideRouter } from '@angular/router';
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { Product, StockCategory } from '@rayrecords/shared';
 import { NEVER, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../../core/api/api-client';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
 import { NoticeService } from '../../../core/ui/notice.service';
+import { PHONE_QUERY } from '../../../core/ui/viewport';
 import { StockPage } from './stock-page';
 
 const LOOK = { icon: 'tag', color: '#ededed', iconColor: '#2b2b2b' } as const;
@@ -40,7 +41,9 @@ const products = [
 ];
 
 describe('StockPage', () => {
-  function setup(api: Partial<Record<keyof ApiClient, unknown>>): ComponentFixture<StockPage> {
+  async function setup(
+    api: Partial<Record<keyof ApiClient, unknown>>,
+  ): Promise<ComponentFixture<StockPage>> {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -54,6 +57,9 @@ describe('StockPage', () => {
     });
     const fixture = TestBed.createComponent(StockPage);
     fixture.detectChanges();
+    // What the page leaves for later: its dialogs and the fields of its filters.
+    for (const later of await fixture.getDeferBlocks())
+      await later.render(DeferBlockState.Complete);
     return fixture;
   }
 
@@ -62,7 +68,7 @@ describe('StockPage', () => {
 
   const el = (fixture: ComponentFixture<StockPage>) => fixture.nativeElement as HTMLElement;
   const names = (fixture: ComponentFixture<StockPage>) =>
-    [...el(fixture).querySelectorAll('tr.st-row .c-name .name')].map((node) =>
+    [...el(fixture).querySelectorAll('tbody .c-name .name')].map((node) =>
       node.textContent?.trim(),
     );
 
@@ -73,34 +79,32 @@ describe('StockPage', () => {
     fixture.detectChanges();
   }
 
-  it('announces the loading until the stock arrives', () => {
-    const fixture = setup({ products: () => NEVER, stockCategories: () => NEVER });
+  it('announces the loading until the stock arrives', async () => {
+    const fixture = await setup({ products: () => NEVER, stockCategories: () => NEVER });
     expect(el(fixture).querySelector('[role="status"]')?.textContent).toContain('Cargando');
-    expect(el(fixture).querySelector('.empty-cell')).toBeNull();
+    expect(el(fixture).querySelector('.none')).toBeNull();
   });
 
-  it('lists the whole stock with its category and level', () => {
-    const fixture = loaded();
+  it('lists the whole stock with its category and level', async () => {
+    const fixture = await loaded();
     expect(names(fixture)).toEqual(['Agua', 'Café molido', 'Pilas']);
-    const rows = [...el(fixture).querySelectorAll('tr.st-row')];
-    expect(rows[0]?.querySelector('.cat')?.textContent?.trim()).toBe('Bebidas');
+    const rows = [...el(fixture).querySelectorAll('tbody tr')];
+    expect(rows[0]?.querySelector('.c-cat')?.textContent?.trim()).toBe('Bebidas');
     expect(rows[0]?.querySelector('.badge')?.textContent?.trim()).toBe('Bajo');
-    expect(rows[2]?.querySelector('.cat')?.textContent?.trim()).toBe('Sin categoría');
+    expect(rows[2]?.querySelector('.c-cat')?.textContent?.trim()).toBe('Sin categoría');
     expect(rows[2]?.querySelector('.badge')?.textContent?.trim()).toBe('Agotado');
     expect(el(fixture).querySelector('.shown span')?.textContent?.trim()).toBe('3 productos');
   });
 
-  it('says so when there are no products yet', () => {
-    const fixture = setup({ products: () => of([]), stockCategories: () => of([]) });
-    expect(el(fixture).querySelector('.empty-cell')?.textContent).toContain(
-      'Todavía no hay productos',
-    );
+  it('says so when there are no products yet', async () => {
+    const fixture = await setup({ products: () => of([]), stockCategories: () => of([]) });
+    expect(el(fixture).querySelector('.none')?.textContent).toContain('Todavía no hay productos');
   });
 
   it('fills the table with the empty message, whose link opens the new product form', async () => {
-    const fixture = setup({ products: () => of([]), stockCategories: () => of([]) });
-    expect(el(fixture).querySelector('.table-card')?.classList.contains('is-empty')).toBe(true);
-    const link = el(fixture).querySelector<HTMLButtonElement>('.empty-cell .link')!;
+    const fixture = await setup({ products: () => of([]), stockCategories: () => of([]) });
+    expect(el(fixture).querySelector('tbody')).toBeNull();
+    const link = el(fixture).querySelector<HTMLButtonElement>('.none .link')!;
     expect(link.textContent?.trim()).toBe('Nuevo producto');
     link.click();
     fixture.detectChanges();
@@ -111,9 +115,9 @@ describe('StockPage', () => {
   });
 
   it('opens the editor of a product when its row is clicked (desktop)', async () => {
-    const fixture = loaded();
+    const fixture = await loaded();
     el(fixture)
-      .querySelectorAll<HTMLElement>('tr.st-row')[1]!
+      .querySelectorAll<HTMLElement>('tbody tr')[1]!
       .querySelector<HTMLElement>('.c-qty')!
       .click();
     fixture.detectChanges();
@@ -127,7 +131,7 @@ describe('StockPage', () => {
   });
 
   it('keeps the info icons of the product form out of the tab order', async () => {
-    const fixture = loaded();
+    const fixture = await loaded();
     (fixture.componentInstance as unknown as { openCreate(): void }).openCreate();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -154,7 +158,7 @@ describe('StockPage', () => {
     localStorage.setItem('rayrecords.stock.manufacturerId', supplier.id);
     localStorage.setItem('rayrecords.stock.vatRate', '23');
     try {
-      const fixture = setup({
+      const fixture = await setup({
         products: () => of(products),
         stockCategories: () => of(categories),
         manufacturers: () => of([supplier]),
@@ -198,7 +202,7 @@ describe('StockPage', () => {
     localStorage.setItem('rayrecords.stock.categoryId', 'gone');
     localStorage.setItem('rayrecords.stock.manufacturerId', 'gone');
     try {
-      const fixture = loaded();
+      const fixture = await loaded();
       (fixture.componentInstance as unknown as { openCreate(): void }).openCreate();
       fixture.detectChanges();
       await fixture.whenStable();
@@ -213,8 +217,8 @@ describe('StockPage', () => {
     }
   });
 
-  it('searches ignoring accents', () => {
-    const fixture = loaded();
+  it('searches ignoring accents', async () => {
+    const fixture = await loaded();
     type(fixture, 'cafe');
     expect(names(fixture)).toEqual(['Café molido']);
     expect(el(fixture).querySelector('.shown span')?.textContent?.trim()).toBe('1 de 3 productos');
@@ -248,76 +252,96 @@ describe('StockPage', () => {
     expect(router.url).not.toContain('buscar');
   });
 
-  it('keeps the filters folded until asked for', () => {
-    const fixture = loaded();
-    const panel = el(fixture).querySelector<HTMLElement>('#stock-filters')!;
-    const toggle = el(fixture).querySelector<HTMLButtonElement>('.filters-toggle')!;
-    expect(panel.hidden).toBe(true);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  const filterButton = (fixture: ComponentFixture<StockPage>) =>
+    el(fixture).querySelector<HTMLButtonElement>('app-filter-menu button')!;
 
-    toggle.click();
-    fixture.detectChanges();
-    expect(panel.hidden).toBe(false);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  it('has the filters in a menu, which a press elsewhere or Escape closes', async () => {
+    const fixture = await loaded();
+    const fields = () => document.querySelector<HTMLElement>('.filter-fields');
+    expect(fields()).toBeNull();
+    for (const leave of [
+      () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })),
+      () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+    ]) {
+      filterButton(fixture).click();
+      fixture.detectChanges();
+      expect(filterButton(fixture).getAttribute('aria-expanded')).toBe('true');
+      fields()!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(fields()).not.toBeNull();
+      leave();
+      fixture.detectChanges();
+      expect(fields()).toBeNull();
+    }
   });
 
-  it('opens the filters over the table, and a click elsewhere or Escape closes them', () => {
-    const fixture = loaded();
-    const panel = el(fixture).querySelector<HTMLElement>('#stock-filters')!;
-    const toggle = el(fixture).querySelector<HTMLButtonElement>('.filters-toggle')!;
-    expect(panel.closest('.filters-wrap')).not.toBeNull();
-
-    toggle.click();
-    fixture.detectChanges();
-    panel.click();
-    fixture.detectChanges();
-    expect(panel.hidden).toBe(false);
-
-    document.body.click();
-    fixture.detectChanges();
-    expect(panel.hidden).toBe(true);
-
-    toggle.click();
-    fixture.detectChanges();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    fixture.detectChanges();
-    expect(panel.hidden).toBe(true);
-  });
-
-  it('has one navigation, centered under the card, and the totals at the top right', () => {
-    const fixture = loaded();
+  it('has one navigation, centered under the card, and the totals at the top right', async () => {
+    const fixture = await loaded();
     // The navigation is just the buttons: no "1–10 of 37" next to them.
-    expect(el(fixture).querySelector('.pager .p-paginator-current')).toBeNull();
-    expect(el(fixture).querySelectorAll('.pager p-paginator')).toHaveLength(1);
-    expect(el(fixture).querySelector('.pager')?.closest('.table-card')).toBeNull();
-    expect(el(fixture).querySelector('.toolbar .totals')?.textContent).toContain('€');
+    const pagers = el(fixture).querySelectorAll('app-pager');
+    expect(pagers).toHaveLength(1);
+    expect(pagers[0]!.textContent?.trim()).toBe('1');
+    expect(pagers[0]!.closest('.box')).toBeNull();
+    expect(el(fixture).querySelector('.list-toolbar .totals')?.textContent).toContain('€');
     expect(el(fixture).querySelector('.foot')?.textContent).toContain('€');
   });
 
-  it('filters by level, counts the active filters and clears them', () => {
-    const fixture = loaded();
-    const out = [...el(fixture).querySelectorAll<HTMLButtonElement>('.segmented button')].find(
-      (button) => button.textContent?.trim() === 'Agotado',
-    )!;
+  it('filters by level, counts the active filters and clears them', async () => {
+    const fixture = await loaded();
+    filterButton(fixture).click();
+    fixture.detectChanges();
+    const out = [
+      ...document.querySelectorAll<HTMLButtonElement>('.filter-fields .segmented button'),
+    ].find((button) => button.textContent?.trim() === 'Agotado')!;
     out.click();
     fixture.detectChanges();
     expect(names(fixture)).toEqual(['Pilas']);
-    expect(el(fixture).querySelector('.filters-toggle .badge')?.textContent?.trim()).toBe('1');
+    expect(filterButton(fixture).querySelector('.count')?.textContent).toBe('1');
 
     type(fixture, 'agua');
-    expect(el(fixture).querySelector('.empty-cell')?.textContent).toContain(
-      'Ningún producto coincide',
-    );
+    expect(el(fixture).querySelector('.none')?.textContent).toContain('Ningún producto coincide');
 
-    el(fixture).querySelector<HTMLButtonElement>('.empty-cell .btn')!.click();
+    el(fixture).querySelector<HTMLButtonElement>('.none .btn')!.click();
     fixture.detectChanges();
     expect(names(fixture)).toHaveLength(3);
-    expect(el(fixture).querySelector('.filters-toggle .badge')).toBeNull();
+    expect(filterButton(fixture).querySelector('.count')).toBeNull();
   });
 
-  it('offers Editar and Eliminar from one options button per row (desktop)', () => {
-    const fixture = loaded();
-    const buttons = el(fixture).querySelectorAll<HTMLButtonElement>('tr.st-row .c-actions button');
+  it('takes a product off sale from its menu, and puts it back', async () => {
+    const updateProduct = vi.fn((id: string, input: { inactive: boolean }) =>
+      of({ ...products[0]!, id, inactive: input.inactive }),
+    );
+    const fixture = await setup({
+      products: () => of(products),
+      stockCategories: () => of(categories),
+      updateProduct,
+    });
+    const first = () => el(fixture).querySelector<HTMLElement>('tbody tr')!;
+    const pick = (label: string) => {
+      first().querySelector<HTMLButtonElement>('.c-actions button')!.click();
+      fixture.detectChanges();
+      [...document.querySelectorAll<HTMLElement>('.p-menu-item')]
+        .find((item) => item.textContent?.trim() === label)!
+        .querySelector<HTMLElement>('.p-menu-item-content')!
+        .click();
+      fixture.detectChanges();
+    };
+    pick('Desactivar');
+    expect(updateProduct).toHaveBeenLastCalledWith(products[0]!.id, { inactive: true });
+    // The badge takes the place of the one that asks to buy more.
+    expect([...first().querySelectorAll('.badge')].map((n) => n.textContent?.trim())).toEqual([
+      'Inactivo',
+    ]);
+    expect(TestBed.inject(NoticeService).current()?.text).toContain('ya no aparece en Ventas');
+
+    pick('Activar');
+    expect(updateProduct).toHaveBeenLastCalledWith(products[0]!.id, { inactive: false });
+    expect(first().querySelector('.badge')?.textContent?.trim()).toBe('Bajo');
+  });
+
+  it('offers Editar, Desactivar and Eliminar from one options button per row (desktop)', async () => {
+    const fixture = await loaded();
+    const buttons = el(fixture).querySelectorAll<HTMLButtonElement>('tbody .c-actions button');
     expect(buttons).toHaveLength(3);
     expect(buttons[0]?.getAttribute('aria-haspopup')).toBe('menu');
     expect(buttons[0]?.getAttribute('aria-label')).toBe('Opciones: Agua');
@@ -326,22 +350,92 @@ describe('StockPage', () => {
     const labels = [...document.querySelectorAll('.p-menu-item-label')].map((n) =>
       n.textContent?.trim(),
     );
-    expect(labels).toEqual(['Editar', 'Eliminar']);
+    expect(labels).toEqual(['Editar', 'Desactivar', 'Eliminar']);
   });
 
-  it('shows a phone row as name, level, quantity, price and value, with no options button', () => {
-    const fixture = loaded();
-    const first = el(fixture).querySelector('tr.st-row')!;
-    // The fields a phone row is made of, each in its own cell for the grid areas to place.
-    for (const field of ['name', 'cat', 'qty', 'price', 'value']) {
-      expect(first.querySelector('.c-' + field), field).not.toBeNull();
+  it('shows a phone row as name, price, quantity and value, with no options button', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: media === PHONE_QUERY }));
+    try {
+      const fixture = await loaded();
+      expect(el(fixture).querySelector('app-data-table table')).toBeNull();
+      const first = el(fixture).querySelector<HTMLElement>('.phone-row')!;
+      expect(first.getAttribute('role')).toBe('button');
+      expect(first.querySelector('app-category-badge')).not.toBeNull();
+      expect(
+        [...first.querySelectorAll('.ph > *')].map((node) =>
+          node.textContent?.replace(/\s+/g, ' ').trim(),
+        ),
+      ).toEqual(['Agua', '1,00 €', '2 unidades', '2,00 €']);
+      expect(first.querySelector('button')).toBeNull();
+
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+      expect(
+        el(fixture).querySelector('app-product-sheet .sheet')?.getAttribute('aria-label'),
+      ).toBe('Producto: Agua');
+    } finally {
+      vi.unstubAllGlobals();
     }
-    expect(first.querySelector('.c-name')?.textContent).toContain('Agua');
-    expect(first.querySelector('.c-qty')?.textContent).toContain('Bajo');
+  });
+
+  it('sorts by the column pressed, with the products that have no figure last', async () => {
+    const fixture = await setup({
+      products: () => of([...products, product(4, { name: 'Bolsa', noStock: true })]),
+      stockCategories: () => of(categories),
+    });
+    const press = () => {
+      el(fixture).querySelector<HTMLButtonElement>('th.c-qty button')!.click();
+      fixture.detectChanges();
+    };
+    try {
+      expect(el(fixture).querySelector('th.c-name')?.getAttribute('aria-sort')).toBe('ascending');
+      press();
+      expect(names(fixture)).toEqual(['Café molido', 'Agua', 'Pilas', 'Bolsa']);
+      press();
+      expect(names(fixture)).toEqual(['Pilas', 'Agua', 'Café molido', 'Bolsa']);
+    } finally {
+      localStorage.removeItem('rayrecords.table.stock');
+    }
+  });
+
+  it('lets the width of every column but the last be changed', async () => {
+    const fixture = await loaded();
+    const edges = [...el(fixture).querySelectorAll('thead [role="separator"]')];
+    const headers = [...el(fixture).querySelectorAll('thead th:not(.c-actions)')];
+    expect(edges.map((edge) => edge.closest('th'))).toEqual(headers.slice(0, -1));
+  });
+
+  it('puts the best sellers first when the address asks for it, only for the visit', async () => {
+    const [water, coffee] = products;
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        providePrimeNgTheme(),
+        {
+          provide: ApiClient,
+          useValue: {
+            products: () => of(products),
+            stockCategories: () => of(categories),
+            manufacturers: () => of([]),
+            topProducts: () =>
+              of([
+                { productId: water!.id, units: 3 },
+                { productId: coffee!.id, units: 9 },
+              ]),
+          },
+        },
+      ],
+    });
+    await TestBed.inject(Router).navigateByUrl('/?orden=vendidos');
+    const fixture = TestBed.createComponent(StockPage);
+    fixture.detectChanges();
+    expect(names(fixture)).toEqual(['Café molido', 'Agua', 'Pilas']);
+    expect(el(fixture).querySelector('th.c-sold')?.getAttribute('aria-sort')).toBe('descending');
+    expect(localStorage.getItem('rayrecords.table.stock')).toBeNull();
   });
 
   it('opens a product in the bottom sheet on a phone, and Eliminar asks to confirm', async () => {
-    const fixture = loaded();
+    const fixture = await loaded();
     const page = fixture.componentInstance as unknown as {
       phone: { set(value: boolean): void };
     };
@@ -351,7 +445,7 @@ describe('StockPage', () => {
     expect(sheet.classList.contains('is-closed')).toBe(true);
     expect(sheet.hasAttribute('inert')).toBe(true);
 
-    el(fixture).querySelectorAll<HTMLElement>('tr.st-row')[1]!.click();
+    el(fixture).querySelectorAll<HTMLElement>('tbody tr')[1]!.click();
     fixture.detectChanges();
     expect(sheet.classList.contains('is-closed')).toBe(false);
     expect(sheet.classList.contains('is-expanded')).toBe(false);
@@ -362,7 +456,9 @@ describe('StockPage', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
     // Editar expands it to the form.
-    const [, edit, remove] = [...sheet.querySelectorAll<HTMLButtonElement>('.actions .action-row')];
+    const [, edit, , remove] = [
+      ...sheet.querySelectorAll<HTMLButtonElement>('.actions .action-row'),
+    ];
     expect(edit?.textContent?.trim()).toBe('Editar producto');
     edit!.click();
     fixture.detectChanges();
@@ -379,18 +475,18 @@ describe('StockPage', () => {
     expect(sheet.classList.contains('is-closed')).toBe(true);
 
     // Eliminar goes through the confirmation.
-    el(fixture).querySelectorAll<HTMLElement>('tr.st-row')[0]!.click();
+    el(fixture).querySelectorAll<HTMLElement>('tbody tr')[0]!.click();
     fixture.detectChanges();
     remove!.click();
     fixture.detectChanges();
     expect(document.body.textContent).toContain('¿Borrar «Agua» del stock?');
   });
 
-  it('adds or takes out units from the product sheet with the steps or a typed amount', () => {
+  it('adds or takes out units from the product sheet with the steps or a typed amount', async () => {
     const updateProduct = vi.fn((id: string, input: { quantity: number }) =>
       of({ ...products[1]!, id, quantity: input.quantity }),
     );
-    const fixture = setup({
+    const fixture = await setup({
       products: () => of(products),
       stockCategories: () => of(categories),
       updateProduct,
@@ -400,7 +496,7 @@ describe('StockPage', () => {
     };
     page.phone.set(true);
     fixture.detectChanges();
-    el(fixture).querySelectorAll<HTMLElement>('tr.st-row')[1]!.click();
+    el(fixture).querySelectorAll<HTMLElement>('tbody tr')[1]!.click();
     fixture.detectChanges();
 
     const sheet = el(fixture).querySelector<HTMLElement>('app-bottom-sheet .sheet')!;
@@ -464,8 +560,8 @@ describe('StockPage', () => {
     expect(TestBed.inject(NoticeService).current()?.text).toContain('Añadidas 20 uds.');
   });
 
-  it('opens a new product directly expanded and empty on a phone', () => {
-    const fixture = loaded();
+  it('opens a new product directly expanded and empty on a phone', async () => {
+    const fixture = await loaded();
     const page = fixture.componentInstance as unknown as {
       phone: { set(value: boolean): void };
       openCreate(): void;
@@ -481,8 +577,8 @@ describe('StockPage', () => {
     expect(document.querySelector('.product-dialog')).toBeNull();
   });
 
-  it('shows the error when the stock cannot be loaded', () => {
-    const fixture = setup({
+  it('shows the error when the stock cannot be loaded', async () => {
+    const fixture = await setup({
       products: () => throwError(() => new Error('sin conexión')),
       stockCategories: () => of(categories),
     });

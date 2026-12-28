@@ -1,8 +1,8 @@
 import { Component, input } from '@angular/core';
-import { documentNumberLabel, ticketAmountCents, type Ticket } from '@rayrecords/shared';
-import { formatCents, formatSignedCents } from '../../../core/format';
-import { formatTicketDate, voidSummary } from '../tickets/tickets-logic';
-import { ticketPayLabel } from './cash-logic';
+import { documentNumberLabel, type Ticket } from '@rayrecords/shared';
+import { formatCents, formatDateTime, formatSignedCents } from '../../../core/format';
+import { voidSummary } from '../tickets/tickets-logic';
+import { shownCents, ticketPayLabel } from './cash-logic';
 
 /**
  * A ticket in the lists of the till, in one line: number, date, how it was paid and its total. The
@@ -17,13 +17,15 @@ import { ticketPayLabel } from './cash-logic';
 
     :host {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      /* A list with headers gives every row the same columns (--ticket-columns). */
+      grid-template-columns: var(--ticket-columns, auto minmax(0, 1fr) auto auto);
       align-items: center;
       gap: var(--space-3);
     }
 
     .num {
       font-variant-numeric: tabular-nums;
+      text-align: left;
       white-space: nowrap;
     }
 
@@ -31,7 +33,7 @@ import { ticketPayLabel } from './cash-logic';
       color: var(--muted);
     }
 
-    .when {
+    :is(.when, .pay) {
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
@@ -56,8 +58,14 @@ import { ticketPayLabel } from './cash-logic';
     }
 
     @include bp.below(tablet) {
+      /* The time goes under the date before it is cut. */
+      .when {
+        line-height: 1.25;
+        white-space: normal;
+      }
+
       :host(.hide-pay) {
-        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: var(--ticket-columns, auto minmax(0, 1fr) auto);
 
         .pay {
           display: none;
@@ -75,22 +83,21 @@ import { ticketPayLabel } from './cash-logic';
       }
     </span>
     <span class="muted pay">{{ payLabel(t) }}</span>
-    <span class="num amount">{{ t.series ? signed(t.totalCents) : money(amount(t)) }}</span>
+    <span class="num amount">{{ t.series ? signed(amount(t)) : money(amount(t)) }}</span>
   `,
 })
 export class CashTicketCells {
   readonly ticket = input.required<Ticket>();
-  /** With the gift vouchers it sold: what the customer took is worth that. */
-  protected readonly amount = ticketAmountCents;
   /** Left out of the close, or voided after it. */
   readonly out = input(false);
   /** A phone leaves out how it was paid, for room. */
   readonly hidePayOnPhone = input(false);
 
   protected readonly money = formatCents;
+  protected readonly amount = shownCents;
   protected readonly signed = formatSignedCents;
   protected readonly numberLabel = documentNumberLabel;
-  protected readonly when = (iso: string) => formatTicketDate(iso);
+  protected readonly when = formatDateTime;
   protected readonly payLabel = ticketPayLabel;
-  protected readonly voided = (ticket: Ticket) => voidSummary(ticket);
+  protected readonly voided = voidSummary;
 }

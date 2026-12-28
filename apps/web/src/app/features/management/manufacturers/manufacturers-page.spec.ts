@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { Manufacturer, Product } from '@rayrecords/shared';
 import { NEVER, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../../core/api/api-client';
+import { signIn } from '../../../core/auth/sign-in.testing';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
 import { ManufacturersPage } from './manufacturers-page';
 
@@ -47,7 +48,7 @@ const manufacturers = [BETA, ACME];
 const products = [product(1, ACME.id), product(2, ACME.id), product(3, null)];
 
 describe('ManufacturersPage', () => {
-  function setup(overrides: Partial<Record<keyof ApiClient, unknown>> = {}) {
+  async function setup(overrides: Partial<Record<keyof ApiClient, unknown>> = {}) {
     const api = {
       manufacturers: vi.fn(() => of(manufacturers)),
       products: vi.fn(() => of(products)),
@@ -59,8 +60,12 @@ describe('ManufacturersPage', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), providePrimeNgTheme(), { provide: ApiClient, useValue: api }],
     });
+    signIn();
     const fixture = TestBed.createComponent(ManufacturersPage);
     fixture.detectChanges();
+    // What the page leaves for later: its dialogs and the fields of its filters.
+    for (const later of await fixture.getDeferBlocks())
+      await later.render(DeferBlockState.Complete);
     return { fixture, api };
   }
 
@@ -122,14 +127,14 @@ describe('ManufacturersPage', () => {
     fixture.detectChanges();
   }
 
-  it('announces the loading until the manufacturers arrive', () => {
-    const { fixture } = setup({ manufacturers: () => NEVER });
+  it('announces the loading until the manufacturers arrive', async () => {
+    const { fixture } = await setup({ manufacturers: () => NEVER });
     expect(el(fixture).querySelector('[role="status"]')?.textContent).toContain('Cargando');
-    expect(el(fixture).querySelector('.empty')).toBeNull();
+    expect(el(fixture).querySelector('.none')).toBeNull();
   });
 
-  it('lists the manufacturers by name with how many products each supplies', () => {
-    const { fixture } = setup();
+  it('lists the manufacturers by name with how many products each supplies', async () => {
+    const { fixture } = await setup();
     expect(names(fixture)).toEqual(['Acme', 'Beta']);
     const [acme, beta] = [...el(fixture).querySelectorAll('tbody tr')];
     expect(acme!.querySelector('.c-contact')?.textContent?.trim()).toBe('Lucía Peña');
@@ -142,15 +147,15 @@ describe('ManufacturersPage', () => {
     expect(el(fixture).querySelector('.shown')?.textContent?.trim()).toBe('2 proveedores');
   });
 
-  it('shows each manufacturer with its avatar and nothing of its contact under the name', () => {
-    const { fixture } = setup();
+  it('shows each manufacturer with its avatar and nothing of its contact under the name', async () => {
+    const { fixture } = await setup();
     const name = el(fixture).querySelector('tbody tr .c-name')!;
     expect(name.querySelector('app-supplier-avatar')).not.toBeNull();
     expect(name.textContent).not.toContain('Lucía Peña');
   });
 
-  it('links each manufacturer to its purchases and its products in the stock', () => {
-    const { fixture } = setup();
+  it('links each manufacturer to its purchases and its products in the stock', async () => {
+    const { fixture } = await setup();
     const row = el(fixture).querySelector('tbody tr')!;
     expect(row.querySelectorAll('.c-actions button')).toHaveLength(1);
     const purchases = option(fixture, 'Acme', 'Ver compras');
@@ -160,32 +165,34 @@ describe('ManufacturersPage', () => {
     );
   });
 
-  it('searches without minding accents and offers to clear a search with no matches', () => {
-    const { fixture } = setup();
+  it('searches without minding accents and offers to clear a search with no matches', async () => {
+    const { fixture } = await setup();
     type(fixture, 'lucia');
     expect(names(fixture)).toEqual(['Acme']);
     expect(el(fixture).querySelector('.shown')?.textContent?.trim()).toBe('1 de 2 proveedores');
 
     type(fixture, 'nadie');
-    expect(el(fixture).querySelector('.empty')?.textContent).toContain('Ningún proveedor');
-    el(fixture).querySelector<HTMLButtonElement>('.empty .btn')!.click();
+    expect(el(fixture).querySelector('.none')?.textContent).toContain('Ningún proveedor');
+    el(fixture).querySelector<HTMLButtonElement>('.none .btn')!.click();
     fixture.detectChanges();
     expect(names(fixture)).toEqual(['Acme', 'Beta']);
   });
 
-  it('says how to start when there are none', () => {
-    const { fixture } = setup({ manufacturers: () => of([]) });
-    expect(el(fixture).querySelector('.empty')?.textContent).toContain('Nuevo proveedor');
+  it('says how to start when there are none', async () => {
+    const { fixture } = await setup({ manufacturers: () => of([]) });
+    expect(el(fixture).querySelector('.none')?.textContent).toContain('Nuevo proveedor');
   });
 
-  it('shows the error when the manufacturers cannot be loaded', () => {
-    const { fixture } = setup({ manufacturers: () => throwError(() => new Error('sin conexión')) });
+  it('shows the error when the manufacturers cannot be loaded', async () => {
+    const { fixture } = await setup({
+      manufacturers: () => throwError(() => new Error('sin conexión')),
+    });
     expect(el(fixture).querySelector('.alert[role="alert"]')).not.toBeNull();
   });
 
   it('creates a manufacturer from the dialog with its colours, leaving the empty fields out', async () => {
     const created = manufacturer(3, { name: 'Casa Gómez', phone: '981 000 000' });
-    const { fixture, api } = setup({ createManufacturer: vi.fn(() => of(created)) });
+    const { fixture, api } = await setup({ createManufacturer: vi.fn(() => of(created)) });
     expect(dialog()).toBeNull();
     await open(fixture, 'app-add-button button');
     expect(dialog()?.textContent).toContain('Nuevo proveedor');
@@ -208,7 +215,7 @@ describe('ManufacturersPage', () => {
   });
 
   it('does not save a manufacturer without a name', async () => {
-    const { fixture, api } = setup();
+    const { fixture, api } = await setup();
     await open(fixture, 'app-add-button button');
     submit(fixture);
     expect(api.createManufacturer).not.toHaveBeenCalled();
@@ -218,7 +225,7 @@ describe('ManufacturersPage', () => {
 
   it('edits a manufacturer and clears the fields that were emptied', async () => {
     const edited = { ...ACME, name: 'Acme Norte', contact: undefined };
-    const { fixture, api } = setup({ updateManufacturer: vi.fn(() => of(edited)) });
+    const { fixture, api } = await setup({ updateManufacturer: vi.fn(() => of(edited)) });
     await wired(fixture, option(fixture, 'Acme', 'Editar'));
     expect(dialog()?.textContent).toContain('Editar proveedor');
     expect((document.getElementById('manufacturer-name') as HTMLInputElement).value).toBe('Acme');
@@ -245,7 +252,7 @@ describe('ManufacturersPage', () => {
       status: 409,
       error: { error: { message: 'Ya existe un proveedor con ese nombre' } },
     });
-    const { fixture } = setup({ createManufacturer: () => throwError(() => conflict) });
+    const { fixture } = await setup({ createManufacturer: () => throwError(() => conflict) });
     await open(fixture, 'app-add-button button');
     fill(fixture, 'manufacturer-name', 'Beta');
     submit(fixture);
@@ -253,8 +260,8 @@ describe('ManufacturersPage', () => {
     expect(names(fixture)).toEqual(['Acme', 'Beta']);
   });
 
-  it('deletes a manufacturer after confirming, saying what happens to its products', () => {
-    const { fixture, api } = setup();
+  it('deletes a manufacturer after confirming, saying what happens to its products', async () => {
+    const { fixture, api } = await setup();
     option(fixture, 'Acme', 'Eliminar').click();
     fixture.detectChanges();
     const message = document.querySelector('.p-confirmdialog')?.textContent ?? '';

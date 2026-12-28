@@ -1,6 +1,7 @@
 import {
   DEFAULT_TIME_ZONE,
   EMPTY_SHOP,
+  PAYMENT_LABELS,
   addDays,
   buildReceipt,
   csvAmount,
@@ -17,6 +18,7 @@ import {
   ticketAmountCents,
   ticketDueCents,
   ticketNumberLabel,
+  ticketPayment,
   ticketState,
   toCsv,
   todayIn,
@@ -29,7 +31,7 @@ import {
   type Voucher,
   type VoucherState,
 } from '@rayrecords/shared';
-import { formatCents } from '../../../core/format';
+import { formatCents, formatDate, formatDateTime, countLabel } from '../../../core/format';
 import { normalizeText } from '../../../core/text';
 import { isPastPeriod } from '../sales/exchange-logic';
 
@@ -48,31 +50,11 @@ export interface TicketRow extends Ticket {
   amountCents: number;
 }
 
-/** One formatter per time zone: building one is far slower than using it. */
-const DATE_FORMATS = new Map<string, Intl.DateTimeFormat>();
-
-/** "18 nov 2026, 10:32" in the app's time zone (or the one given). */
-export function formatTicketDate(iso: string, timeZone: string = DEFAULT_TIME_ZONE): string {
-  let format = DATE_FORMATS.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('es-ES', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone,
-    });
-    DATE_FORMATS.set(timeZone, format);
-  }
-  return format.format(new Date(iso)).replace(/\./g, '');
-}
-
-export function toTicketRows(tickets: readonly Ticket[], timeZone?: string): TicketRow[] {
+export function toTicketRows(tickets: readonly Ticket[]): TicketRow[] {
   return tickets.map((ticket) => ({
     ...ticket,
     units: ticket.lines.reduce((sum, line) => sum + line.quantity, 0),
-    when: formatTicketDate(ticket.createdAt, timeZone),
+    when: formatDateTime(ticket.createdAt),
     amountCents: ticketAmountCents(ticket),
   }));
 }
@@ -198,7 +180,7 @@ export function isRangeActive(range: DateRange): boolean {
 
 /** "3 unidades", "1 unidad". */
 export function unitsLabel(units: number): string {
-  return units === 1 ? '1 unidad' : `${units} unidades`;
+  return countLabel(units, 'unidad', 'unidades');
 }
 
 /** Which tickets to show by whether they were made out to a customer. */
@@ -388,34 +370,14 @@ export function canExchange(ticket: Pick<Ticket, 'lines' | 'voidedAt'>): boolean
   return !ticket.voidedAt && ticket.lines.some((line) => unitsLeft(line) > 0);
 }
 
-const DAY_FORMATS = new Map<string, Intl.DateTimeFormat>();
-
-/** "8 dic 2026" in the app's time zone (or the one given). */
-export function formatTicketDay(iso: string, timeZone: string = DEFAULT_TIME_ZONE): string {
-  let format = DAY_FORMATS.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('es-ES', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone,
-    });
-    DAY_FORMATS.set(timeZone, format);
-  }
-  return format.format(new Date(iso)).replace(/\./g, '');
-}
-
 /**
  * «Anulado el 8 dic 2026 · Prueba», or «… · Otro motivo: se cobró dos veces»: when a ticket was
  * voided and why. Only the date on one voided before a reason was asked; empty when not voided.
  */
-export function voidSummary(
-  ticket: Pick<Ticket, 'voidedAt' | 'voidReason' | 'voidNote'>,
-  timeZone?: string,
-): string {
+export function voidSummary(ticket: Pick<Ticket, 'voidedAt' | 'voidReason' | 'voidNote'>): string {
   if (!ticket.voidedAt) return '';
   const reason = voidReasonText(ticket);
-  const when = `Anulado el ${formatTicketDay(ticket.voidedAt, timeZone)}`;
+  const when = `Anulado el ${formatDate(ticket.voidedAt)}`;
   return reason ? `${when} · ${reason}` : when;
 }
 
@@ -473,14 +435,10 @@ export interface VoucherRow extends Voucher {
   state: VoucherState;
 }
 
-export function toVoucherRows(
-  vouchers: readonly Voucher[],
-  now: number,
-  timeZone?: string,
-): VoucherRow[] {
+export function toVoucherRows(vouchers: readonly Voucher[], now: number): VoucherRow[] {
   return vouchers.map((voucher) => ({
     ...voucher,
-    when: formatTicketDate(voucher.createdAt, timeZone),
+    when: formatDateTime(voucher.createdAt),
     state: voucherState(voucher, now),
   }));
 }
@@ -539,7 +497,6 @@ export interface TicketStateBadge {
  */
 export function ticketStateBadge(
   ticket: Pick<Ticket, 'voidedAt' | 'voidReason' | 'voidNote' | 'cashClose'>,
-  timeZone?: string,
 ): TicketStateBadge {
   switch (ticketState(ticket)) {
     case 'voided':
@@ -547,7 +504,7 @@ export function ticketStateBadge(
         label: 'Anulado',
         tone: 'danger',
         title:
-          voidSummary(ticket, timeZone) +
+          voidSummary(ticket) +
           (ticket.cashClose !== undefined ? ` · en el cierre de caja n.º ${ticket.cashClose}` : ''),
       };
     case 'closed':
@@ -581,6 +538,13 @@ export function rectificationBadge(
     };
   }
   return null;
+}
+
+/** "Efectivo" or "Tarjeta", or nothing when no money went through the till. */
+export function paymentText(
+  ticket: Parameters<typeof ticketDueCents>[0] & Parameters<typeof ticketPayment>[0],
+): string {
+  return ticketDueCents(ticket) === 0 ? '' : PAYMENT_LABELS[ticketPayment(ticket)];
 }
 
 /** "Ticket n.º 000051" or "Rectificativa R-000003": how the detail and the sheet name a ticket. */

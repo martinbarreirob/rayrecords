@@ -1,0 +1,92 @@
+@use '../../../core/ui/surface';
+
+/* What the dialogs about a ticket or a voucher have in common, in Tickets and in Ventas. */
+
+/* A form with a field per row. */
+@mixin form {
+  form {
+    display: grid;
+    gap: var(--space-4);
+  }
+}
+
+/* A box where a code is typed, its button and, under them, what was found. */
+@mixin lookup {
+  @include preview;
+
+  form {
+    display: flex;
+    gap: var(--space-2);
+
+    .input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    ~ .alert {
+      margin-top: var(--space-3);
+    }
+
+    ~ .preview {
+      margin-top: var(--space-4);
+    }
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+  }
+}
+
+/* A line of help and a paper with its name and its figure at the top. */
+@mixin preview {
+  .hint {
+    margin-bottom: var(--space-3);
+  }
+
+  .preview {
+    @include surface.inset;
+
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  h3 {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+}
+
+/* What is voided, in large: its number or its code is typed again. */
+@mixin void {
+  @include form;
+
+  .code {
+    @include surface.inset(var(--space-3));
+
+    display: grid;
+    justify-items: center;
+
+    strong {
+      font-size: var(--text-xl);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
