@@ -76,6 +76,11 @@ export const ProductSchema = z.object({
    * none). Missing reads as false.
    */
   openPrice: z.boolean().optional(),
+  /**
+   * Taken off sale: it stays in the stock, with its units and its history, but the till neither
+   * offers nor sells it. Missing reads as false.
+   */
+  inactive: z.boolean().optional(),
   notes: z.string().trim().min(1).max(500).optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -111,6 +116,7 @@ export const UpdateProductSchema = z.object({
   vatRate: VatRateSchema.optional(),
   noStock: z.boolean().optional(),
   openPrice: z.boolean().optional(),
+  inactive: z.boolean().optional(),
   notes: z.string().trim().min(1).max(500).nullable().optional(),
 });
 export type UpdateProduct = z.infer<typeof UpdateProductSchema>;
