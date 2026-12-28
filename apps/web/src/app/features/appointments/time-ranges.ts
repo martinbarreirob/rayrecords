@@ -1,5 +1,11 @@
 import { Component, input, output } from '@angular/core';
-import { fromMinutes, toMinutes, type TimeRange } from '@rayrecords/shared';
+import {
+  MAX_DAY_RANGES,
+  floorToStep,
+  fromMinutes,
+  toMinutes,
+  type TimeRange,
+} from '@rayrecords/shared';
 import { Icon } from '../../core/ui/icon';
 import { TimeField } from '../../core/ui/time-field';
 
@@ -37,7 +43,7 @@ const LAST = 23 * 60 + 55;
 
     .closed {
       color: var(--muted);
-      font-size: var(--text-sm);
+      line-height: var(--control-height);
     }
   `,
   template: `
@@ -68,7 +74,7 @@ const LAST = 23 * 60 + 55;
     } @empty {
       <span class="closed">Cerrado</span>
     }
-    @if (ranges().length < 6) {
+    @if (ranges().length < most) {
       <button type="button" class="btn ghost sm" (click)="add()">
         <app-icon name="plus" /> {{ ranges().length ? 'Otro tramo' : 'Abrir' }}
       </button>
@@ -80,12 +86,13 @@ export class TimeRanges {
   readonly idPrefix = input.required<string>();
   readonly rangesChange = output<TimeRange[]>();
 
+  protected readonly most = MAX_DAY_RANGES;
+
   /** An emptied field keeps its time; one off the five-minute grid goes to the step before. */
   protected set(index: number, patch: Partial<TimeRange>): void {
     const [key, value] = Object.entries(patch)[0] as [keyof TimeRange, string];
     if (!value) return;
-    const minutes = toMinutes(value);
-    const time = fromMinutes(minutes - (minutes % 5));
+    const time = fromMinutes(floorToStep(toMinutes(value)));
     this.rangesChange.emit(
       this.ranges().map((r, i) => (i === index ? { ...r, [key]: time } : { ...r })),
     );

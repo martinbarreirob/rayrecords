@@ -11,26 +11,26 @@ import {
   untracked,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
-  EMAIL_RE,
-  PHONE_MIN_LENGTH,
-  PHONE_RE,
   addDays,
+  isEmail,
+  isPhone,
   type FreeDay,
   type PublicBookingPage,
+  bookingPath,
 } from '@rayrecords/shared';
 import type { Subscription } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorCode, apiErrorMessage } from '../../core/api/errors';
-import { formatCents } from '../../core/format';
-import { Icon } from '../../core/ui/icon';
+import { AuthStore } from '../../core/auth/auth.store';
+import { dayTitle, durationLabel } from '../../core/day-labels';
+import { servicePrice } from '../../core/format';
+import { shiftMonth } from '../../core/month-grid';
+import { MonthCalendar } from '../../core/ui/month-calendar';
 import { prefersReducedMotion } from '../../core/ui/viewport';
-import { durationLabel } from '../appointments/agenda-logic';
-import { longDayLabel, shiftMonth } from '../restaurant/reservations-logic';
-import { MonthCalendar } from './month-calendar';
-
-type OfferedService = PublicBookingPage['services'][number];
+import { BusinessHead } from './business-head';
+import { ServiceOffers, type OfferedService } from './service-offers';
 
 /** The days of a month to ask for, within the ones that can be booked. */
 export function monthRange(month: string, from: string, to: string): { from: string; to: string } {
@@ -40,12 +40,12 @@ export function monthRange(month: string, from: string, to: string): { from: str
 }
 
 /**
- * The public page of a business (`/@slug`): a client picks a service, then a day and a time with
+ * The public page of a business (`/:slug`): a client picks a service, then a day and a time with
  * room for it, leaves their contact data and ends at the page of their own appointment.
  */
 @Component({
   selector: 'app-booking-page',
-  imports: [Icon, MonthCalendar],
+  imports: [BusinessHead, MonthCalendar, RouterLink, ServiceOffers],
   styleUrl: './booking-page.scss',
   templateUrl: './booking-page.html',
 })
@@ -57,11 +57,15 @@ export class BookingPageView {
   private readonly injector = inject(Injector);
 
   readonly slug = input.required<string>();
+  /** A user of the app who mistyped the address of a screen. */
+  protected readonly signedIn = inject(AuthStore).user;
 
   protected readonly duration = durationLabel;
-  protected readonly longDay = longDayLabel;
+  protected readonly dayTitle = dayTitle;
+  protected readonly price = servicePrice;
 
   protected readonly page = signal<PublicBookingPage | null>(null);
+  protected readonly privacyPath = computed(() => bookingPath(this.slug(), 'privacidad'));
   protected readonly state = signal<'loading' | 'ready' | 'missing' | 'failed'>('loading');
   protected readonly service = signal<OfferedService | null>(null);
   protected readonly month = signal('');
@@ -82,22 +86,12 @@ export class BookingPageView {
   protected readonly times = computed(
     () => this.days().find((d) => d.date === this.date())?.times ?? [],
   );
-  /** Morning and afternoon apart: a long day is easier to read. */
-  protected readonly parts = computed(() =>
-    [
-      { label: 'Por la mañana', times: this.times().filter((t) => t < '14:00') },
-      { label: 'Por la tarde', times: this.times().filter((t) => t >= '14:00') },
-    ].filter((part) => part.times.length > 0),
-  );
   protected readonly nameProblem = computed(() => (this.name().trim() ? '' : 'Escribe tu nombre'));
-  protected readonly phoneProblem = computed(() => {
-    const phone = this.phone().trim();
-    return phone.length >= PHONE_MIN_LENGTH && PHONE_RE.test(phone)
-      ? ''
-      : 'Escribe un teléfono válido';
-  });
+  protected readonly phoneProblem = computed(() =>
+    isPhone(this.phone().trim()) ? '' : 'Escribe un teléfono válido',
+  );
   protected readonly emailProblem = computed(() =>
-    EMAIL_RE.test(this.email().trim()) ? '' : 'Escribe un email válido',
+    isEmail(this.email().trim()) ? '' : 'Escribe un email válido',
   );
 
   constructor() {
@@ -116,7 +110,7 @@ export class BookingPageView {
         this.titles.setTitle(`Reservar cita · ${page.name}`);
         // An old address: the page stays, the bar shows the one in use.
         if (page.slug !== slug)
-          void this.router.navigate(['/', `@${page.slug}`], { replaceUrl: true });
+          void this.router.navigate([bookingPath(page.slug)], { replaceUrl: true });
         if (page.services.length === 1) this.pickService(page.services[0]!);
       },
       error: (error: unknown) =>
@@ -124,26 +118,17 @@ export class BookingPageView {
     });
   }
 
-  protected price(service: OfferedService): string {
-    if (service.priceCents === null) return '';
-    return `${service.fromPrice ? 'desde ' : ''}${formatCents(service.priceCents)}`;
-  }
-
   protected pickService(service: OfferedService): void {
     this.service.set(service);
-    this.date.set('');
-    this.time.set('');
-    this.error.set('');
+    this.pickDay('');
     // The first month with a free day opens by itself.
-    this.loadMonth(this.page()!.from.slice(0, 7), true);
+    this.loadMonth((service.next?.date ?? this.page()!.from).slice(0, 7), true);
   }
 
   protected changeService(): void {
     this.request?.unsubscribe();
     this.service.set(null);
-    this.date.set('');
-    this.time.set('');
-    this.error.set('');
+    this.pickDay('');
   }
 
   /** `advance`: with nothing free in the month, goes on to the next one that may have something. */
@@ -178,17 +163,16 @@ export class BookingPageView {
   }
 
   protected turnMonth(month: string): void {
-    this.date.set('');
-    this.time.set('');
-    this.error.set('');
+    this.pickDay('');
     this.loadMonth(month);
   }
 
+  /** With `''`, no day nor time is picked. */
   protected pickDay(date: string): void {
     this.date.set(date);
     this.time.set('');
     this.error.set('');
-    this.reveal('#times-title');
+    if (date) this.reveal('#times-title');
   }
 
   protected pickTime(time: string): void {
@@ -229,7 +213,7 @@ export class BookingPageView {
       .subscribe({
         next: ({ token }) =>
           // Back does not return to a form already sent.
-          void this.router.navigate(['/', `@${slug}`, 'cita', token], {
+          void this.router.navigate([bookingPath(slug, 'cita', token)], {
             queryParams: { nueva: 1 },
             replaceUrl: true,
           }),

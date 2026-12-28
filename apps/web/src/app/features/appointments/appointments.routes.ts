@@ -1,7 +1,10 @@
 import type { Routes } from '@angular/router';
 import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 
-/** The appointments area: the agenda, what the business offers, its hours and its public page. */
+/**
+ * The appointments area: the agenda, with the hours of each day, the clients, what the business
+ * offers, its public page and the exports.
+ */
 export const APPOINTMENT_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'agenda' },
   {
@@ -11,19 +14,26 @@ export const APPOINTMENT_ROUTES: Routes = [
     providers: [providePrimeNgTheme()],
   },
   {
+    path: 'clientes',
+    title: 'Clientes · Citas · RayRecords',
+    loadComponent: () => import('./clients-page').then((m) => m.ClientsPage),
+  },
+  {
     path: 'servicios',
     title: 'Servicios · Citas · RayRecords',
     loadComponent: () => import('./services-page').then((m) => m.ServicesPage),
-  },
-  {
-    path: 'horario',
-    title: 'Horario · Citas · RayRecords',
-    loadComponent: () => import('./schedule-page').then((m) => m.SchedulePage),
     providers: [providePrimeNgTheme()],
   },
   {
     path: 'pagina',
     title: 'Página pública · Citas · RayRecords',
     loadComponent: () => import('./public-page-page').then((m) => m.PublicPagePage),
+  },
+  {
+    path: 'exportacion',
+    title: 'Exportación · Citas · RayRecords',
+    loadComponent: () => import('../exports/export-page').then((m) => m.ExportPage),
+    data: { service: 'appointments' },
+    providers: [providePrimeNgTheme()],
   },
 ];

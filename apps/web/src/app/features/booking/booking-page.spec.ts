@@ -1,18 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import {
-  Router,
-  UrlSegment,
-  provideRouter,
-  type Route,
-  type UrlSegmentGroup,
-} from '@angular/router';
-import type { FreeDay, PublicAppointment, PublicBookingPage } from '@rayrecords/shared';
+  bookingPath,
+  type FreeDay,
+  type PublicAppointment,
+  type PublicBookingPage,
+} from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { BookedPage } from './booked-page';
 import { BookingPageView, monthRange } from './booking-page';
-import { bookingMatcher } from './booking-matcher';
+import { PrivacyPage } from './privacy-page';
+import { nextLabel } from './service-offers';
 
 const PAGE: PublicBookingPage = {
   slug: 'lua',
@@ -22,12 +22,19 @@ const PAGE: PublicBookingPage = {
   phone: '981 555 012',
   logo: '',
   services: [
-    { id: 'corte', name: 'Corte', minutes: 30, priceCents: 1200, fromPrice: false },
-    { id: 'tinte', name: 'Tinte', minutes: 90, priceCents: 3500, fromPrice: true },
+    { id: 'corte', name: 'Corte', minutes: 30, priceCents: 1200, fromPrice: false, next: null },
+    {
+      id: 'tinte',
+      name: 'Tinte',
+      minutes: 90,
+      priceCents: 3500,
+      fromPrice: true,
+      next: { date: '2027-02-02', time: '10:00' },
+    },
   ],
+  today: [],
   from: '2027-01-29',
   to: '2027-02-28',
-  cancelNoticeMinutes: 180,
   autoConfirm: true,
   accepting: true,
   demo: false,
@@ -35,14 +42,33 @@ const PAGE: PublicBookingPage = {
 const apiError = (code: string, message = code) =>
   throwError(() => new HttpErrorResponse({ status: 409, error: { error: { code, message } } }));
 
-describe('booking addresses', () => {
-  const match = (path: string) =>
-    bookingMatcher([new UrlSegment(path, {})], {} as UrlSegmentGroup, {} as Route);
+describe('PrivacyPage', () => {
+  it('says who keeps the data and for how long', async () => {
+    const bookingPrivacy = () =>
+      of({
+        businessName: 'Peluquería Lúa',
+        legalName: 'Lúa Peluqueros, S. L.',
+        taxId: 'B00000000',
+        address: 'Rúa Nova 18',
+        phone: '',
+        keepMonths: 24,
+      });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: ApiClient, useValue: { bookingPrivacy } }],
+    });
+    const fixture = TestBed.createComponent(PrivacyPage);
+    fixture.componentRef.setInput('slug', 'lua');
+    await fixture.whenStable();
+    const text = (fixture.nativeElement as HTMLElement).textContent!;
+    expect(text).toContain('Lúa Peluqueros, S. L. (Peluquería Lúa) · NIF B00000000 · Rúa Nova 18');
+    expect(text).toContain('2 años después de cada cita');
+  });
+});
 
-  it('only an @ with a name is a booking page', () => {
-    expect(match('@lua')?.posParams?.['slug']?.path).toBe('lua');
-    expect(match('@')).toBeNull();
-    expect(match('notas')).toBeNull();
+describe('booking addresses', () => {
+  it('is the name of the business, with nothing before it', () => {
+    expect(bookingPath('lua')).toBe('/lua');
+    expect(bookingPath('lua', 'cita', 'abc')).toBe('/lua/cita/abc');
   });
 
   it('asks for the part of the month that can be booked', () => {
@@ -51,6 +77,14 @@ describe('booking addresses', () => {
       to: '2027-01-31',
     });
     expect(monthRange('2027-02', PAGE.from, PAGE.to).to).toBe('2027-02-28');
+  });
+
+  it('says when the first free time is, the shorter the closer', () => {
+    const next = (date: string) => nextLabel({ date, time: '12:30' }, '2027-01-04');
+    expect(next('2027-01-04')).toBe('hoy 12:30');
+    expect(next('2027-01-05')).toBe('mañana 12:30');
+    expect(next('2027-01-07')).toBe('jue 12:30');
+    expect(next('2027-01-14')).toBe('jue 14 ene 12:30');
   });
 });
 
@@ -120,7 +154,7 @@ describe('BookingPageView', () => {
       email: 'iria@example.com',
     });
     expect(navigate).toHaveBeenLastCalledWith(
-      ['/', '@lua', 'cita', 'tok'],
+      ['/lua/cita/tok'],
       expect.objectContaining({ replaceUrl: true }),
     );
   });

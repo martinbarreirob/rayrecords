@@ -6,6 +6,9 @@
     @case ('missing') {
       <h1>No encontramos esta página</h1>
       <p>Comprueba que la dirección está bien escrita o pídesela de nuevo al negocio.</p>
+      @if (signedIn()) {
+        <a class="btn" routerLink="/">Volver a la aplicación</a>
+      }
     }
     @case ('failed') {
       <h1>No se ha podido abrir</h1>
@@ -13,25 +16,7 @@
     }
     @case ('ready') {
       @let business = page()!;
-      <header class="business">
-        @if (business.logo) {
-          <img class="logo" [src]="business.logo" [alt]="''" />
-        }
-        <h1>{{ business.name }}</h1>
-        @if (business.intro) {
-          <p class="intro">{{ business.intro }}</p>
-        }
-        <div class="contact">
-          @if (business.address) {
-            <span><app-icon name="map-pin" /> {{ business.address }}</span>
-          }
-          @if (business.phone) {
-            <a [href]="'tel:' + business.phone.replaceAll(' ', '')"
-              ><app-icon name="phone" /> {{ business.phone }}</a
-            >
-          }
-        </div>
-      </header>
+      <app-business-head [business]="business" />
 
       @if (business.demo) {
         <p class="alert warning">
@@ -55,7 +40,7 @@
               >
             </div>
             @if (business.services.length > 1) {
-              <button type="button" class="btn ghost" (click)="changeService()">Cambiar</button>
+              <button type="button" class="btn" (click)="changeService()">Cambiar</button>
             }
           </section>
 
@@ -79,11 +64,10 @@
                 }
               </p>
               @if (date() && !loadingDays()) {
-                <h3 id="times-title">{{ longDay(date()) }}</h3>
-                @for (part of parts(); track part.label) {
-                  <p class="muted" [id]="'part-' + $index">{{ part.label }}</p>
-                  <div class="times" role="group" [attr.aria-labelledby]="'part-' + $index">
-                    @for (t of part.times; track t) {
+                <h3 id="times-title">{{ dayTitle(date()) }}</h3>
+                @if (times().length > 0) {
+                  <div class="times" role="group" aria-labelledby="times-title">
+                    @for (t of times(); track t) {
                       <button
                         type="button"
                         class="btn num"
@@ -95,7 +79,7 @@
                       </button>
                     }
                   </div>
-                } @empty {
+                } @else {
                   <p class="muted">Ese día ya no quedan horas: elige otro.</p>
                 }
               }
@@ -176,9 +160,9 @@
                 </label>
                 <p class="summary">
                   <strong>{{ chosen.name }}</strong
-                  ><br />{{ longDay(date()) }} a las {{ time() }}
+                  ><br />{{ dayTitle(date()) }} a las {{ time() }}
                 </p>
-                <button type="submit" class="btn primary" [disabled]="sending()">
+                <button type="submit" class="btn primary main-action" [disabled]="sending()">
                   {{
                     sending()
                       ? 'Reservando…'
@@ -194,6 +178,7 @@
                 }
                 <p class="muted">
                   {{ business.name }} usará estos datos solo para gestionar tu cita.
+                  <a [routerLink]="privacyPath()">Qué se hace con tus datos</a>
                 </p>
               </form>
             </section>
@@ -201,18 +186,7 @@
         } @else {
           <section aria-labelledby="service-title">
             <h2 id="service-title">¿Qué necesitas?</h2>
-            <ul class="services">
-              @for (s of business.services; track s.id) {
-                <li>
-                  <button type="button" class="service" (click)="pickService(s)">
-                    <span class="service-name">{{ s.name }}</span>
-                    <span class="muted">{{ duration(s.minutes) }}</span>
-                    <span class="num price">{{ price(s) }}</span>
-                    <app-icon name="chevron-right" />
-                  </button>
-                </li>
-              }
-            </ul>
+            <app-service-offers [services]="business.services" (picked)="pickService($event)" />
           </section>
         }
       }

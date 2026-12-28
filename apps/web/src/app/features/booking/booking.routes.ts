@@ -13,5 +13,10 @@ export const BOOKING_ROUTES: Routes = [
     title: 'Tu cita',
     loadComponent: () => import('./booked-page').then((m) => m.BookedPage),
   },
+  {
+    path: 'privacidad',
+    title: 'Privacidad',
+    loadComponent: () => import('./privacy-page').then((m) => m.PrivacyPage),
+  },
   { path: '**', redirectTo: '' },
 ];

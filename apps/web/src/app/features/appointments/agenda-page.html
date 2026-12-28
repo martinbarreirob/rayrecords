@@ -1,18 +1,24 @@
-<ng-template #walkInMenu>
-  <app-dropdown buttonClass="btn" align="end" label="Ocupar ahora, para alguien sin cita">
-    <ng-container trigger><app-icon name="clock" /> Ocupar ahora</ng-container>
-    <div panel class="dd-menu" role="menu">
-      @for (minutes of walkInMinutes; track minutes) {
-        <button type="button" class="dd-opt" role="menuitem" data-pick (click)="walkIn(minutes)">
-          {{ durationLabel(minutes) }}
-        </button>
-      }
-    </div>
-  </app-dropdown>
-</ng-template>
-
-<app-page-header title="Agenda" eyebrow="Citas" [hideEyebrowOnMobile]="true">
-  @if (!isPhone()) {
+<app-page-header
+  title="Agenda"
+  [eyebrow]="tight() ? '' : 'Citas'"
+  [hideEyebrowOnMobile]="true"
+  [stretchActions]="true"
+>
+  @if (isPhone()) {
+    <button
+      type="button"
+      class="btn day-button"
+      aria-haspopup="dialog"
+      [attr.aria-label]="dayName() + ', ' + dayHours() + '. Cambiar el horario'"
+      (click)="daySheet.set(true)"
+    >
+      <span class="lines">
+        <strong>{{ dayName() }}</strong>
+        <span class="num truncate">{{ dayHours() }}</span>
+      </span>
+      <app-icon name="chevron-down" />
+    </button>
+  } @else {
     <div class="segmented" role="group" aria-label="Vista">
       <button type="button" [attr.aria-pressed]="view() === 'day'" (click)="setView('day')">
         Día
@@ -21,33 +27,94 @@
         Semana
       </button>
     </div>
+    <app-day-picker
+      [value]="date()"
+      [today]="today()"
+      [week]="view() === 'week'"
+      [label]="pickerLabel()"
+      (valueChange)="date.set($event)"
+    />
+    <button
+      type="button"
+      class="btn icon"
+      aria-label="Horario habitual"
+      title="Horario habitual"
+      (click)="weekHours.set(true)"
+    >
+      <app-icon name="calendar-cog" />
+    </button>
   }
-  <app-day-picker [value]="date()" [today]="today()" (valueChange)="date.set($event)" />
-  @if (!isPhone()) {
-    <ng-container [ngTemplateOutlet]="walkInMenu" />
-  }
+  <app-dropdown
+    [buttonClass]="tight() ? 'btn icon' : 'btn'"
+    align="end"
+    label="Ocupar ahora, para alguien sin cita"
+    [attr.title]="tight() ? 'Ocupar ahora' : null"
+  >
+    <ng-container trigger
+      ><app-icon name="clock" />{{ tight() ? '' : ' Ocupar ahora' }}</ng-container
+    >
+    <div panel class="dd-menu" role="menu">
+      @for (minutes of walkInMinutes; track minutes) {
+        <button type="button" class="dd-opt" role="menuitem" data-pick (click)="walkIn(minutes)">
+          {{ durationLabel(minutes) }}
+        </button>
+      }
+    </div>
+  </app-dropdown>
   <app-add-button label="Nueva cita" [iconOnMobile]="true" (pressed)="openNew()" />
 </app-page-header>
 
-@if (error()) {
-  <p class="alert" role="alert">{{ error() }}</p>
+@if (error() || store.error(); as message) {
+  <p class="alert" role="alert">{{ message }}</p>
 }
 
-@if (settings()?.services?.length === 0) {
+@if (store.loaded() && store.value().services.length === 0) {
   <p class="alert info">
     Para dar citas hace falta al menos un servicio.
-    <a routerLink="/citas/servicios">Añade el primero</a>.
+    <ng-container *appIfCan="'/citas/servicios'">
+      <a routerLink="/citas/servicios">Añade el primero</a>.
+    </ng-container>
   </p>
 }
 
-@if (isPhone() || pending().length > 0 || cancelledCount() > 0) {
+@if (isPhone()) {
+  <div class="strip" role="group" aria-label="Semana">
+    <button type="button" class="turn" aria-label="Semana anterior" (click)="turnWeek(-1)">
+      <app-icon name="chevron-left" />
+    </button>
+    @for (d of strip(); track d.day) {
+      <button
+        type="button"
+        class="strip-day"
+        [class.shut]="d.full === null"
+        [class.is-today]="d.day === today()"
+        [attr.aria-label]="longDay(d.day) + (d.full === null ? ', cerrado' : '')"
+        [attr.aria-pressed]="d.day === date()"
+        (click)="date.set(d.day)"
+      >
+        <small>{{ d.letter }}</small>
+        <strong class="num">{{ d.number }}</strong>
+        <span class="full">
+          @if (d.full !== null) {
+            <i [style.width.%]="d.full * 100"></i>
+          }
+        </span>
+      </button>
+    }
+    <button type="button" class="turn" aria-label="Semana siguiente" (click)="turnWeek(1)">
+      <app-icon name="chevron-right" />
+    </button>
+  </div>
+}
+
+@if (pending().length > 0 || cancelledCount() > 0 || (isPhone() && !week().includes(today()))) {
   <div class="toolbar">
-    @if (isPhone()) {
-      <ng-container [ngTemplateOutlet]="walkInMenu" />
+    @if (isPhone() && !week().includes(today())) {
+      <button type="button" class="chip" (click)="date.set(today())">Volver a hoy</button>
     }
     @if (pending().length > 0) {
       <button type="button" class="chip" (click)="dialog.set({ item: pending()[0]! })">
-        <span class="dot pending" aria-hidden="true"></span>
+        <span class="state-dot warning" aria-hidden="true"></span>
         {{ pending().length }} por confirmar
       </button>
     }
@@ -55,7 +122,6 @@
       <button
         type="button"
         class="chip"
-        [class.accent]="showCancelled()"
         [attr.aria-pressed]="showCancelled()"
         (click)="showCancelled.set(!showCancelled())"
       >
@@ -65,96 +131,218 @@
   </div>
 }
 
-<div class="agenda" [class.week]="view() === 'week'" [attr.aria-busy]="loading()">
-  <div class="heads">
-    <span class="gutter"></span>
-    @for (column of columns(); track column.day) {
-      <div class="head" [class.today]="column.day === today()">
-        @if (view() === 'week') {
-          <button
-            type="button"
-            class="day-name"
-            [attr.aria-label]="'Ver ' + longDay(column.day)"
-            (click)="openDay(column.day)"
-          >
-            {{ shortDay(column.day) }}
-          </button>
-        } @else {
-          <strong class="day-name">{{ longDay(column.day) }}</strong>
-        }
-        @if (column.note) {
-          <span class="note">{{ column.note }}</span>
-        } @else if (column.open.length === 0) {
-          <span class="note">Cerrado</span>
-        }
-      </div>
-    }
-  </div>
-
-  <div class="grid" [style.height.px]="gridHeight()">
-    <div class="gutter" aria-hidden="true">
-      @for (mark of marks(); track mark.label) {
-        <span class="mark num" [style.top.px]="mark.top">{{ mark.label }}</span>
+@if (isPhone()) {
+  <app-agenda-day
+    [day]="date()"
+    [items]="shown()"
+    [now]="now()"
+    [attr.aria-busy]="loading()"
+    (open)="dialog.set({ item: $event })"
+    (mark)="mark($event)"
+    (take)="takeSlot(date(), $event)"
+  />
+} @else {
+  <div class="agenda" [class.week]="view() === 'week'" [attr.aria-busy]="loading()">
+    <div class="heads">
+      <span class="gutter"></span>
+      @for (column of columns(); track column.day; let i = $index) {
+        <app-dropdown
+          #menu
+          class="head"
+          popup="dialog"
+          [compact]="true"
+          [popupLabel]="'Horario del ' + dayTitle(column.day)"
+          [align]="i > 3 ? 'end' : 'start'"
+          (opened)="menuDay.set(column.day)"
+          (closed)="menuDay.set('')"
+        >
+          <span trigger class="lines">
+            <span class="day-name"
+              ><span [class.today]="column.day === today()">{{ column.name }}</span
+              ><app-icon name="chevron-down"
+            /></span>
+            <span class="num truncate" [title]="column.hours">{{ column.hours }}</span>
+          </span>
+          <div panel class="hours-panel">
+            @if (menuDay() === column.day) {
+              <app-day-hours
+                [day]="column.day"
+                [items]="of(column.day)"
+                [now]="now()"
+                [canShowDay]="view() === 'week'"
+                (showDay)="menu.close(); openDay(column.day)"
+                (closeDay)="menu.close(); closeDay(column.day)"
+                (closeSeveral)="menu.close(); closing.set('')"
+              />
+            }
+          </div>
+        </app-dropdown>
       }
     </div>
-    @for (column of columns(); track column.day) {
-      <div
-        class="column"
-        role="group"
-        [attr.aria-label]="longDay(column.day)"
-        (click)="pressColumn($event, column.day)"
-      >
-        @for (stretch of column.open; track $index) {
-          <span class="open" [style.top.px]="stretch.top" [style.height.px]="stretch.height"></span>
-        }
+
+    <div
+      class="grid"
+      [style.height.px]="gridHeight()"
+      [style.--hour]="60 * px + 'px'"
+      (pointerdown)="pressGrid()"
+    >
+      <div class="gutter" aria-hidden="true">
         @for (mark of marks(); track mark.label) {
-          <span class="line" [style.top.px]="mark.top"></span>
-        }
-        @for (p of column.placed; track p.item.id) {
-          <button
-            type="button"
-            class="item"
-            [class]="p.item.kind === 'block' ? 'block' : p.item.status"
-            [class.short]="p.height < 30"
-            [style.top.px]="p.top * px"
-            [style.height.px]="p.height * px - 2"
-            [style.left.%]="(p.lane * 100) / p.lanes"
-            [style.width.%]="100 / p.lanes"
-            [title]="
-              timeSpan(p.item) +
-              ' · ' +
-              itemTitle(p.item) +
-              (p.item.serviceName ? ' · ' + p.item.serviceName : '')
-            "
-            (click)="openItem($event, p.item)"
-          >
-            <span class="who">
-              @if (p.item.kind === 'appointment') {
-                <span class="dot" [class]="p.item.status" aria-hidden="true"></span>
-              }
-              <span class="name">{{ itemTitle(p.item) }}</span>
-              @if (p.item.emailFailed) {
-                <app-icon name="alert-circle" title="No se pudo enviar el email" />
-              }
-            </span>
-            <span class="what"
-              ><span class="num">{{ timeSpan(p.item) }}</span
-              >{{ p.item.serviceName ? ' · ' + p.item.serviceName : '' }}</span
-            >
-          </button>
-        }
-        @if (column.day === today() && nowTop() !== null) {
-          <span class="now" [style.top.px]="nowTop()" aria-hidden="true"></span>
+          <span class="mark num" [style.top.px]="mark.top">{{ mark.label }}</span>
         }
       </div>
-    }
+      @for (column of columns(); track column.day) {
+        <div
+          class="column"
+          role="group"
+          [attr.aria-label]="longDay(column.day)"
+          (click)="pressColumn($event, column.day)"
+        >
+          @for (stretch of column.open; track $index) {
+            <span
+              class="open"
+              [style.top.px]="stretch.top"
+              [style.height.px]="stretch.height"
+            ></span>
+          }
+          @for (p of column.placed; track p.item.id) {
+            <button
+              type="button"
+              [class]="
+                'item hue-' +
+                store.colorOf(p.item) +
+                ' ' +
+                (p.item.kind === 'block' ? 'block' : p.item.status)
+              "
+              [class.short]="p.height < 30"
+              [style.top.px]="p.top * px"
+              [style.height.px]="p.height * px - 3"
+              [style.left.%]="(p.lane * 100) / p.lanes"
+              [style.width]="'calc(' + 100 / p.lanes + '% - 5px)'"
+              [title]="
+                timeSpan(p.item) +
+                ' · ' +
+                itemTitle(p.item) +
+                (p.item.serviceName ? ' · ' + p.item.serviceName : '')
+              "
+              (click)="openItem($event, p.item)"
+            >
+              <span class="who">
+                @switch (p.item.status) {
+                  @case ('done') {
+                    <app-icon class="check" name="check" title="Atendida" />
+                  }
+                  @case ('pending') {
+                    <span class="state-dot warning" title="Por confirmar"></span>
+                  }
+                  @case ('no_show') {
+                    <span class="state-dot danger" title="No vino"></span>
+                  }
+                }
+                <span class="name truncate">{{ itemTitle(p.item) }}</span>
+                @if (p.item.emailFailed) {
+                  <app-icon name="alert-circle" title="No se pudo enviar el email" />
+                }
+              </span>
+              <span class="what truncate"
+                ><span class="num">{{ p.item.serviceName ? p.item.time : timeSpan(p.item) }}</span
+                >{{ p.item.serviceName ? ' · ' + p.item.serviceName : '' }}</span
+              >
+            </button>
+          }
+          @if (column.day === today() && nowTop() !== null) {
+            <span class="now" [style.top.px]="nowTop()" aria-hidden="true"></span>
+          }
+          @if (ghost(); as g) {
+            @if (g.day === column.day) {
+              <span
+                #ghostBox
+                class="item new"
+                [class.short]="g.height < 30 * px"
+                [style.top.px]="g.top"
+                [style.height.px]="g.height - 3"
+              >
+                <span class="who">Nueva cita</span>
+                <span class="what num">{{ g.span }}</span>
+              </span>
+              <app-dropdown
+                popup="dialog"
+                popupLabel="Nueva cita"
+                [anchor]="ghostBox"
+                (closed)="slot.set(null)"
+              >
+                <div panel class="quick-panel">
+                  <div class="quick-head">
+                    <h2 class="num">{{ slotTitle() }}</h2>
+                    <button type="button" class="btn ghost icon sm" aria-label="Cerrar" data-pick>
+                      <app-icon name="x" />
+                    </button>
+                  </div>
+                  <ng-container [ngTemplateOutlet]="quickForm" />
+                </div>
+              </app-dropdown>
+            }
+          }
+        </div>
+      }
+    </div>
   </div>
-</div>
+}
+
+<ng-template #quickForm>
+  <app-quick-appointment
+    [slot]="slot()"
+    [items]="shown()"
+    [now]="now()"
+    (minutesChange)="setSlotMinutes($event)"
+    (more)="writeMore($event)"
+    (saved)="saved($event)"
+  />
+</ng-template>
+
+@if (quick() || (isPhone() && slot())) {
+  <app-card-modal
+    class="quick-modal"
+    [heading]="slotTitle()"
+    label="Nueva cita"
+    (closed)="leaveQuick()"
+  >
+    <ng-container [ngTemplateOutlet]="quickForm" />
+  </app-card-modal>
+}
+
+@if (daySheet()) {
+  <app-card-modal [label]="'Horario del ' + dayTitle(date())" (closed)="daySheet.set(false)">
+    <app-day-hours
+      [sheet]="true"
+      [day]="date()"
+      [items]="of(date())"
+      [now]="now()"
+      (closeDay)="closeDay(date())"
+      (closeSeveral)="daySheet.set(false); closing.set('')"
+      (usualWeek)="daySheet.set(false); weekHours.set(true)"
+      (goTo)="daySheet.set(false); date.set($event)"
+    />
+  </app-card-modal>
+}
+
+@if (weekHours()) {
+  <app-week-hours [today]="today()" (closed)="weekHours.set(false)" />
+}
+
+@if (closing() !== null) {
+  <app-close-days
+    [day]="closing()!"
+    [now]="now()"
+    (done)="$event && reload()"
+    (closed)="closing.set(null)"
+  />
+}
 
 @if (dialog(); as draft) {
   <app-appointment-dialog
     [draft]="draft"
-    [services]="settings()?.services ?? []"
+    [services]="store.value().services"
     (saved)="saved($event)"
     (closed)="dialog.set(null)"
   />

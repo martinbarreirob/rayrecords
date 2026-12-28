@@ -1,13 +1,17 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { APPOINTMENT_STATUS_LABELS, type PublicAppointment } from '@rayrecords/shared';
+import {
+  APPOINTMENT_STATUS_LABELS,
+  LIVE_APPOINTMENT_STATUSES,
+  bookingPath,
+  type PublicAppointment,
+} from '@rayrecords/shared';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorCode, apiErrorMessage } from '../../core/api/errors';
 import { bookedUrl } from '../../core/api/http-api-client';
-import { formatCents, formatDateTime } from '../../core/format';
+import { durationLabel, longDayLabel } from '../../core/day-labels';
+import { formatCents, formatDateTime, telHref } from '../../core/format';
 import { Icon } from '../../core/ui/icon';
-import { durationLabel } from '../appointments/agenda-logic';
-import { longDayLabel } from '../restaurant/reservations-logic';
 
 /** A client's own appointment, by the private link of their email: its data and how to cancel it. */
 @Component({
@@ -24,20 +28,28 @@ import { longDayLabel } from '../restaurant/reservations-logic';
       gap: var(--space-4);
     }
 
+    /* A row for each: the hairline is drawn by both cells, so it runs from side to side. */
     dl {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
-      gap: var(--space-2) var(--space-4);
+      margin: calc(-1 * var(--space-2)) 0 0;
+    }
+
+    dt,
+    dd {
       margin: 0;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
     }
 
     dt {
+      padding-right: var(--space-5);
       color: var(--muted);
     }
 
     dd {
-      margin: 0;
       font-weight: 500;
+      text-align: right;
 
       &::first-letter {
         text-transform: uppercase;
@@ -48,6 +60,10 @@ import { longDayLabel } from '../restaurant/reservations-logic';
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-2);
+
+      .btn {
+        flex: 1 1 auto;
+      }
     }
   `,
   template: `
@@ -99,9 +115,7 @@ import { longDayLabel } from '../restaurant/reservations-logic';
                 </a>
               }
               @if (a.phone) {
-                <a class="btn" [href]="'tel:' + a.phone.replaceAll(' ', '')">
-                  <app-icon name="phone" /> Llamar
-                </a>
+                <a class="btn" [href]="tel(a.phone)"> <app-icon name="phone" /> Llamar </a>
               }
               @if (a.canCancel && !confirming()) {
                 <button type="button" class="btn ghost danger" (click)="confirming.set(true)">
@@ -132,7 +146,7 @@ import { longDayLabel } from '../restaurant/reservations-logic';
               <p class="muted">Ya no se puede cancelar online: llama al negocio.</p>
             }
           </section>
-          <a class="btn" [routerLink]="['/', '@' + slug()]">Pedir otra cita</a>
+          <a class="btn main-action" [routerLink]="pagePath()">Pedir otra cita</a>
         }
       }
       <p class="foot">Reservas con RayRecords</p>
@@ -143,12 +157,14 @@ export class BookedPage {
   private readonly api = inject(ApiClient);
 
   readonly slug = input.required<string>();
+  protected readonly pagePath = computed(() => bookingPath(this.slug()));
   readonly token = input.required<string>();
   /** Set right after booking. */
   readonly nueva = input<string>();
 
   protected readonly duration = durationLabel;
   protected readonly price = formatCents;
+  protected readonly tel = telHref;
   protected readonly longDay = longDayLabel;
 
   protected readonly state = signal<'loading' | 'ready' | 'missing' | 'failed'>('loading');
@@ -169,9 +185,10 @@ export class BookedPage {
         return `Tu cita: ${APPOINTMENT_STATUS_LABELS[this.appointment()!.status].toLowerCase()}`;
     }
   });
-  protected readonly upcoming = computed(() =>
-    ['pending', 'confirmed'].includes(this.appointment()?.status ?? ''),
-  );
+  protected readonly upcoming = computed(() => {
+    const status = this.appointment()?.status;
+    return status !== undefined && LIVE_APPOINTMENT_STATUSES.includes(status);
+  });
   protected readonly until = computed(() => formatDateTime(this.appointment()?.cancelUntil));
   protected readonly calendarUrl = computed(
     () => `${bookedUrl(this.slug(), this.token())}/calendar.ics`,

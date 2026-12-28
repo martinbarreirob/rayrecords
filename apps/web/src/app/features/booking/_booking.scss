@@ -1,44 +1,49 @@
-// The frame the two public pages share: one column headed by the business.
+@use '../../core/ui/breakpoints' as bp;
+
+// The frame the two public pages share: one column headed by the business. It is read on a phone
+// first, so its buttons are the tall ones and its texts never go under 13px.
 @mixin frame {
   .booking {
+    --control-height: 48px;
+
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
     width: 100%;
-    max-width: 640px;
+    max-width: 560px;
     min-height: 100dvh;
     margin: 0 auto;
-    padding: var(--space-5) var(--space-4) var(--space-6);
+    padding: var(--space-6) var(--space-4) var(--space-5);
   }
 
   h1 {
-    margin: 0;
     font-size: var(--text-2xl);
-    line-height: 1.2;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--text-lg);
-  }
-
-  p {
-    margin: 0;
   }
 
   .muted {
     color: var(--muted);
     font-size: var(--text-sm);
+    line-height: 18px;
   }
 
-  .btn {
-    min-height: var(--touch-target);
+  // The one thing to do in the page: the whole width at the foot of its card.
+  .main-action {
+    width: 100%;
+    min-height: 56px;
+    font-size: var(--text-lg);
   }
 
   .foot {
     margin-top: auto;
+    padding-top: var(--space-4);
     color: var(--muted);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     text-align: center;
+  }
+
+  @include bp.from(tablet) {
+    .booking {
+      padding-top: 64px;
+    }
   }
 }

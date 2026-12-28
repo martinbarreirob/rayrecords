@@ -1,9 +1,11 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   APPOINTMENT_STATUS_LABELS,
-  EMAIL_RE,
-  PHONE_MIN_LENGTH,
-  PHONE_RE,
+  APPOINTMENT_STEP_MINUTES,
+  MAX_APPOINTMENT_MINUTES,
+  MAX_BLOCK_MINUTES,
+  isEmail,
   type Appointment,
   type AppointmentService,
   type AppointmentStatus,
@@ -12,15 +14,27 @@ import { DialogModule } from 'primeng/dialog';
 import type { Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorCode, apiErrorMessage } from '../../core/api/errors';
-import { formatCents } from '../../core/format';
+import { AuthStore } from '../../core/auth/auth.store';
+import { durationLabel } from '../../core/day-labels';
+import { formatCents, telHref } from '../../core/format';
 import { DateField } from '../../core/ui/date-field';
 import { Icon } from '../../core/ui/icon';
 import { NoticeService } from '../../core/ui/notice.service';
 import { TimeField } from '../../core/ui/time-field';
-import { durationLabel } from './agenda-logic';
+import { clientProblem, whenProblem } from './agenda-logic';
+
+/** A new appointment, with whatever is known of it. */
+export interface NewAppointment {
+  date: string;
+  time: string;
+  serviceId?: string;
+  minutes?: number;
+  name?: string;
+  phone?: string;
+}
 
 /** What the dialog opens with: an appointment of the agenda, or where a new one starts. */
-export type AppointmentDraft = { item: Appointment } | { date: string; time: string };
+export type AppointmentDraft = { item: Appointment } | NewAppointment;
 
 interface Fields {
   kind: 'appointment' | 'block';
@@ -40,7 +54,7 @@ interface Fields {
  */
 @Component({
   selector: 'app-appointment-dialog',
-  imports: [DateField, DialogModule, Icon, TimeField],
+  imports: [DateField, DialogModule, Icon, RouterLink, TimeField],
   styles: `
     @use '../../core/ui/breakpoints' as bp;
 
@@ -70,31 +84,12 @@ interface Fields {
       margin-left: auto;
     }
 
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-xs);
+    .state + .alert {
+      margin-bottom: var(--space-4);
     }
 
-    .alert {
-      margin: 0;
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
-
-      .alert {
-        flex: 1 1 100%;
-      }
-
-      .start {
-        margin-right: auto;
-      }
+    .start {
+      margin-right: auto;
     }
 
     @include bp.below(tablet) {
@@ -115,7 +110,7 @@ interface Fields {
       [modal]="true"
       [draggable]="false"
       [dismissableMask]="!dirty()"
-      [style]="{ width: 'min(560px, 94vw)' }"
+      [style]="{ width: 'min(620px, 94vw)' }"
       [breakpoints]="{ '767px': '100vw' }"
     >
       @if (item(); as a) {
@@ -134,8 +129,21 @@ interface Fields {
             @if (a.priceCents !== undefined) {
               <span class="num">{{ price(a.priceCents) }}</span>
             }
+            @if (a.ticketId) {
+              <a
+                class="btn sm"
+                [routerLink]="auth.link('/gestion/tickets')"
+                [queryParams]="{ ticket: a.ticketId }"
+                ><app-icon name="receipt" />
+                {{ auth.can('management.tickets') ? 'Ver el ticket' : 'Cobrada' }}</a
+              >
+            } @else if (chargeable()) {
+              <a class="btn sm" routerLink="/gestion/ventas" [queryParams]="{ cita: a.id }"
+                ><app-icon name="cash-banknote" /> Cobrar</a
+              >
+            }
             @if (a.phone) {
-              <a class="btn sm call" [href]="'tel:' + a.phone.replaceAll(' ', '')"
+              <a class="btn sm call" [href]="tel(a.phone)"
                 ><app-icon name="phone" /> {{ a.phone }}</a
               >
             }
@@ -274,7 +282,7 @@ interface Fields {
       </form>
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (problem() && touched()) {
             <p class="alert" role="alert">{{ problem() }}</p>
           }
@@ -330,6 +338,8 @@ interface Fields {
                 </button>
               }
             }
+          } @else {
+            <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
           }
           @if (editable() && !confirmingCancel()) {
             <button
@@ -349,6 +359,7 @@ interface Fields {
 export class AppointmentDialog {
   private readonly api = inject(ApiClient);
   private readonly notices = inject(NoticeService);
+  protected readonly auth = inject(AuthStore);
 
   readonly draft = input.required<AppointmentDraft>();
   readonly services = input.required<readonly AppointmentService[]>();
@@ -359,6 +370,7 @@ export class AppointmentDialog {
   protected readonly labels = APPOINTMENT_STATUS_LABELS;
   protected readonly duration = durationLabel;
   protected readonly price = formatCents;
+  protected readonly tel = telHref;
 
   protected readonly fields = signal<Fields>(blank());
   private readonly initial = signal('');
@@ -373,8 +385,20 @@ export class AppointmentDialog {
     const draft = this.draft();
     return 'item' in draft ? draft.item : null;
   });
+  /** Its service says what it is in the till, and the user may sell. */
+  protected readonly chargeable = computed(() => {
+    const id = this.item()?.serviceId;
+    return (
+      this.auth.can('management.sales') &&
+      this.item()?.status !== 'cancelled' &&
+      !this.dirty() &&
+      this.services().some((s) => s.id === id && !!s.productId)
+    );
+  });
   protected readonly isBlock = computed(() => this.fields().kind === 'block');
-  protected readonly maxMinutes = computed(() => (this.isBlock() ? 1440 : 480));
+  protected readonly maxMinutes = computed(() =>
+    this.isBlock() ? MAX_BLOCK_MINUTES : MAX_APPOINTMENT_MINUTES,
+  );
   protected readonly editable = computed(() => this.item()?.status !== 'cancelled');
   protected readonly dirty = computed(() => JSON.stringify(this.fields()) !== this.initial());
   protected readonly title = computed(() => {
@@ -412,19 +436,16 @@ export class AppointmentDialog {
   protected readonly problem = computed(() => {
     const f = this.fields();
     if (!this.isBlock() && !f.serviceId) return 'Elige un servicio';
-    if (!f.date || !f.time) return 'Falta el día o la hora';
-    if (Number(f.time.slice(3)) % 5 !== 0) return 'La hora va de 5 en 5 minutos';
-    if (f.minutes < 5 || f.minutes % 5 !== 0 || f.minutes > this.maxMinutes()) {
-      return `Los minutos van de 5 en 5, hasta ${this.maxMinutes()}`;
+    const when = whenProblem(f.date, f.time);
+    if (when) return when;
+    const step = APPOINTMENT_STEP_MINUTES;
+    if (f.minutes < step || f.minutes % step !== 0 || f.minutes > this.maxMinutes()) {
+      return `Los minutos van de ${step} en ${step}, hasta ${this.maxMinutes()}`;
     }
     if (this.isBlock()) return '';
-    if (!f.name.trim()) return 'Escribe el nombre del cliente';
-    const phone = f.phone.trim();
-    if (phone && (phone.length < PHONE_MIN_LENGTH || !PHONE_RE.test(phone))) {
-      return 'El teléfono no es válido';
-    }
-    if (f.email.trim() && !EMAIL_RE.test(f.email.trim())) return 'El email no es válido';
-    return '';
+    const client = clientProblem(f.name, f.phone);
+    if (client) return client;
+    return !f.email.trim() || isEmail(f.email.trim()) ? '' : 'El email no es válido';
   });
 
   constructor() {
@@ -443,7 +464,7 @@ export class AppointmentDialog {
               email: draft.item.email ?? '',
               notes: draft.item.notes ?? '',
             }
-          : { ...blank(), date: draft.date, time: draft.time };
+          : { ...blank(), ...draft };
       this.fields.set(fields);
       this.initial.set(JSON.stringify(fields));
     });
