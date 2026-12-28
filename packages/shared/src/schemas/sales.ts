@@ -239,6 +239,8 @@ export const CreateTicketSchema = z
       .max(MAX_GIFT_VOUCHERS)
       .optional(),
     customer: TicketCustomerSchema.optional(),
+    /** The appointment it charges: it is marked as attended and keeps the ticket. */
+    appointmentId: ObjectIdString.optional(),
     /** Sold as a gift: the ticket gets a code and a second, price-free receipt is printed. */
     gift: z.boolean().optional(),
     /** An exchange: units of an earlier ticket given back, to be taken off what the cart costs. */
@@ -281,6 +283,10 @@ export const CreateTicketSchema = z
   .refine((body) => !(body.exchange && body.rectify), {
     message: 'Un cambio no puede ser también una rectificación',
     path: ['rectify'],
+  })
+  .refine((body) => !(body.appointmentId && (body.exchange || body.rectify)), {
+    message: 'Una cita se cobra en un ticket aparte',
+    path: ['appointmentId'],
   })
   .refine((body) => !(body.giftVouchers?.length && (body.exchange || body.rectify)), {
     message: 'Vende el cheque regalo en un ticket aparte',

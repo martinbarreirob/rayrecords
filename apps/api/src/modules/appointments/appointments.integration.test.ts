@@ -30,6 +30,8 @@ const PAGE: BookingPage = {
   address: 'Rúa Nova 18',
   phone: '981 555 012',
   email: 'lua@example.com',
+  legalName: 'Lúa Peluqueros, S. L.',
+  taxId: 'B00000000',
 };
 const client = { name: 'Iria', phone: '600 112 233', email: 'iria@example.com' };
 
@@ -49,6 +51,7 @@ describe.skipIf(!h)('appointments (integration)', () => {
         priceCents: null,
         fromPrice: false,
         online: false,
+        color: 'grey',
       },
     ],
     week: Array.from({ length: 7 }, () => [{ start: '10:00', end: '14:00' }]),
@@ -92,7 +95,7 @@ describe.skipIf(!h)('appointments (integration)', () => {
     await idle();
     sent.length = 0;
     await (await data()).appointments.deleteMany({});
-    expect((await salon.call('PUT', '/appointments/settings', settings())).status).toBe(200);
+    expect((await salon.call('PATCH', '/appointments/settings', settings())).status).toBe(200);
     expect((await salon.call('PUT', '/appointments/page', PAGE)).status).toBe(200);
   });
   afterAll(() => harness.close());
@@ -101,9 +104,47 @@ describe.skipIf(!h)('appointments (integration)', () => {
     it('refuses settings that do not fit together', async () => {
       const bad = settings();
       bad.week[0] = [{ start: '14:00', end: '10:00' }];
-      const response = await salon.call('PUT', '/appointments/settings', bad);
+      const response = await salon.call('PATCH', '/appointments/settings', bad);
       expect(response.status).toBe(400);
       expect(response.body.error.details[0].path).toBe('week.0');
+    });
+
+    it('changes only the part sent, and knows whether the hours were ever set', async () => {
+      const fresh = await harness.createUser('estrena', 'estrena_', { services: ['appointments'] });
+      const patch = async (body: object) =>
+        (await fresh.call('PATCH', '/appointments/settings', body)).body;
+      expect((await fresh.call('GET', '/appointments/settings')).body.scheduled).toBe(false);
+      const { services, week, rules } = settings({ slotMinutes: 30 });
+      expect(await patch({ services })).toMatchObject({ scheduled: false, services });
+      expect(await patch({ week })).toMatchObject({ scheduled: true, services, week });
+      expect(await patch({ rules })).toMatchObject({ services, week, rules });
+    });
+
+    it('refuses a change worked out from settings that are no longer the ones there', async () => {
+      const { version } = (await salon.call('GET', '/appointments/settings')).body;
+      const save = () =>
+        salon.call('PATCH', '/appointments/settings', { rules: settings().rules, version });
+      expect((await save()).body.version).toBe(version + 1);
+      const late = await save();
+      expect(late.status).toBe(409);
+      expect(late.body.error.code).toBe('settings_changed');
+    });
+
+    it('offers no hours until the business says which ones it has', async () => {
+      const fresh = await harness.createUser('recien', 'recien_', { services: ['appointments'] });
+      const { services } = settings();
+      await fresh.call('PATCH', '/appointments/settings', { services });
+      await fresh.call('PUT', '/appointments/page', { ...PAGE, slug: 'salon-nova' });
+      const query = `serviceId=corte-completo&from=${day}&to=${addDays(day, 6)}`;
+      expect((await visit('GET', 'salon-nova')).body).toMatchObject({
+        accepting: false,
+        services: [],
+        today: null,
+      });
+      expect((await visit('GET', `salon-nova/times?${query}`)).body).toEqual([]);
+      await fresh.call('PATCH', '/appointments/settings', { week: settings().week });
+      expect((await visit('GET', 'salon-nova')).body.accepting).toBe(true);
+      expect((await visit('GET', `salon-nova/times?${query}`)).body).toHaveLength(7);
     });
 
     it('refuses the username, a taken address and a page with no address', async () => {
@@ -113,6 +154,12 @@ describe.skipIf(!h)('appointments (integration)', () => {
       const other = await harness.createUser('otra', 'otra_', { services: ['appointments'] });
       expect((await put(other, { slug: '' })).status).toBe(400);
       expect((await put(other, {})).body.error.code).toBe('slug_taken');
+      const free = async (user: TestUser, slug: string) =>
+        (await user.call('GET', `/appointments/page/free?slug=${slug}`)).body.free;
+      expect(await free(other, PAGE.slug)).toBe(false);
+      expect(await free(salon, PAGE.slug)).toBe(true);
+      expect(await free(other, 'citas')).toBe(false);
+      expect(await free(other, 'barberia-pepe')).toBe(true);
     });
 
     it('an earlier address still leads to the page, and nobody else can take it', async () => {
@@ -130,7 +177,7 @@ describe.skipIf(!h)('appointments (integration)', () => {
       expect((await demo.call('PUT', '/appointments/page', PAGE)).body.error.code).toBe(
         'demo_locked',
       );
-      await demo.call('PUT', '/appointments/settings', settings());
+      await demo.call('PATCH', '/appointments/settings', settings());
       const created = await demo.call('POST', '/appointments', {
         kind: 'appointment',
         date: day,
@@ -150,6 +197,11 @@ describe.skipIf(!h)('appointments (integration)', () => {
       expect(status).toBe(200);
       expect(body.services.map((s: { id: string }) => s.id)).not.toContain('interno');
       expect(body).not.toHaveProperty('email');
+      expect(body.today).toEqual([{ start: '10:00', end: '14:00' }]);
+      for (const service of body.services) {
+        expect(service).not.toHaveProperty('color');
+        expect(service.next.time).toMatch(/^1[0-3]:/);
+      }
     });
 
     it('does not exist for a disabled account or one without the service', async () => {
@@ -179,7 +231,7 @@ describe.skipIf(!h)('appointments (integration)', () => {
       await idle();
       expect(sent.map((m) => m.to).sort()).toEqual(['iria@example.com', 'lua@example.com']);
       const mail = sent.find((m) => m.to === 'iria@example.com')!;
-      expect(mail.text).toContain(`/@peluqueria-lua/cita/${body.token}`);
+      expect(mail.text).toContain(`/peluqueria-lua/cita/${body.token}`);
       expect(mail.replyTo).toBe('lua@example.com');
 
       const [stored] = await agenda();
@@ -291,7 +343,11 @@ describe.skipIf(!h)('appointments (integration)', () => {
 
     it('does not cancel after the deadline', async () => {
       const { token } = (await book()).body;
-      await salon.call('PUT', '/appointments/settings', settings({ cancelNoticeMinutes: 43_200 }));
+      await salon.call(
+        'PATCH',
+        '/appointments/settings',
+        settings({ cancelNoticeMinutes: 43_200 }),
+      );
       const answer = await visit('POST', `peluqueria-lua/appointments/${token}/cancel`);
       expect(answer.body.error.code).toBe('too_late');
     });
@@ -376,7 +432,7 @@ describe.skipIf(!h)('appointments (integration)', () => {
     });
 
     it('without automatic confirmation a booking waits, holding its time', async () => {
-      await salon.call('PUT', '/appointments/settings', settings({ autoConfirm: false }));
+      await salon.call('PATCH', '/appointments/settings', settings({ autoConfirm: false }));
       expect((await book()).body.appointment.status).toBe('pending');
       expect(await timesOf()).not.toContain('11:00');
       const [waiting] = await agenda();
@@ -392,6 +448,41 @@ describe.skipIf(!h)('appointments (integration)', () => {
       expect((await book()).status).toBe(201);
       await idle();
       expect((await agenda())[0].emailFailed).toBe(true);
+    });
+
+    it('closes days and cancels what was to come on them, telling each client', async () => {
+      const close = (body: object) =>
+        salon.call('POST', '/appointments/close-days', { from: day, to: day, ...body });
+      await add({ email: 'mateo@example.com' });
+      await add({ time: '12:00', name: 'Noa' });
+      const { id } = (await add({ date: addDays(day, 1), name: 'Hugo' })).body;
+      const block = await salon.call('POST', '/appointments', {
+        kind: 'block',
+        date: day,
+        time: '10:00',
+        minutes: 30,
+      });
+      await idle();
+      sent.length = 0;
+
+      // What ended more than a year ago goes away with the next change.
+      const old = addDays(day, -500);
+      await salon.call('POST', '/appointments/close-days', { from: old, to: old, cancel: false });
+      const kept = await close({ label: 'Festivo', cancel: false });
+      expect(kept.body.cancelled).toEqual([]);
+      expect(kept.body.settings.exceptions).toEqual([
+        { from: day, to: day, ranges: [], label: 'Festivo' },
+      ]);
+      expect(await timesOf()).toEqual([]);
+
+      const { body } = await close({ cancel: true });
+      expect(body.cancelled.map((a: { name: string }) => a.name)).toEqual(['Mateo', 'Noa']);
+      await idle();
+      expect(sent.map((m) => m.to)).toEqual(['mateo@example.com']);
+      const left = (await agenda()).filter((a: { status: string }) => a.status !== 'cancelled');
+      expect(left.map((a: { id: string }) => a.id).sort()).toEqual([id, block.body.id].sort());
+      expect((await close({ cancel: true })).body.cancelled).toEqual([]);
+      expect((await close({ to: addDays(day, 90), cancel: false })).status).toBe(400);
     });
 
     it('keeps one business out of another', async () => {

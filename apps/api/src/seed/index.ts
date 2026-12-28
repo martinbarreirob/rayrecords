@@ -73,7 +73,7 @@ async function main() {
         formatSeedCounts(counts),
         `  users:         ${username} (admin) + ${sample}; password = username`,
         `  restaurant of: ${withRestaurant.join(', ') || 'nobody else'}`,
-        `  booking page:  /@peluqueria-demo`,
+        `  booking page:  /peluqueria-demo`,
         `  activity:      ${activity.length} audit events`,
       ].join('\n'),
     );

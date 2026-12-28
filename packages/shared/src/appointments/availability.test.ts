@@ -12,7 +12,8 @@ import {
   weekdayIndex,
 } from './availability';
 import { bookingSlugProblem } from './booking-slug';
-import { DEFAULT_APPOINTMENT_SETTINGS } from './constants';
+import { addDays } from '../dates';
+import { DEFAULT_APPOINTMENT_SETTINGS, MAX_EXCEPTIONS } from './constants';
 
 const settings = (extra: Partial<AppointmentSettings> = {}): AppointmentSettings => ({
   ...structuredClone(DEFAULT_APPOINTMENT_SETTINGS),
@@ -138,6 +139,15 @@ describe('scheduleProblems', () => {
       'exceptions.1',
       'exceptions.2',
     ]);
+  });
+
+  it('refuses more different days than it can keep', () => {
+    const exceptions = Array.from({ length: MAX_EXCEPTIONS + 1 }, (_, i) => {
+      const day = addDays('2027-01-11', i);
+      return { from: day, to: day, ranges: [], label: '' };
+    });
+    expect(scheduleProblems(settings({ exceptions })).map((p) => p.path)).toEqual(['exceptions']);
+    expect(scheduleProblems(settings({ exceptions: exceptions.slice(1) }))).toEqual([]);
   });
 });
 

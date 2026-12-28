@@ -1,11 +1,19 @@
 import { z } from 'zod';
 import {
+  APPOINTMENT_COLORS,
   APPOINTMENT_STATUSES,
   APPOINTMENT_STEP_MINUTES,
   MAX_APPOINTMENT_MINUTES,
   MAX_BLOCK_MINUTES,
+  MAX_DAY_RANGES,
+  MAX_EXCEPTIONS,
+  MAX_KEEP_MONTHS,
+  MAX_RANGE_DAYS,
+  MAX_SERVICES,
+  MAX_SERVICE_CENTS,
   SLOT_MINUTES_OPTIONS,
 } from '../appointments/constants';
+import { isStepTime } from '../appointments/availability';
 import { BOOKING_SLUG_MAX } from '../appointments/booking-slug';
 import {
   EMAIL_MAX_LENGTH,
@@ -14,6 +22,7 @@ import {
   PHONE_MIN_LENGTH,
   PHONE_RE,
 } from '../contact-rules';
+import { daysBetween } from '../dates';
 import { DateOnlySchema, IsoDateTime, ObjectIdString, Text, TimeSchema } from './common';
 
 const Phone = z.string().trim().min(PHONE_MIN_LENGTH).max(PHONE_MAX_LENGTH).regex(PHONE_RE);
@@ -21,15 +30,12 @@ const Email = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).regex(EMAIL_
 const Minutes = (max: number) =>
   z.number().int().min(APPOINTMENT_STEP_MINUTES).max(max).multipleOf(APPOINTMENT_STEP_MINUTES);
 /** A start on the five-minute grid the agenda works with. */
-const StepTime = TimeSchema.refine(
-  (time) => Number(time.slice(3)) % APPOINTMENT_STEP_MINUTES === 0,
-  'La hora debe ser múltiplo de 5 minutos',
-);
+const StepTime = TimeSchema.refine(isStepTime, 'La hora debe ser múltiplo de 5 minutos');
 /** An opening or closing time; `24:00` is not one, so a day closes at 23:55 at the latest. */
 export const TimeRangeSchema = z.object({ start: StepTime, end: StepTime });
 export type TimeRange = z.infer<typeof TimeRangeSchema>;
 
-const DayRanges = z.array(TimeRangeSchema).max(6);
+const DayRanges = z.array(TimeRangeSchema).max(MAX_DAY_RANGES);
 
 /** Something the business does: how long it takes and what it costs. */
 export const AppointmentServiceSchema = z.object({
@@ -38,11 +44,15 @@ export const AppointmentServiceSchema = z.object({
   name: Text(60),
   minutes: Minutes(MAX_APPOINTMENT_MINUTES),
   /** `null`: the price is not shown. */
-  priceCents: z.number().int().min(0).max(1_000_000).nullable(),
+  priceCents: z.number().int().min(0).max(MAX_SERVICE_CENTS).nullable(),
   /** «desde 35 €»: the final price depends on the client. */
   fromPrice: z.boolean(),
   /** Offered on the public page; otherwise only the business books it. */
   online: z.boolean(),
+  /** Of its appointments in the agenda. */
+  color: z.enum(APPOINTMENT_COLORS),
+  /** What it is in the stock, for the till to charge it; missing, it is not charged there. */
+  productId: ObjectIdString.optional(),
 });
 export type AppointmentService = z.infer<typeof AppointmentServiceSchema>;
 
@@ -65,17 +75,35 @@ export const AppointmentRulesSchema = z.object({
   maxActivePerClient: z.number().int().min(1).max(20),
   /** Off: an online booking holds its time but waits for the business to accept it. */
   autoConfirm: z.boolean(),
+  /** An email to the client the day before. */
+  reminder: z.boolean(),
+  /** After these months an appointment no longer says whose it was. */
+  keepMonths: z.number().int().min(1).max(MAX_KEEP_MONTHS),
 });
 
 export const AppointmentSettingsSchema = z.object({
-  services: z.array(AppointmentServiceSchema).max(60),
+  services: z.array(AppointmentServiceSchema).max(MAX_SERVICES),
   /** Seven days, Monday first; no stretches is a closed day. */
   week: z.array(DayRanges).length(7),
-  exceptions: z.array(ScheduleExceptionSchema).max(100),
+  exceptions: z.array(ScheduleExceptionSchema).max(MAX_EXCEPTIONS),
   rules: AppointmentRulesSchema,
 });
 export type AppointmentRules = z.infer<typeof AppointmentRulesSchema>;
 export type AppointmentSettings = z.infer<typeof AppointmentSettingsSchema>;
+
+/** Each screen saves only its part: what is missing stays as it was. */
+export const AppointmentSettingsPatchSchema = AppointmentSettingsSchema.partial().extend({
+  /** The settings it was worked out from: over later ones it is refused, not to undo them. */
+  version: z.number().int().optional(),
+});
+
+export const AppointmentSettingsStateSchema = AppointmentSettingsSchema.extend({
+  /** Off until the business says when it works: the week is still the suggested one. */
+  scheduled: z.boolean(),
+  /** Goes up with every change. */
+  version: z.number().int(),
+});
+export type AppointmentSettingsState = z.infer<typeof AppointmentSettingsStateSchema>;
 
 /** The public page of the business. It is shared data (not of one user): the address finds it. */
 export const BookingPageSchema = z.object({
@@ -88,6 +116,9 @@ export const BookingPageSchema = z.object({
   phone: z.union([z.literal(''), Phone]),
   /** Where the business is told about bookings, and where a client's reply goes. */
   email: z.union([z.literal(''), Email]),
+  /** Who answers for the clients' data, as the privacy notice names them: a person or a company. */
+  legalName: z.string().trim().max(120),
+  taxId: z.string().trim().max(32),
 });
 export type BookingPage = z.infer<typeof BookingPageSchema>;
 
@@ -115,6 +146,8 @@ export const AppointmentSchema = z.object({
   cancelledBy: z.enum(['client', 'business']).optional(),
   /** The last email to the client did not go out: they have to be told some other way. */
   emailFailed: z.boolean().optional(),
+  /** The ticket of the till it was charged with. */
+  ticketId: ObjectIdString.optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
@@ -169,6 +202,60 @@ export type UpdateAppointment = z.infer<typeof UpdateAppointmentSchema>;
 
 export const AppointmentStatusChangeSchema = z.object({ status: AppointmentStatusSchema });
 
+/** Closes the days `from`–`to` and, with `cancel`, cancels what was still to come on them. */
+export const CloseDaysSchema = z
+  .object({
+    from: DateOnlySchema,
+    to: DateOnlySchema,
+    label: z.string().trim().max(60).optional(),
+    cancel: z.boolean(),
+  })
+  .refine(
+    ({ from, to }) => from <= to && daysBetween(from, to) <= MAX_RANGE_DAYS,
+    `Cierra como mucho ${MAX_RANGE_DAYS} días de una vez`,
+  );
+export type CloseDays = z.infer<typeof CloseDaysSchema>;
+
+export const ClosedDaysSchema = z.object({
+  settings: AppointmentSettingsStateSchema,
+  cancelled: z.array(AppointmentSchema),
+});
+export type ClosedDays = z.infer<typeof ClosedDaysSchema>;
+
+/**
+ * A client, put together from the appointments with the same phone (or email, without one): the data
+ * are those of the latest.
+ */
+export const AppointmentClientSchema = z.object({
+  /** The id of their latest appointment: it finds the client without a phone in the address. */
+  id: ObjectIdString,
+  name: z.string(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  note: z.string(),
+  /** Attended, missed and cancelled appointments. */
+  visits: z.number().int(),
+  missed: z.number().int(),
+  cancelled: z.number().int(),
+  /** The prices of the attended ones. */
+  spentCents: z.number().int(),
+  lastVisit: DateOnlySchema.nullable(),
+  next: z.object({ date: DateOnlySchema, time: TimeSchema }).nullable(),
+});
+export type AppointmentClient = z.infer<typeof AppointmentClientSchema>;
+
+export const ClientNoteSchema = z.object({ note: z.string().trim().max(1000) });
+
+/** What the till needs to charge an appointment. */
+export const AppointmentChargeSchema = z.object({
+  id: ObjectIdString,
+  name: z.string(),
+  serviceName: z.string(),
+  priceCents: z.number().int().nullable(),
+  productId: ObjectIdString,
+});
+export type AppointmentCharge = z.infer<typeof AppointmentChargeSchema>;
+
 // --- The public page ---------------------------------------------------------------------------
 
 export const PublicBookingPageSchema = z.object({
@@ -179,11 +266,17 @@ export const PublicBookingPageSchema = z.object({
   address: z.string(),
   phone: z.string(),
   logo: z.string(),
-  services: z.array(AppointmentServiceSchema.omit({ online: true })),
+  services: z.array(
+    AppointmentServiceSchema.omit({ online: true, color: true, productId: true }).extend({
+      /** The first free time, if there is one in the next weeks. */
+      next: z.object({ date: DateOnlySchema, time: TimeSchema }).nullable(),
+    }),
+  ),
+  /** The opening hours of today, `from`; `null` until the business says when it works. */
+  today: DayRanges.nullable(),
   /** The days that may be booked. */
   from: DateOnlySchema,
   to: DateOnlySchema,
-  cancelNoticeMinutes: z.number().int(),
   autoConfirm: z.boolean(),
   /** Off while the business has paused online booking: the page only says how to reach it. */
   accepting: z.boolean(),
@@ -191,6 +284,17 @@ export const PublicBookingPageSchema = z.object({
   demo: z.boolean(),
 });
 export type PublicBookingPage = z.infer<typeof PublicBookingPageSchema>;
+
+/** Who keeps the data of the clients and for how long: what the privacy notice is written with. */
+export const BookingPrivacySchema = z.object({
+  businessName: z.string(),
+  legalName: z.string(),
+  taxId: z.string(),
+  address: z.string(),
+  phone: z.string(),
+  keepMonths: z.number().int(),
+});
+export type BookingPrivacy = z.infer<typeof BookingPrivacySchema>;
 
 export const FreeTimesQuerySchema = z.object({
   serviceId: z.string().max(60),
@@ -234,7 +338,7 @@ export const PublicAppointmentSchema = z.object({
 export type PublicAppointment = z.infer<typeof PublicAppointmentSchema>;
 
 export const PublicBookingResultSchema = z.object({
-  /** Opens the appointment again: `/@slug/cita/<token>`. */
+  /** Opens the appointment again: `/:slug/cita/<token>`. */
   token: z.string(),
   appointment: PublicAppointmentSchema,
 });

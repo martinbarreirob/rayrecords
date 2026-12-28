@@ -1,23 +1,26 @@
-import { randomBytes } from 'node:crypto';
 import {
+  AppointmentChargeSchema,
   AppointmentSchema,
-  AppointmentSettingsSchema,
+  AppointmentSettingsPatchSchema,
+  AppointmentSettingsStateSchema,
   AppointmentStatusChangeSchema,
   AppointmentsQuerySchema,
+  BOOKING_SLUG_MAX,
   BookingPageSchema,
+  CloseDaysSchema,
+  ClosedDaysSchema,
   CreateAppointmentSchema,
   DEFAULT_STAFF_ID,
-  DEFAULT_TIME_ZONE,
+  LIVE_APPOINTMENT_STATUSES,
   MAX_APPOINTMENT_MINUTES,
-  MAX_RANGE_DAYS,
   ObjectIdString,
   UpdateAppointmentSchema,
-  addDays,
   bookingSlugProblem,
-  instantIn,
+  isAhead,
+  isToCome,
   phoneKey,
-  scheduleProblems,
-  toMinutes,
+  setDays,
+  type Appointment,
   type AppointmentService,
 } from '@rayrecords/shared';
 import type { FastifyRequest } from 'fastify';
@@ -27,28 +30,29 @@ import { z } from 'zod';
 import type { AppointmentDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
 import { isDuplicateKey } from '../../http/mongo';
-import { loadSettings, takeTime, toAppointment } from './agenda';
+import { hasSection, serviceForbidden } from '../auth/access';
+import {
+  assertChargeable,
+  assertRange,
+  changeStatus,
+  changedMeanwhile,
+  loadSettings,
+  newToken,
+  nowThere,
+  saveSettings,
+  takeTime,
+  toAppointment,
+} from './agenda';
 import type { ClientEvent } from './mails';
-import { DEMO_DATA_PREFIX, KEPT_SLUGS, pageOf, toPage } from './pages';
+import { KEPT_SLUGS, isDemo, mailPageOf, pageOf, toPage } from './pages';
 
 const IdParams = z.object({ id: ObjectIdString });
-
-export const newToken = () => randomBytes(32).toString('base64url');
-
-export function assertRange(from: string, to: string): void {
-  if (to < from || to > addDays(from, MAX_RANGE_DAYS)) {
-    throw new ApiError(400, 'bad_range', `Pide como mucho ${MAX_RANGE_DAYS} días`);
-  }
-}
 
 const serviceFields = (service: AppointmentService) => ({
   serviceId: service.id,
   serviceName: service.name,
   ...(service.priceCents !== null && { priceCents: service.priceCents }),
 });
-
-const isAhead = (doc: Pick<AppointmentDoc, 'date' | 'time'>) =>
-  instantIn(doc.date, toMinutes(doc.time), DEFAULT_TIME_ZONE) > new Date();
 
 /** The agenda of the signed-in business, its settings and its public page. */
 export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -67,39 +71,89 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
     return service;
   }
 
-  /** Tells the client, if they left an email and the appointment is still to come. */
-  async function tell(event: ClientEvent, doc: AppointmentDoc, request: FastifyRequest) {
-    if (!doc.email || doc.kind === 'block' || !isAhead(doc)) return;
+  /**
+   * Tells the clients of one request, those with an email and an appointment still to come. What
+   * the emails say of the business is read once, when the first is needed.
+   */
+  function notifier(request: FastifyRequest) {
     const user = request.user!;
-    if (user.dataPrefix === DEMO_DATA_PREFIX) return;
-    const { slug, ...page } = await pageOf(shared, user.id);
-    // The email is written after the request ends: it takes the real collections, not the scope.
-    const data = await app.db.forUser(user.dataPrefix);
-    app.appointmentMails.toClient(event, doc, { ...page, ...(slug && { slugs: [slug] }) }, data);
+    const load = async () => {
+      return {
+        page: await mailPageOf(shared, { ...user, _id: new ObjectId(user.id) }),
+        // The email is written after the request ends: the real collections, not the scope.
+        data: await app.db.forUser(user.dataPrefix),
+      };
+    };
+    let business: ReturnType<typeof load> | undefined;
+    return async (event: ClientEvent, doc: AppointmentDoc) => {
+      if (!doc.email || !isToCome(doc, nowThere())) return;
+      const { page, data } = await (business ??= load());
+      app.appointmentMails.toClient(event, doc, page, data);
+    };
   }
 
   // --- Settings --------------------------------------------------------------------------------
 
   app.get(
     '/appointments/settings',
-    { schema: { response: { 200: AppointmentSettingsSchema } } },
+    { schema: { response: { 200: AppointmentSettingsStateSchema } } },
     async () => loadSettings(c),
   );
 
-  app.put(
+  /** Changes only the parts sent, each of the screen it belongs to. */
+  app.patch(
     '/appointments/settings',
-    { schema: { body: AppointmentSettingsSchema, response: { 200: AppointmentSettingsSchema } } },
+    {
+      schema: {
+        body: AppointmentSettingsPatchSchema,
+        response: { 200: AppointmentSettingsStateSchema },
+      },
+    },
     async (request) => {
-      const problems = scheduleProblems(request.body);
-      if (problems.length > 0) {
-        throw new ApiError(400, 'settings_invalid', 'Hay datos que no encajan', problems);
+      const { version, ...patch } = request.body;
+      const allowed =
+        (!patch.services || hasSection(request.user, 'appointments.services')) &&
+        (!(patch.week || patch.exceptions) || hasSection(request.user, 'appointments.agenda')) &&
+        (!patch.rules || hasSection(request.user, 'appointments.page'));
+      if (!allowed) throw serviceForbidden();
+      return saveSettings(c, () => patch, version);
+    },
+  );
+
+  /**
+   * Closes days and, if asked, cancels what was still to come on them, telling each client. The days
+   * close first, so nobody books them meanwhile; an appointment that changes in between stays.
+   */
+  app.post(
+    '/appointments/close-days',
+    { schema: { body: CloseDaysSchema, response: { 200: ClosedDaysSchema } } },
+    async (request) => {
+      const { from, to, label = '', cancel } = request.body;
+      const settings = await saveSettings(c, ({ exceptions }) => ({
+        exceptions: setDays(exceptions, { from, to, label }),
+      }));
+      if (!cancel) return { settings, cancelled: [] };
+      const docs = await c.appointments
+        .find({
+          date: { $gte: from, $lte: to },
+          kind: 'appointment',
+          status: { $in: [...LIVE_APPOINTMENT_STATUSES] },
+        })
+        .sort({ date: 1, time: 1 })
+        .toArray();
+      const tell = notifier(request);
+      const now = nowThere();
+      const cancelled: Appointment[] = [];
+      for (const doc of docs.filter((d) => isAhead(d, now))) {
+        try {
+          const saved = await changeStatus(c, doc, 'cancelled');
+          await tell('cancelled', saved);
+          cancelled.push(toAppointment(saved));
+        } catch (error) {
+          if (!(error instanceof ApiError && error.code === 'changed')) throw error;
+        }
       }
-      await c.appointmentSettings.replaceOne(
-        { _id: 'settings' },
-        { ...request.body, updatedAt: new Date() },
-        { upsert: true },
-      );
-      return request.body;
+      return { settings, cancelled };
     },
   );
 
@@ -111,12 +165,32 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => pageOf(shared, request.user!.id),
   );
 
+  /** Whether an address can be chosen: well formed ones only, the form checks the rest itself. */
+  app.get(
+    '/appointments/page/free',
+    {
+      schema: {
+        querystring: z.object({ slug: z.string().min(1).max(BOOKING_SLUG_MAX) }),
+        response: { 200: z.object({ free: z.boolean() }) },
+      },
+    },
+    async (request) => {
+      const { slug } = request.query;
+      const { id, username } = request.user!;
+      const taken = await shared.bookingPages.countDocuments(
+        { slugs: slug, userId: { $ne: new ObjectId(id) } },
+        { limit: 1 },
+      );
+      return { free: taken === 0 && bookingSlugProblem(slug, username) === null };
+    },
+  );
+
   app.put(
     '/appointments/page',
     { schema: { body: BookingPageSchema, response: { 200: BookingPageSchema } } },
     async (request) => {
       const user = request.user!;
-      if (user.dataPrefix === DEMO_DATA_PREFIX) {
+      if (isDemo(user)) {
         throw new ApiError(
           403,
           'demo_locked',
@@ -218,7 +292,7 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       await takeTime(c, doc, { force: body.force ?? false }, (holds) =>
         c.appointments.insertOne({ ...doc, ...(holds && { holds }) }),
       );
-      await tell('confirmed', doc, request);
+      await notifier(request)('confirmed', doc);
       return reply.status(201).send(toAppointment(doc));
     },
   );
@@ -282,12 +356,13 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
         ? await write(null)
         : await takeTime(c, at, { force, exclude: doc._id }, (holds) => write({ holds }));
       if (!saved) throw changedMeanwhile();
-      if (saved.date !== doc.date || saved.time !== doc.time) await tell('moved', saved, request);
+      if (saved.kind === 'appointment' && (saved.date !== doc.date || saved.time !== doc.time)) {
+        await notifier(request)('moved', saved);
+      }
       return toAppointment(saved);
     },
   );
 
-  /** Any status to any other: bringing back a cancelled one takes its time again, if still free. */
   app.post(
     '/appointments/:id/status',
     {
@@ -304,32 +379,39 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new ApiError(400, 'is_block', 'Un bloqueo no tiene estados: bórralo');
       }
       if (doc.status === status) return toAppointment(doc);
-      const write = (time: { holds?: string[] | undefined } | null) =>
-        c.appointments.findOneAndUpdate(
-          { _id: doc._id, status: doc.status, updatedAt: doc.updatedAt },
-          {
-            $set: {
-              status,
-              updatedAt: new Date(),
-              ...(status === 'cancelled' && { cancelledBy: 'business' as const }),
-              ...(time?.holds && { holds: time.holds }),
-            },
-            $unset: {
-              ...(status === 'cancelled' ? { holds: '' } : { cancelledBy: '' }),
-            },
-          },
-          { returnDocument: 'after' },
-        );
-      const saved =
-        doc.status === 'cancelled'
-          ? await takeTime(c, doc, { exclude: doc._id }, (holds) => write({ holds }))
-          : await write(null);
-      if (!saved) throw changedMeanwhile();
-      if (status === 'cancelled') await tell('cancelled', saved, request);
+      const saved = await changeStatus(c, doc, status);
+      const tell = notifier(request);
+      if (status === 'cancelled') await tell('cancelled', saved);
       else if (status === 'confirmed' && ['pending', 'cancelled'].includes(doc.status)) {
-        await tell('confirmed', saved, request);
+        await tell('confirmed', saved);
       }
       return toAppointment(saved);
+    },
+  );
+
+  /** What the till needs to charge it: what it is in the stock, and its price. */
+  app.get(
+    '/appointments/:id/charge',
+    { schema: { params: IdParams, response: { 200: AppointmentChargeSchema } } },
+    async (request) => {
+      const doc = await find(request.params.id);
+      assertChargeable(doc);
+      const { services } = await loadSettings(c);
+      const productId = services.find((s) => s.id === doc.serviceId)?.productId;
+      if (!productId) {
+        throw new ApiError(
+          409,
+          'no_product',
+          'Ese servicio no dice qué es en la caja: elígelo en Citas / Servicios',
+        );
+      }
+      return {
+        id: doc._id.toHexString(),
+        name: doc.name,
+        serviceName: doc.serviceName ?? '',
+        priceCents: doc.priceCents ?? null,
+        productId,
+      };
     },
   );
 
@@ -343,6 +425,3 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.status(204).send();
   });
 };
-
-export const changedMeanwhile = () =>
-  new ApiError(409, 'changed', 'La cita ha cambiado mientras tanto: vuelve a abrirla');

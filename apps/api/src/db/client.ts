@@ -4,6 +4,7 @@ import { syncCatalog } from '../modules/expenses/catalog-sync';
 import { ensureIndexes } from './indexes';
 import type {
   AccountDoc,
+  AppointmentClientDoc,
   AppointmentDoc,
   AppointmentSettingsDoc,
   AuditEventDoc,
@@ -64,6 +65,7 @@ export function getCollections(db: Db, prefix = '') {
     restaurantSettings: data<RestaurantSettingsDoc>('restaurant_settings'),
     reservations: data<ReservationDoc>('reservations'),
     appointments: data<AppointmentDoc>('appointments'),
+    appointmentClients: data<AppointmentClientDoc>('appointment_clients'),
     appointmentSettings: data<AppointmentSettingsDoc>('appointment_settings'),
     users: db.collection<UserDoc>('users'),
     sessions: db.collection<SessionDoc>('sessions'),

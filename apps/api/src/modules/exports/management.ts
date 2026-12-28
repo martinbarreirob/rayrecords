@@ -108,6 +108,8 @@ export const managementExports: ExportProvider = {
             rowCount: acc.tickets,
           };
         }
+        default:
+          throw new Error(`Not a management block: ${id}`);
       }
     };
     const built = new Map<ExportBlockId, Promise<BlockTable>>();

@@ -148,6 +148,18 @@ export async function ensureIndexes(c: Collections): Promise<void> {
         partialFilterExpression: { token: { $exists: true } },
         name: 'token_unique',
       },
+      // The appointments of one client.
+      {
+        key: { phoneKey: 1 },
+        partialFilterExpression: { phoneKey: { $exists: true } },
+        name: 'phone_key',
+      },
+      // And of those who left only their email.
+      {
+        key: { email: 1 },
+        partialFilterExpression: { email: { $exists: true } },
+        name: 'email',
+      },
     ]),
 
     c.bookingPages.createIndexes([

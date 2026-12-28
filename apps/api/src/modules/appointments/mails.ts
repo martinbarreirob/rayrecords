@@ -1,35 +1,24 @@
-import { WEEKDAY_LABELS, weekdayIndex } from '@rayrecords/shared';
+import { setTimeout } from 'node:timers/promises';
+import { MONTH_NAMES, WEEKDAY_LABELS, bookingPath, weekdayIndex } from '@rayrecords/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Collections } from '../../db/client';
 import type { AppointmentDoc, BookingPageDoc } from '../../db/documents';
 import type { MailMessage, Mailer } from '../../mail/mailer';
 
 /** What happened to an appointment, as told to its client. */
-export type ClientEvent = 'received' | 'confirmed' | 'moved' | 'cancelled';
+export type ClientEvent = 'received' | 'confirmed' | 'moved' | 'cancelled' | 'reminder';
 /** What the business is told: only what a client did on their own. */
 export type BusinessEvent = 'booked' | 'cancelled';
 
-export type MailPage = Pick<BookingPageDoc, 'name' | 'address' | 'phone' | 'email' | 'slugs'>;
-
-const MONTHS = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-];
+export type MailPage = Pick<BookingPageDoc, 'name' | 'address' | 'phone' | 'email' | 'slugs'> & {
+  /** Of the public demo account, that never sends anything. */
+  demo: boolean;
+};
 
 /** «martes 12 de enero». */
 export function dayText(date: string): string {
   const [, month, day] = date.split('-').map(Number) as [number, number, number];
-  return `${WEEKDAY_LABELS[weekdayIndex(date)]!.toLowerCase()} ${day} de ${MONTHS[month - 1]}`;
+  return `${WEEKDAY_LABELS[weekdayIndex(date)]!.toLowerCase()} ${day} de ${MONTH_NAMES[month - 1]}`;
 }
 
 const escapeHtml = (text: string) =>
@@ -82,6 +71,10 @@ const CLIENT_TEXTS: Record<ClientEvent, { subject: string; intro: string }> = {
   confirmed: { subject: 'Tu cita está confirmada', intro: 'Te esperamos.' },
   moved: { subject: 'Tu cita ha cambiado', intro: 'Estos son los datos nuevos de tu cita.' },
   cancelled: { subject: 'Tu cita se ha cancelado', intro: 'Esta cita ya no está en la agenda.' },
+  reminder: {
+    subject: 'Recordatorio de tu cita de mañana',
+    intro: 'Si no puedes venir, cancélala cuanto antes para que otra persona aproveche la hora.',
+  },
 };
 
 export function clientMessage(
@@ -109,9 +102,17 @@ export function clientMessage(
       ...(event !== 'cancelled' &&
         slug &&
         doc.token && {
-          link: { label: 'Ver o cancelar la cita', url: `${publicUrl}/@${slug}/cita/${doc.token}` },
+          link: {
+            label: 'Ver o cancelar la cita',
+            url: publicUrl + bookingPath(slug, 'cita', doc.token),
+          },
         }),
-      foot: 'Recibes este mensaje porque se ha pedido una cita con esta dirección.',
+      foot: [
+        'Recibes este mensaje porque se ha pedido una cita con esta dirección.',
+        slug && `Qué se hace con tus datos: ${publicUrl}${bookingPath(slug, 'privacidad')}`,
+      ]
+        .filter(Boolean)
+        .join(' '),
     }),
   };
 }
@@ -146,12 +147,18 @@ export function businessMessage(
   };
 }
 
+/** Before trying a second time. */
+const RETRY_MS = 1000;
+
 /**
  * The emails of the appointments. They go out behind the answer, so a slow provider never keeps a
- * client waiting; one the client should have got and did not is marked on the appointment.
+ * client waiting, and one after another, since closing a few days may cancel dozens at once and the
+ * provider takes only so many a second. One the client should have got and did not is marked on the
+ * appointment.
  */
 export class AppointmentMails {
-  private readonly pending = new Set<Promise<void>>();
+  /** Ends when everything asked for so far has gone out. */
+  private queue = Promise.resolve();
 
   constructor(
     private readonly mailer: Mailer,
@@ -160,7 +167,7 @@ export class AppointmentMails {
   ) {}
 
   toClient(event: ClientEvent, doc: AppointmentDoc, page: MailPage, c: Collections): void {
-    if (!doc.email) return;
+    if (!doc.email || page.demo) return;
     const message = clientMessage(event, doc, page, this.publicUrl);
     this.run(async () => {
       const sent = await this.deliver({
@@ -176,7 +183,7 @@ export class AppointmentMails {
   }
 
   toBusiness(event: BusinessEvent, doc: AppointmentDoc, page: MailPage): void {
-    if (!page.email) return;
+    if (!page.email || page.demo) return;
     const message = businessMessage(event, doc, this.publicUrl);
     this.run(async () => {
       await this.deliver({
@@ -189,7 +196,11 @@ export class AppointmentMails {
 
   /** Once nothing is on its way (the shutdown, the tests). */
   async idle(): Promise<void> {
-    while (this.pending.size > 0) await Promise.all(this.pending);
+    let last;
+    do {
+      last = this.queue;
+      await last;
+    } while (last !== this.queue);
   }
 
   /** Two tries; whether it went out. */
@@ -199,7 +210,10 @@ export class AppointmentMails {
         await this.mailer.send(message);
         return true;
       } catch (error) {
-        if (attempt < 2) continue;
+        if (attempt < 2) {
+          await setTimeout(RETRY_MS);
+          continue;
+        }
         this.log.error({ err: error }, 'An appointment email could not be sent');
         return false;
       }
@@ -207,9 +221,8 @@ export class AppointmentMails {
   }
 
   private run(task: () => Promise<void>): void {
-    const promise = task()
-      .catch((error: unknown) => this.log.error({ err: error }, 'Appointment email failed'))
-      .finally(() => this.pending.delete(promise));
-    this.pending.add(promise);
+    this.queue = this.queue
+      .then(task)
+      .catch((error: unknown) => this.log.error({ err: error }, 'Appointment email failed'));
   }
 }

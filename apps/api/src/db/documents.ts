@@ -182,6 +182,8 @@ export type TicketDoc = Omit<
   voucherIssued?: { code: string; amountCents: number; expiresAt: Date | null };
   /** Only on a ticket that sold gift vouchers: each with the code of its voucher. */
   giftVouchers?: { code: string; amountCents: number; expiresAt: Date | null }[];
+  /** The appointment it charged; not in the API, it is there to undo and redo a void. */
+  appointmentId?: ObjectId;
   /** Only on a voided ticket: when it was voided. */
   voidedAt?: Date;
   /** Only on a rectifying invoice (series R): the ticket it corrects, with its issue date. */
@@ -433,13 +435,19 @@ export type RestaurantPlanDoc = Omit<Plan, 'id' | 'updatedAt'> & {
 export type RestaurantSettingsDoc = RestaurantSettings & { _id: 'settings'; updatedAt: Date };
 
 /** The settings of the appointments: a single document per user. */
-export type AppointmentSettingsDoc = AppointmentSettings & { _id: 'settings'; updatedAt: Date };
+/** Only what the business has saved; `loadSettings` fills in the rest. */
+export type AppointmentSettingsDoc = Partial<AppointmentSettings> & {
+  _id: 'settings';
+  /** Goes up with every change; missing until the first one. */
+  version?: number;
+  updatedAt: Date;
+};
 
 /**
  * An appointment or a blocked stretch of the agenda. `date` and `time` are the wall clock of the
  * business, like those of a reservation.
  */
-export type AppointmentDoc = Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'> & {
+export type AppointmentDoc = Omit<Appointment, 'id' | 'ticketId' | 'createdAt' | 'updatedAt'> & {
   _id: ObjectId;
   /** Whose agenda it is in; one professional for now (`DEFAULT_STAFF_ID`). */
   staffId: string;
@@ -456,9 +464,20 @@ export type AppointmentDoc = Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>
    * the link again, and it opens nothing but this very document.
    */
   token?: string;
+  /** The day it was reminded for: moved to another one, it is reminded again. */
+  remindedFor?: DateOnly;
+  ticketId?: ObjectId;
   createdAt: Date;
   updatedAt: Date;
 };
+
+/** What the business notes down about a client; everything else is in their appointments. */
+export interface AppointmentClientDoc {
+  /** `clientKey`: the phone or, without one, the email. */
+  _id: string;
+  note: string;
+  updatedAt: Date;
+}
 
 /** The public booking page of a user: shared data, found by its address without a session. */
 export interface BookingPageDoc {
@@ -472,6 +491,9 @@ export interface BookingPageDoc {
   address: string;
   phone: string;
   email: string;
+  /** Missing in a page saved before the privacy notice. */
+  legalName?: string;
+  taxId?: string;
   createdAt: Date;
   updatedAt: Date;
 }

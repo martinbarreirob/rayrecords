@@ -3,7 +3,9 @@ import {
   ExportFileQuerySchema,
   ExportPreviewQuerySchema,
   ExportPreviewSchema,
+  exportBlock,
   exportPlan,
+  type ExportBlockId,
   type ExportBlockPreview,
   type ExportCell,
   type ServiceId,
@@ -13,6 +15,7 @@ import { ObjectId } from 'mongodb';
 import { ApiError } from '../../http/errors';
 import { assertAccess } from '../auth/access';
 import { toBusiness } from '../business/routes';
+import { appointmentExports } from './appointments';
 import { managementExports } from './management';
 import { CONTENT_TYPES, exportStream } from './package';
 import type { ExportProvider } from './types';
@@ -23,16 +26,21 @@ const PREVIEW_ROWS = 8;
 /** The provider of each service that has something to export. */
 export const EXPORT_PROVIDERS: Partial<Record<ServiceId, ExportProvider>> = {
   management: managementExports,
+  appointments: appointmentExports,
 };
 
 /**
  * The export module, common to every service: a preview of what a selection holds, and the file
- * (or ZIP) itself, streamed. The route is reachable with any service that exports; the service
- * asked for must be one of the user's. See docs/EXPORTS.md.
+ * (or ZIP) itself, streamed. The route is reachable with any section that exports; the user must
+ * have the section of every block asked for. See docs/EXPORTS.md.
  */
 export const exportsRoutes: FastifyPluginAsyncZod = async (app) => {
-  const providerFor = (user: Parameters<typeof assertAccess>[0], service: ServiceId) => {
-    assertAccess(user, [service]);
+  const providerFor = (
+    user: Parameters<typeof assertAccess>[0],
+    service: ServiceId,
+    blocks: readonly ExportBlockId[],
+  ) => {
+    for (const id of blocks) assertAccess(user, [exportBlock(id).section]);
     const provider = EXPORT_PROVIDERS[service];
     if (!provider) throw new ApiError(404, 'not_found', 'Este servicio no tiene exportación');
     return provider;
@@ -43,7 +51,7 @@ export const exportsRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { querystring: ExportPreviewQuerySchema, response: { 200: ExportPreviewSchema } } },
     async (request) => {
       const { service, from, to, blocks, invoicesInSummary } = request.query;
-      const provider = providerFor(request.user!, service);
+      const provider = providerFor(request.user!, service, blocks);
       const session = await provider.open(app.data, {
         from,
         to,
@@ -75,7 +83,7 @@ export const exportsRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { querystring: ExportFileQuerySchema } },
     async (request, reply) => {
       const { service, from, to, blocks, formats, splitByMonth, invoicesInSummary } = request.query;
-      const provider = providerFor(request.user!, service);
+      const provider = providerFor(request.user!, service, blocks);
       const plan = exportPlan({ service, from, to, blocks, formats, splitByMonth });
       const user = await app.db.collections.users.findOne(
         { _id: new ObjectId(request.user!.id) },

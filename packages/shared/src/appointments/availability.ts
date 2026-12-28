@@ -1,12 +1,12 @@
 import type {
+  Appointment,
   AppointmentSettings,
-  AppointmentStatus,
   ScheduleException,
   TimeRange,
 } from '../schemas/appointments';
 import { DEFAULT_TIME_ZONE, addDays, instantIn, wallTimeIn, type DateOnly } from '../dates';
 import { fromMinutes, toMinutes } from '../restaurant/time';
-import { APPOINTMENT_STEP_MINUTES } from './constants';
+import { APPOINTMENT_STEP_MINUTES, LIVE_APPOINTMENT_STATUSES, MAX_EXCEPTIONS } from './constants';
 
 /** The free times of an agenda: pure logic over the opening hours and what is already taken. */
 
@@ -16,9 +16,35 @@ export interface Stay {
   end: number;
 }
 
-/** Whether an appointment takes its time (a cancelled one frees it, a missed one already used it). */
-export function takesTime(status: AppointmentStatus): boolean {
-  return status !== 'cancelled';
+/** Whether a time is on the five-minute grid the agenda works with. */
+export const isStepTime = (time: string): boolean =>
+  Number(time.slice(3)) % APPOINTMENT_STEP_MINUTES === 0;
+
+/** The step some minutes fall in. */
+export const floorToStep = (minutes: number): number =>
+  Math.floor(minutes / APPOINTMENT_STEP_MINUTES) * APPOINTMENT_STEP_MINUTES;
+
+/** What the clock of the business says: the day, and the minutes since midnight. */
+export interface Now {
+  date: DateOnly;
+  minutes: number;
+}
+
+/** Whether a time has not come yet. */
+export function isToCome(item: Pick<Appointment, 'date' | 'time'>, now: Now): boolean {
+  return item.date > now.date || (item.date === now.date && toMinutes(item.time) >= now.minutes);
+}
+
+/** Whether an appointment is still to happen: its time has not come and nobody cancelled it. */
+export function isAhead(
+  item: Pick<Appointment, 'kind' | 'status' | 'date' | 'time'>,
+  now: Now,
+): boolean {
+  return (
+    item.kind === 'appointment' &&
+    LIVE_APPOINTMENT_STATUSES.includes(item.status) &&
+    isToCome(item, now)
+  );
 }
 
 export function stayAt(time: string, minutes: number): Stay {
@@ -99,8 +125,7 @@ export function freeTimes(input: {
  */
 export function holdKeys(staffId: string, date: DateOnly, stay: Stay): string[] {
   const keys: string[] = [];
-  const first = stay.start - (stay.start % APPOINTMENT_STEP_MINUTES);
-  for (let t = first; t < stay.end; t += APPOINTMENT_STEP_MINUTES) {
+  for (let t = floorToStep(stay.start); t < stay.end; t += APPOINTMENT_STEP_MINUTES) {
     keys.push(`${staffId}|${date}|${t}`);
   }
   return keys;
@@ -142,6 +167,10 @@ export function scheduleProblems(
     const message = rangesProblem(ranges);
     if (message) problems.push({ path: `week.${i}`, message });
   });
+  if (settings.exceptions.length > MAX_EXCEPTIONS) {
+    const message = `Como mucho, ${MAX_EXCEPTIONS} días distintos`;
+    problems.push({ path: 'exceptions', message });
+  }
   settings.exceptions.forEach((e, i) => {
     const message =
       e.to < e.from
@@ -158,6 +187,12 @@ export function scheduleProblems(
   });
   return problems;
 }
+
+/** What tells one client from another: their phone or, without one, their email. */
+export const clientKey = (client: {
+  phone?: string | undefined;
+  email?: string | undefined;
+}): string | undefined => (client.phone ? phoneKey(client.phone) : client.email);
 
 /** A phone as its digits, without the Spanish prefix, so the ways of writing it compare equal. */
 export function phoneKey(phone: string): string {

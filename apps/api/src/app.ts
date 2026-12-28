@@ -32,6 +32,7 @@ import { salesRoutes } from './modules/sales/routes';
 import { vouchersRoutes } from './modules/vouchers/routes';
 import { appointmentsRoutes } from './modules/appointments/routes';
 import { bookRoutes } from './modules/appointments/public-routes';
+import { appointmentClientsRoutes } from './modules/appointments/client-routes';
 import { AppointmentMails } from './modules/appointments/mails';
 import { silentMailer, type Mailer } from './mail/mailer';
 import { cashRoutes } from './modules/cash/routes';
@@ -128,6 +129,7 @@ export async function buildApp({
       await api.register(businessRoutes);
       await api.register(restaurantRoutes);
       await api.register(appointmentsRoutes);
+      await api.register(appointmentClientsRoutes);
       await api.register(bookRoutes);
       await api.register(exportsRoutes);
     },

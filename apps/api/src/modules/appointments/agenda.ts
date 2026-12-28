@@ -1,11 +1,21 @@
+import { randomBytes } from 'node:crypto';
 import {
+  APPOINTMENT_COLORS,
   DEFAULT_APPOINTMENT_SETTINGS,
   DEFAULT_STAFF_ID,
+  DEFAULT_TIME_ZONE,
+  MAX_RANGE_DAYS,
+  addDays,
   holdKeys,
   overlaps,
+  scheduleProblems,
   stayAt,
+  wallTimeIn,
   type Appointment,
   type AppointmentSettings,
+  type AppointmentSettingsState,
+  type AppointmentStatus,
+  type Now,
   type Stay,
 } from '@rayrecords/shared';
 import type { ObjectId } from 'mongodb';
@@ -16,18 +26,99 @@ import { RETRY_ATTEMPTS, isDuplicateKey } from '../../http/mongo';
 
 /** What the private and the public routes share. `c` is always the data of one business. */
 
-export async function loadSettings(c: Collections): Promise<AppointmentSettings> {
-  const doc = await c.appointmentSettings.findOne({ _id: 'settings' });
-  if (!doc) return structuredClone(DEFAULT_APPOINTMENT_SETTINGS);
-  const { _id, updatedAt, ...settings } = doc;
-  return settings;
+export const newToken = () => randomBytes(32).toString('base64url');
+
+/** The clock of the businesses. */
+export const nowThere = (): Now => wallTimeIn(DEFAULT_TIME_ZONE, new Date());
+
+export function assertRange(from: string, to: string): void {
+  if (to < from || to > addDays(from, MAX_RANGE_DAYS)) {
+    throw new ApiError(400, 'bad_range', `Pide como mucho ${MAX_RANGE_DAYS} días`);
+  }
 }
 
+/** The settings as saved, over the suggested ones for what the business has not touched yet. */
+export async function loadSettings(c: Collections): Promise<AppointmentSettingsState> {
+  const doc = await c.appointmentSettings.findOne({ _id: 'settings' });
+  const { services, week, exceptions } = {
+    ...structuredClone(DEFAULT_APPOINTMENT_SETTINGS),
+    ...doc,
+  };
+  return {
+    // A service saved before they had a colour takes the one of its place.
+    services: services.map((s, i) => ({
+      ...s,
+      color: s.color ?? APPOINTMENT_COLORS[i % APPOINTMENT_COLORS.length]!,
+    })),
+    week,
+    exceptions,
+    // One by one: a rule added later is missing from the saved ones.
+    rules: { ...DEFAULT_APPOINTMENT_SETTINGS.rules, ...doc?.rules },
+    scheduled: doc?.week !== undefined,
+    version: doc?.version ?? 0,
+  };
+}
+
+/** How long the days that were different are kept; the agenda still shows them meanwhile. */
+const KEPT_EXCEPTION_DAYS = 365;
+
+/**
+ * Saves the parts `change` makes out of the settings there are. If they change meanwhile it starts
+ * again from the new ones; when the caller worked from a `known` version, it answers 409 instead.
+ */
+export async function saveSettings(
+  c: Collections,
+  change: (settings: AppointmentSettingsState) => Partial<AppointmentSettings>,
+  known?: number,
+): Promise<AppointmentSettingsState> {
+  for (let attempt = 1; ; attempt++) {
+    const current = await loadSettings(c);
+    const { version } = current;
+    if (known !== undefined && known !== version) throw settingsChanged();
+    const parts = change(current);
+    if (parts.exceptions) {
+      const oldest = addDays(nowThere().date, -KEPT_EXCEPTION_DAYS);
+      parts.exceptions = parts.exceptions.filter((e) => e.to >= oldest);
+    }
+    const problems = scheduleProblems({ ...current, ...parts });
+    if (problems.length > 0) {
+      throw new ApiError(400, 'settings_invalid', 'Hay datos que no encajan', problems);
+    }
+    try {
+      await c.appointmentSettings.updateOne(
+        { _id: 'settings', version: version > 0 ? version : { $exists: false } },
+        { $set: { ...parts, updatedAt: new Date() }, $inc: { version: 1 } },
+        { upsert: true },
+      );
+      return await loadSettings(c);
+    } catch (error) {
+      // Another version is there, so the upsert tried a second document.
+      if (!isDuplicateKey(error)) throw error;
+      if (known !== undefined || attempt === RETRY_ATTEMPTS) throw settingsChanged();
+    }
+  }
+}
+
+const settingsChanged = () =>
+  new ApiError(409, 'settings_changed', 'Los ajustes han cambiado mientras tanto');
+
 export function toAppointment(doc: AppointmentDoc): Appointment {
-  const { _id, staffId, holds, phoneKey, token, createdAt, updatedAt, ...rest } = doc;
+  const {
+    _id,
+    staffId,
+    holds,
+    phoneKey,
+    token,
+    remindedFor,
+    ticketId,
+    createdAt,
+    updatedAt,
+    ...rest
+  } = doc;
   return {
     ...rest,
     id: _id.toHexString(),
+    ...(ticketId && { ticketId: ticketId.toHexString() }),
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   };
@@ -98,4 +189,76 @@ export async function takeTime<T>(
       if (attempt === RETRY_ATTEMPTS) throw slotBusy();
     }
   }
+}
+
+/**
+ * Moves an appointment to any status, unless it has changed meanwhile. A cancelled one lets go of
+ * its time, and one that comes back takes it again, if still free.
+ */
+export async function changeStatus(
+  c: Collections,
+  doc: AppointmentDoc,
+  status: AppointmentStatus,
+  by: 'client' | 'business' = 'business',
+): Promise<AppointmentDoc> {
+  const cancels = status === 'cancelled';
+  const write = (holds?: string[]) =>
+    c.appointments.findOneAndUpdate(
+      { _id: doc._id, status: doc.status, updatedAt: doc.updatedAt },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+          ...(cancels && { cancelledBy: by }),
+          ...(holds && { holds }),
+        },
+        $unset: cancels ? { holds: '' } : { cancelledBy: '' },
+      },
+      { returnDocument: 'after' },
+    );
+  const saved =
+    doc.status === 'cancelled'
+      ? await takeTime(c, doc, { exclude: doc._id }, write)
+      : await write();
+  if (!saved) throw changedMeanwhile();
+  return saved;
+}
+
+export const changedMeanwhile = () =>
+  new ApiError(409, 'changed', 'La cita ha cambiado mientras tanto: vuelve a abrirla');
+
+/** Throws for an appointment the till cannot charge: a block, a cancelled one or one already paid. */
+export function assertChargeable(doc: AppointmentDoc): void {
+  if (doc.kind === 'block') throw new ApiError(400, 'is_block', 'Un bloqueo no se cobra');
+  if (doc.status === 'cancelled') {
+    throw new ApiError(409, 'cancelled', 'La cita está cancelada: recupérala primero');
+  }
+  if (doc.ticketId) throw new ApiError(409, 'charged', 'Esa cita ya está cobrada');
+}
+
+/**
+ * Notes on an appointment the ticket it was charged with, unless it has another; whoever pays was
+ * attended.
+ */
+export async function linkTicket(
+  c: Collections,
+  appointmentId: ObjectId,
+  ticketId: ObjectId,
+): Promise<void> {
+  await c.appointments.updateOne(
+    { _id: appointmentId, status: { $ne: 'cancelled' }, ticketId: { $exists: false } },
+    { $set: { ticketId, status: 'done', updatedAt: new Date() } },
+  );
+}
+
+/** Its ticket was voided: the appointment can be charged again. */
+export async function unlinkTicket(
+  c: Collections,
+  appointmentId: ObjectId,
+  ticketId: ObjectId,
+): Promise<void> {
+  await c.appointments.updateOne(
+    { _id: appointmentId, ticketId },
+    { $unset: { ticketId: '' }, $set: { updatedAt: new Date() } },
+  );
 }

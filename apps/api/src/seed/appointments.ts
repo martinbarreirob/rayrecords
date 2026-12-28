@@ -10,6 +10,7 @@ import {
   phoneKey,
   stayAt,
   todayIn,
+  type AppointmentSettings,
   type Stay,
 } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
@@ -30,6 +31,9 @@ const CLIENTS = [
   'Xoel Rivas',
 ];
 
+/** The same person always calls from the same phone, so the sample has regular clients. */
+const PHONES = CLIENTS.map((_, i) => `600 ${210 + i * 37} ${140 + i * 53}`);
+
 const PAST_DAYS = 10;
 const AHEAD_DAYS = 14;
 
@@ -38,12 +42,12 @@ const AHEAD_DAYS = 14;
  * weeks ahead with appointments that never overlap, and a lunch-hour block tomorrow or so.
  */
 export function buildAppointments(now: Date): {
-  settings: AppointmentSettingsDoc;
+  settings: AppointmentSettings & AppointmentSettingsDoc;
   appointments: AppointmentDoc[];
 } {
   const today = todayIn(DEFAULT_TIME_ZONE, now);
   const rng = createRng(77);
-  const settings: AppointmentSettingsDoc = {
+  const settings: AppointmentSettings & AppointmentSettingsDoc = {
     _id: 'settings',
     ...structuredClone(DEFAULT_APPOINTMENT_SETTINGS),
     services: [
@@ -55,6 +59,7 @@ export function buildAppointments(now: Date): {
         priceCents: 3500,
         fromPrice: true,
         online: true,
+        color: 'rose',
       },
     ],
     exceptions: [
@@ -91,7 +96,7 @@ export function buildAppointments(now: Date): {
       const stay = stayAt(time, service.minutes);
       busy.push(stay);
       const name = rng.pick(CLIENTS);
-      const phone = `600 ${rng.int(100, 999)} ${rng.int(100, 999)}`;
+      const phone = PHONES[CLIENTS.indexOf(name)]!;
       const createdAt = new Date(now.getTime() - rng.int(1, 6) * 86_400_000);
       const missed = rng.next() < 0.1;
       appointments.push({
@@ -143,6 +148,8 @@ export async function seedBookingPage(
     address: 'Rúa Nova 18, Santiago de Compostela',
     phone: '981 555 012',
     email: '',
+    legalName: 'Lúa Peluqueros, S. L.',
+    taxId: 'B00000000',
     createdAt: now,
     updatedAt: now,
   };
