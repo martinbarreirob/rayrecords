@@ -27,7 +27,7 @@ describe('ReviewPanel header', () => {
     expect(root.querySelector('#rv-title')?.textContent).toContain('Revisar movimientos');
     expect(root.querySelector('[role="progressbar"]')).toBeNull();
     expect(root.textContent).not.toContain('comercio');
-    expect(root.querySelector('.empty')?.textContent).toContain('Todo revisado');
+    expect(root.querySelector('.done')?.textContent).toContain('Todo revisado');
   });
 
   it('keeps the subtitle and the progress bar while loading', () => {

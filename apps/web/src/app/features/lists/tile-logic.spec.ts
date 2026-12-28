@@ -1,4 +1,4 @@
-import type { BoardColumn, CalendarEvent, Item } from '@rayrecords/shared';
+import type { BoardColumn, CalendarEvent, Item, ListTile } from '@rayrecords/shared';
 import { describe, expect, it } from 'vitest';
 import {
   boardCards,
@@ -8,6 +8,7 @@ import {
   previewRows,
   progressOf,
   progressText,
+  resolveTiles,
   tableFields,
   tableRowCount,
   tileIcon,
@@ -28,6 +29,35 @@ const item = (title: string, extra: Partial<Item> = {}): Item => ({
   ...extra,
 });
 const DONE = '2026-11-01T10:00:00.000Z';
+
+describe('resolveTiles', () => {
+  const tile = (id: string, w: 1 | 2 = 1, h: 1 | 2 = 1): ListTile => ({ id, w, h });
+
+  it('lays the lists out by itself while nothing is saved: two big ones, the calendar, the rest', () => {
+    expect(resolveTiles([], ['a', 'b', 'c', 'd'], 'ev')).toEqual([
+      tile('a', 2, 2),
+      tile('b', 2, 2),
+      tile('ev'),
+      tile('c'),
+      tile('d'),
+    ]);
+    expect(resolveTiles([], [], 'ev')).toEqual([tile('ev')]);
+  });
+
+  it('keeps the saved order and sizes, drops what is gone and adds new lists at the end', () => {
+    const saved = [tile('c', 2, 1), tile('gone', 2, 2), tile('ev', 1, 2), tile('a')];
+    expect(resolveTiles(saved, ['a', 'b', 'c'], 'ev')).toEqual([
+      tile('c', 2, 1),
+      tile('ev', 1, 2),
+      tile('a'),
+      tile('b'),
+    ]);
+  });
+
+  it('goes back to the automatic layout when nothing saved still exists', () => {
+    expect(resolveTiles([tile('gone', 2, 2)], ['a'], 'ev')).toEqual([tile('a', 2, 2), tile('ev')]);
+  });
+});
 
 describe('what fits in a tile', () => {
   it('previews more items the taller and the wider the tile is', () => {

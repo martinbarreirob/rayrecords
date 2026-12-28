@@ -12,20 +12,21 @@ import {
   DEFAULT_CATEGORY_COLOR,
   DEFAULT_CATEGORY_ICON,
   DEFAULT_CATEGORY_ICON_COLOR,
-  HEX_COLOR_RE,
-  CATEGORY_COLOR_PAIRS,
   type CategoryIcon,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
 import { DialogModule } from 'primeng/dialog';
 import type { Observable } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/errors';
+import { ColorPairs } from '../../core/ui/color-pairs';
+import { isPalettePair } from '../../core/ui/disc';
 import { Icon } from '../../core/ui/icon';
 import { prefersNativePickers } from '../../core/ui/native-pickers';
 import { ScrollFade } from '../../core/ui/scroll-fade';
 import { NoticeService } from '../../core/ui/notice.service';
 import { CategoryBadge } from './category-badge';
 import { ICON_LABELS, searchIcons } from './category-icons';
+import { dangerQuestion } from '../../core/ui/confirmations';
 
 /** A category as the manager needs it, whatever it belongs to (stock or expenses). */
 export interface ManagedCategory {
@@ -89,7 +90,7 @@ const NAME_ID = 'category-name';
  */
 @Component({
   selector: 'app-categories-dialog',
-  imports: [DialogModule, CategoryBadge, Icon, ScrollFade],
+  imports: [DialogModule, CategoryBadge, ColorPairs, Icon, ScrollFade],
   styleUrl: './categories-dialog.scss',
   template: `
     <p-dialog
@@ -102,7 +103,7 @@ const NAME_ID = 'category-name';
       [style]="{ width: createOnly() ? 'min(460px, 94vw)' : 'min(760px, 94vw)' }"
       [breakpoints]="{ '767px': '100vw' }"
       [appendTo]="appendTo()"
-      [styleClass]="createOnly() ? 'categories-dialog' : 'categories-dialog two-columns'"
+      [styleClass]="'categories-dialog fill-phone' + (createOnly() ? '' : ' two-columns')"
     >
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
@@ -120,16 +121,16 @@ const NAME_ID = 'category-name';
                     [attr.aria-pressed]="isSelected(category.id)"
                     (click)="select(category)"
                   >
-                    <app-category-badge [look]="shown(category)" />
+                    <app-category-badge [look]="shown(category)" size="md" />
                     <span class="who">
-                      <span class="name">{{ shown(category).name || 'Sin nombre' }}</span>
+                      <span class="name truncate">{{ shown(category).name || 'Sin nombre' }}</span>
                       <span class="count">{{ countLabel(category.id) }}</span>
                     </span>
                   </button>
                   @if (!category.locked) {
                     <button
                       type="button"
-                      class="btn ghost icon row-action"
+                      class="btn ghost icon sm"
                       [attr.aria-label]="'Renombrar la categoría ' + category.name"
                       title="Renombrar"
                       (click)="rename(category)"
@@ -138,7 +139,7 @@ const NAME_ID = 'category-name';
                     </button>
                     <button
                       type="button"
-                      class="btn ghost icon danger row-action"
+                      class="btn ghost icon sm danger"
                       [attr.aria-label]="'Eliminar la categoría ' + category.name"
                       title="Eliminar"
                       (click)="remove(category)"
@@ -185,70 +186,34 @@ const NAME_ID = 'category-name';
 
             <fieldset>
               <legend>Color</legend>
-              <div class="pairs">
-                @for (pair of pairs; track pair.color) {
-                  <button
-                    type="button"
-                    class="pair"
-                    [style.background-color]="pair.color"
-                    [style.color]="pair.iconColor"
-                    [attr.aria-label]="'Combinación ' + ($index + 1)"
-                    [attr.aria-pressed]="isPair(pair)"
-                    (click)="pickLook(pair)"
-                  >
-                    A
-                  </button>
-                }
-                <button
-                  type="button"
-                  class="pair custom-toggle"
-                  aria-label="Colores propios"
-                  title="Colores propios"
-                  aria-controls="category-custom-colors"
-                  [attr.aria-expanded]="customOpen()"
-                  [attr.aria-pressed]="isCustom()"
-                  (click)="customOpen.set(!customOpen())"
-                >
-                  <app-icon name="palette" />
-                </button>
-              </div>
-              <div id="category-custom-colors" class="custom" [hidden]="!customOpen()">
-                <label>
-                  <input
-                    #bg
-                    type="color"
-                    [value]="draft().color"
-                    (input)="previewColor('color', bg.value)"
-                    (change)="pickColor('color', bg.value)"
-                  />
-                  Fondo
-                </label>
-                <label>
-                  <input
-                    #fg
-                    type="color"
-                    [value]="draft().iconColor"
-                    (input)="previewColor('iconColor', fg.value)"
-                    (change)="pickColor('iconColor', fg.value)"
-                  />
-                  Icono
-                </label>
-              </div>
+              <app-color-pairs
+                [color]="draft().color"
+                (colorChange)="patch({ color: $event })"
+                [ink]="draft().iconColor"
+                (inkChange)="patch({ iconColor: $event })"
+                [(customOpen)]="customOpen"
+                customId="category-custom-colors"
+                inkLabel="Icono"
+                (picked)="pickLook({ color: draft().color, iconColor: draft().iconColor })"
+              />
             </fieldset>
 
             <fieldset>
               <legend>Icono</legend>
-              <label class="sr-only" for="category-icon-search">Buscar icono</label>
-              <input
-                #search
-                id="category-icon-search"
-                class="input"
-                type="search"
-                autocomplete="off"
-                placeholder="Buscar icono: bolso, reloj, regalo…"
-                [value]="query()"
-                (input)="query.set(search.value)"
-              />
+              <label class="search">
+                <app-icon name="search" />
+                <span class="sr-only">Buscar icono</span>
+                <input
+                  #search
+                  id="category-icon-search"
+                  class="input"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="Buscar icono: bolso, reloj, regalo…"
+                  [value]="query()"
+                  (input)="query.set(search.value)"
+                />
+              </label>
               <div class="icons" appScrollFade>
                 @for (icon of icons(); track icon) {
                   <button
@@ -267,7 +232,7 @@ const NAME_ID = 'category-name';
               </div>
             </fieldset>
 
-            <div class="foot">
+            <div class="dialog-foot">
               @if (creating()) {
                 @if (createOnly() || categories().length) {
                   <button type="button" class="btn" [disabled]="busy()" (click)="cancelCreate()">
@@ -316,7 +281,6 @@ export class CategoriesDialog {
   readonly changed = output<void>();
   readonly closed = output<void>();
 
-  protected readonly pairs = CATEGORY_COLOR_PAIRS;
   protected readonly labels = ICON_LABELS;
   protected readonly nameId = NAME_ID;
 
@@ -342,8 +306,6 @@ export class CategoriesDialog {
   /** The built-in category is in the editor: its name is fixed. */
   protected readonly nameLocked = computed(() => !this.creating() && !!this.selected()?.locked);
   protected readonly icons = computed(() => searchIcons(this.query()));
-  /** The colors on screen are not one of the suggested pairs. */
-  protected readonly isCustom = computed(() => !this.pairs.some((pair) => this.isPair(pair)));
 
   constructor() {
     // The selected row is brought into the list's sight: one just created arrives at its place in
@@ -380,11 +342,6 @@ export class CategoriesDialog {
     return this.isSelected(category.id) ? this.draft() : category;
   }
 
-  protected isPair(pair: { color: string; iconColor: string }): boolean {
-    const { color, iconColor } = this.draft();
-    return pair.color === color && pair.iconColor === iconColor;
-  }
-
   protected countLabel(id: string): string {
     return this.texts().count(this.counts().get(id) ?? 0);
   }
@@ -400,7 +357,7 @@ export class CategoriesDialog {
       color: category.color,
       iconColor: category.iconColor,
     });
-    this.customOpen.set(this.isCustom());
+    this.customOpen.set(!isPalettePair(category.color, category.iconColor));
   }
 
   protected select(category: ManagedCategory): void {
@@ -451,15 +408,6 @@ export class CategoriesDialog {
   protected pickLook(change: Partial<Pick<Draft, 'icon' | 'color' | 'iconColor'>>): void {
     this.patch(change);
     if (!this.creating()) this.save(change);
-  }
-
-  /** While the system picker is being dragged the badge follows, without saving every step. */
-  protected previewColor(key: 'color' | 'iconColor', value: string): void {
-    if (HEX_COLOR_RE.test(value)) this.patch({ [key]: value.toLowerCase() });
-  }
-
-  protected pickColor(key: 'color' | 'iconColor', value: string): void {
-    if (HEX_COLOR_RE.test(value)) this.pickLook({ [key]: value.toLowerCase() });
   }
 
   /** Leaving the name field saves it; an empty name goes back to the saved one. */
@@ -526,36 +474,35 @@ export class CategoriesDialog {
   protected remove(category: ManagedCategory): void {
     const count = this.counts().get(category.id) ?? 0;
     const affected = this.texts().deleteEffect(count);
-    this.confirmation.confirm({
-      header: 'Eliminar categoría',
-      message: `¿Eliminar «${category.name}»? ${affected}`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Eliminar',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () => {
-        this.error.set('');
-        this.busy.set(true);
-        this.ops()
-          .remove(category.id)
-          .subscribe({
-            next: () => {
-              this.busy.set(false);
-              // The editor moves on to another category, or to a new one if that was the last.
-              if (this.selectedId() === category.id) {
-                const next = this.categories().find(({ id }) => id !== category.id);
-                if (next) this.edit(next);
-                else this.startCreate();
-              }
-              this.notices.done(`Categoría «${category.name}» eliminada.`);
-              this.changed.emit();
-            },
-            error: (error: unknown) => {
-              this.busy.set(false);
-              this.error.set(apiErrorMessage(error));
-            },
-          });
-      },
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Eliminar categoría',
+        message: `¿Eliminar «${category.name}»? ${affected}`,
+        acceptLabel: 'Eliminar',
+        accept: () => {
+          this.error.set('');
+          this.busy.set(true);
+          this.ops()
+            .remove(category.id)
+            .subscribe({
+              next: () => {
+                this.busy.set(false);
+                // The editor moves on to another category, or to a new one if that was the last.
+                if (this.selectedId() === category.id) {
+                  const next = this.categories().find(({ id }) => id !== category.id);
+                  if (next) this.edit(next);
+                  else this.startCreate();
+                }
+                this.notices.done(`Categoría «${category.name}» eliminada.`);
+                this.changed.emit();
+              },
+              error: (error: unknown) => {
+                this.busy.set(false);
+                this.error.set(apiErrorMessage(error));
+              },
+            });
+        },
+      }),
+    );
   }
 }

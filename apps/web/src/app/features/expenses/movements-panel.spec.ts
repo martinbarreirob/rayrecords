@@ -60,7 +60,6 @@ describe('MovementsPanel', () => {
       accounts: () => of([{ id: ACCOUNT, name: 'Cuenta de prueba' } as AccountSummary]),
       categories: () => of(categories),
       transactions: () => of({ items: page, total: page.length }),
-      reviewQueue: () => of({ groups: [], usage: [], pendingTransactions: 24, pendingGroups: 5 }),
       setCategory: vi.fn((id: string, input: { category: string | null }) =>
         of({
           ...page.find((tx) => tx.id === id)!,
@@ -73,6 +72,7 @@ describe('MovementsPanel', () => {
       providers: [provideRouter([]), providePrimeNgTheme(), { provide: ApiClient, useValue: api }],
     });
     const fixture = TestBed.createComponent(MovementsPanel);
+    fixture.componentRef.setInput('uncategorised', 24);
     if (byDate) {
       (fixture.componentInstance as unknown as { byDate: WritableSignal<boolean> }).byDate.set(
         byDate,
@@ -179,13 +179,13 @@ describe('MovementsPanel', () => {
     expect(el(fixture).querySelector('.side .figures')).toBeNull();
   });
 
-  it('folds the figures behind a "Resumen" button that discloses them', async () => {
+  it('folds the figures behind a "Totales" button that discloses them', async () => {
     const { fixture } = setup();
     await settle(fixture);
     const root = el(fixture);
     const toggle = root.querySelector<HTMLButtonElement>('.topline .fig-toggle')!;
     const wrap = root.querySelector('.figures-wrap')!;
-    expect(text(toggle)).toBe('Resumen');
+    expect(text(toggle)).toBe('Totales');
     expect(toggle.getAttribute('aria-controls')).toBe(wrap.id);
     expect(wrap.querySelector('.figures')).not.toBeNull();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');

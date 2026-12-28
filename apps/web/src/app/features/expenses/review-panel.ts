@@ -72,7 +72,7 @@ interface Decision {
             aria-valuemax="100"
             [attr.aria-valuenow]="percent()"
           >
-            <span [style.width.%]="percent()"></span>
+            <span [style.transform]="'translateX(' + (percent() - 100) + '%)'"></span>
           </div>
         }
       </header>
@@ -85,7 +85,7 @@ interface Decision {
       }
 
       @if (!loaded() && !error()) {
-        <div class="card rv-card" aria-busy="true">
+        <div class="card rv-card skel-in" aria-busy="true">
           <p class="sr-only" role="status">Cargando movimientos pendientes…</p>
           <span class="skeleton ghost-amount" aria-hidden="true"></span>
           <span class="skeleton ghost-title" aria-hidden="true"></span>
@@ -113,9 +113,9 @@ interface Decision {
 
           <div class="rv-chips" role="group" aria-label="Categoría">
             @for (c of ordered(); track c.key; let i = $index) {
-              <button type="button" class="rv-chip" [title]="c.name" (click)="choose(c.key)">
+              <button type="button" class="btn rv-chip" [title]="c.name" (click)="choose(c.key)">
                 <app-category-badge [look]="c" />
-                <span class="chip-name">{{ c.name }}</span>
+                <span class="chip-name truncate">{{ c.name }}</span>
                 @if (shortcut(i); as key) {
                   <span class="kbd" aria-hidden="true">{{ key }}</span>
                 }
@@ -130,38 +130,35 @@ interface Decision {
           }
 
           <div class="rv-search">
-            <label for="rv-q" class="sr-only">Buscar otra categoría</label>
-            <input
-              #search
-              id="rv-q"
-              type="search"
-              class="input"
-              autocomplete="off"
-              placeholder="Otra categoría… (tecla C)"
-              [ngModel]="query()"
-              (ngModelChange)="query.set($event)"
-              (keydown.enter)="chooseFirstMatch($event)"
-              (keydown.escape)="clearSearch()"
-            />
+            <label class="search">
+              <app-icon name="search" />
+              <span class="sr-only">Buscar otra categoría</span>
+              <input
+                #search
+                type="search"
+                class="input"
+                autocomplete="off"
+                placeholder="Otra categoría… (tecla C)"
+                [ngModel]="query()"
+                (ngModelChange)="query.set($event)"
+                (keydown.enter)="chooseFirstMatch($event)"
+                (keydown.escape)="clearSearch()"
+              />
+            </label>
             @if (matches().length) {
               <ul class="rv-matches" role="listbox" aria-label="Categorías encontradas">
-                @for (c of matches(); track c.key; let i = $index) {
+                @for (c of matches(); track c.key) {
                   <li>
-                    <button
-                      type="button"
-                      class="rv-match"
-                      [class.is-first]="i === 0"
-                      (click)="choose(c.key)"
-                    >
+                    <button type="button" class="btn rv-chip" (click)="choose(c.key)">
                       <app-category-badge [look]="c" />
-                      {{ c.name }}
+                      <span class="chip-name truncate">{{ c.name }}</span>
                     </button>
                   </li>
                 }
               </ul>
             }
             @if (newCategory(); as created) {
-              <button type="button" class="rv-match rv-create" (click)="createAndChoose(created)">
+              <button type="button" class="btn rv-create" (click)="createAndChoose(created)">
                 <app-icon name="plus" />
                 Crear categoría «{{ created.name }}» y usarla
                 <span class="kbd" aria-hidden="true">Intro</span>
@@ -187,7 +184,7 @@ interface Decision {
           </footer>
         </article>
       } @else if (loaded()) {
-        <div class="card empty" role="status">
+        <div class="card done" role="status">
           <p><strong>Todo revisado.</strong> No queda nada pendiente.</p>
           @if (history().length) {
             <button type="button" class="btn ghost" (click)="undo()">

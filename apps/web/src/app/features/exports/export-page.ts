@@ -89,28 +89,31 @@ import {
           </div>
         </div>
 
-        @if (choice().periodKind === 'range') {
-          <div class="range">
-            <div class="field">
-              <label for="export-from">Desde</label>
-              <app-date-field
-                inputId="export-from"
-                [value]="from()"
-                [max]="today"
-                (valueChange)="from.set($event)"
-              />
+        @defer (when choice().periodKind === 'range'; prefetch on idle) {
+          @if (choice().periodKind === 'range') {
+            <div class="range">
+              <div class="field">
+                <label for="export-from">Desde</label>
+                <app-date-field
+                  inputId="export-from"
+                  [value]="from()"
+                  [max]="today"
+                  (valueChange)="from.set($event)"
+                />
+              </div>
+              <div class="field">
+                <label for="export-to">Hasta</label>
+                <app-date-field
+                  inputId="export-to"
+                  [value]="to()"
+                  [max]="today"
+                  (valueChange)="to.set($event)"
+                />
+              </div>
             </div>
-            <div class="field">
-              <label for="export-to">Hasta</label>
-              <app-date-field
-                inputId="export-to"
-                [value]="to()"
-                [max]="today"
-                (valueChange)="to.set($event)"
-              />
-            </div>
-          </div>
-        } @else {
+          }
+        }
+        @if (choice().periodKind !== 'range') {
           <div class="field">
             <span id="export-which">{{ pickLabel() }}</span>
             <p-select
@@ -128,36 +131,38 @@ import {
 
         <fieldset class="kinds">
           <legend>Qué incluir</legend>
-          @for (block of blocks(); track block.id) {
-            <div class="kind-row">
-              <label class="kind">
-                <input
-                  type="checkbox"
-                  [checked]="choice().blocks.includes(block.id)"
-                  (change)="toggleBlock(block.id, $any($event.target).checked)"
-                />
-                <span>
-                  <strong>{{ block.label }}</strong>
-                  <small>{{ block.hint }}</small>
-                </span>
-              </label>
-              @if (
-                block.options?.includes('invoicesInSummary') && choice().blocks.includes(block.id)
-              ) {
-                <label class="option">
+          <div class="kind-list">
+            @for (block of blocks(); track block.id) {
+              <div>
+                <label class="kind">
                   <input
                     type="checkbox"
-                    [checked]="choice().invoicesInSummary"
-                    (change)="update({ invoicesInSummary: $any($event.target).checked })"
+                    [checked]="choice().blocks.includes(block.id)"
+                    (change)="toggleBlock(block.id, $any($event.target).checked)"
                   />
                   <span>
-                    {{ invoicesOption.label }}
-                    <small>{{ invoicesOption.hint }}</small>
+                    <strong>{{ block.label }}</strong>
+                    <small>{{ block.hint }}</small>
                   </span>
                 </label>
-              }
-            </div>
-          }
+                @if (
+                  block.options?.includes('invoicesInSummary') && choice().blocks.includes(block.id)
+                ) {
+                  <label class="option">
+                    <input
+                      type="checkbox"
+                      [checked]="choice().invoicesInSummary"
+                      (change)="update({ invoicesInSummary: $any($event.target).checked })"
+                    />
+                    <span>
+                      <strong>{{ invoicesOption.label }}</strong>
+                      <small>{{ invoicesOption.hint }}</small>
+                    </span>
+                  </label>
+                }
+              </div>
+            }
+          </div>
         </fieldset>
 
         <div class="field">
@@ -187,7 +192,7 @@ import {
       </section>
 
       <section class="card preview" aria-labelledby="preview-title" [attr.aria-busy]="loading()">
-        <header class="preview-head">
+        <header class="row preview-head">
           <h2 id="preview-title">Vista previa</h2>
           <span class="muted">{{ label() }}</span>
         </header>
@@ -206,7 +211,11 @@ import {
             <ul class="checks">
               @for (check of p.checks; track check.label) {
                 <li>
-                  <span class="dot" [class.ok]="check.ok" aria-hidden="true"></span>
+                  <span
+                    class="state-dot"
+                    [class]="check.ok ? 'success' : 'warning'"
+                    aria-hidden="true"
+                  ></span>
                   <span>
                     <strong>{{ check.ok ? 'Correcto' : 'Revisar' }} · {{ check.label }}.</strong>
                     {{ check.detail }}
@@ -245,7 +254,7 @@ import {
                       }
                       @if (block.rowCount > block.rows.length) {
                         <tr>
-                          <td class="more" [attr.colspan]="block.columns.length">
+                          <td class="more muted" [attr.colspan]="block.columns.length">
                             … {{ block.rowCount - block.rows.length }} filas más
                           </td>
                         </tr>
@@ -283,11 +292,11 @@ import {
           <p class="empty">{{ message }}</p>
         }
 
-        <footer class="preview-foot">
+        <footer class="row preview-foot">
           <span class="muted num">{{ fileName() }}</span>
           <button
             type="button"
-            class="btn primary"
+            class="btn primary lg"
             [disabled]="!canDownload() || downloading()"
             (click)="download()"
           >

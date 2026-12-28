@@ -46,9 +46,9 @@ describe('Expenses: loading states', () => {
       const fixture = mount(MovementsPanel, { transactions: () => page });
       await settle(fixture);
 
-      expect(q(fixture, 'tr.mv-row.skel-in').length).toBeGreaterThanOrEqual(6);
+      expect(q(fixture, 'tr.mv-row.ghost-row').length).toBeGreaterThanOrEqual(6);
       // The totals card and the category list show their ghosts, not zeros.
-      expect(q(fixture, '.figures .skel-in').length).toBe(1);
+      expect(q(fixture, '.figures.skel-in').length).toBe(1);
       expect(q(fixture, '.fig-value').length).toBe(0);
       expect(q(fixture, '.sections.skel-in').length).toBe(1);
       expect(q(fixture, '.sections [aria-pressed]').length).toBe(0);

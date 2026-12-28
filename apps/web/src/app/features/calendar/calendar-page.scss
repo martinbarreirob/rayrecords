@@ -5,25 +5,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 /* Right-hand column: the Mes / Agenda control above the day detail (or alone in the agenda). */
 .side {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--gap);
   min-width: 0;
-}
-
-.view-switch {
-  display: flex;
-  width: 100%;
-  box-sizing: border-box;
-
-  > button {
-    flex: 1 1 0;
-  }
 }
 
 .alert {
@@ -31,34 +21,32 @@
 }
 
 /* Create form */
-.add {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 168px 120px auto;
-  align-items: end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-5);
-}
-
-.add .field > label {
-  color: var(--muted);
-}
-
-.add .actions {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-}
-
 /* Month: grid + day detail */
 .month-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   align-items: start;
-  gap: var(--space-5);
+  gap: var(--gap);
 }
 
+/*
+ * The weekday names over one card, the plate drawn under the weeks. The table is transparent on it,
+ * so the tint of the selected day goes between the plate and what the day holds.
+ */
 .grid-card {
-  padding: 0;
-  overflow: hidden;
+  --week-head: 32px;
+
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: var(--week-head) 0 0;
+    z-index: -2;
+    border-radius: var(--radius-container);
+    background: var(--surface);
+  }
 }
 
 .grid {
@@ -69,11 +57,10 @@
 }
 
 .grid th {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-2);
+  height: var(--week-head);
+  padding: 0 14px var(--space-2);
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
   text-align: left;
 }
@@ -81,52 +68,76 @@
 .grid td {
   position: relative;
   height: 116px;
-  padding: var(--space-2);
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  padding: 6px;
   vertical-align: top;
 }
 
-.grid td:last-child {
-  border-right: 0;
-}
-
-.grid tr:last-child td {
-  border-bottom: 0;
+.grid tr + tr td {
+  border-top: 1px solid var(--line);
 }
 
 .grid td.outside {
-  background: var(--bg);
+  background: color-mix(in srgb, var(--well) 50%, transparent);
 }
 
-.grid-card {
-  position: relative;
+.grid tbody tr:first-child td:first-child {
+  border-top-left-radius: var(--radius-container);
+}
+
+.grid tbody tr:first-child td:last-child {
+  border-top-right-radius: var(--radius-container);
+}
+
+.grid tbody tr:last-child td:first-child {
+  border-bottom-left-radius: var(--radius-container);
+}
+
+.grid tbody tr:last-child td:last-child {
+  border-bottom-right-radius: var(--radius-container);
 }
 
 /*
- * The outline of the selected day: one box that glides between cells (left, top, width and height
- * are set from the selected cell). It does not take pointer events, and it only animates after its
- * first placement.
+ * The selected day: one tinted plate that glides between cells (its place and size are set from the
+ * selected cell), under what they hold. It only animates after its first placement.
  */
 .cursor {
+  --inset: 4px;
+  --corner: calc(var(--radius-container) - var(--inset));
+
   position: absolute;
-  /* Over the band at the foot of the cell, which sits above the day button. */
-  z-index: 2;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  top: 0;
+  left: 0;
+  z-index: -1;
   pointer-events: none;
 
-  &.ready {
-    transition:
-      left 0.18s cubic-bezier(0.2, 0, 0, 1),
-      top 0.18s cubic-bezier(0.2, 0, 0, 1),
-      width 0.18s cubic-bezier(0.2, 0, 0, 1),
-      height 0.18s cubic-bezier(0.2, 0, 0, 1);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: var(--inset);
+    border-radius: 18px;
+    background: var(--accent-soft);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    transition: none !important;
+  &.ready {
+    transition: transform var(--motion) var(--ease);
   }
+}
+
+/* In a corner of the card it follows the curve of the card. */
+.grid-card:has(tbody tr:first-child td:first-child.selected) .cursor::before {
+  border-top-left-radius: var(--corner);
+}
+
+.grid-card:has(tbody tr:first-child td:last-child.selected) .cursor::before {
+  border-top-right-radius: var(--corner);
+}
+
+.grid-card:has(tbody tr:last-child td:first-child.selected) .cursor::before {
+  border-bottom-left-radius: var(--corner);
+}
+
+.grid-card:has(tbody tr:last-child td:last-child.selected) .cursor::before {
+  border-bottom-right-radius: var(--corner);
 }
 
 /* The number button covers the whole cell: it can be pressed anywhere and with the keyboard. */
@@ -150,7 +161,9 @@
 }
 
 .day:focus-visible::after {
-  outline: 2px solid var(--accent);
+  inset: 4px;
+  border-radius: 18px;
+  outline: 2px solid var(--accent-text);
   outline-offset: -2px;
 }
 
@@ -158,29 +171,41 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 26px;
-  border-radius: var(--radius-pill);
-  font-size: var(--text-sm);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 @media (hover: hover) {
-  .grid td:hover {
-    background: var(--row-hover);
+  .grid td:not(.selected):hover {
+    background: color-mix(in srgb, var(--surface-2) 55%, transparent);
   }
 }
 
 td.outside .num {
   color: var(--muted);
-  opacity: 0.6;
 }
 
 td.today .num {
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* The colour of an entry is that of its dot, in its pill and, on a phone, alone under the number. */
+.entry,
+.dots i {
+  --dot: var(--accent-text);
+
+  &.overdue {
+    --dot: var(--danger-solid);
+  }
+
+  &.done {
+    --dot: var(--line-strong);
+  }
 }
 
 .dots {
@@ -188,80 +213,91 @@ td.today .num {
   justify-content: center;
   gap: 3px;
   min-height: 5px;
-  margin-top: 3px;
+  margin-top: 1px;
 }
 
 .dots i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--dot);
 }
 
-.dots i:nth-child(n + 4) {
-  display: none;
-}
-
-.dots i.overdue {
-  background: var(--danger);
-}
-
-.dots i.done {
-  background: var(--line-strong);
-}
-
+/*
+ * The first entry of the day in a pill at the foot of the cell and, next to it, how many more there
+ * are. They sit over the cell, so they do not count for its height: a short window shrinks the weeks
+ * instead of pushing the page down, and the day panel lists everything. The cell is the click
+ * target: they let clicks through to it, and keep their tooltips.
+ */
 .chips {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-td.outside .chips {
-  opacity: 0.55;
-}
-
-.entry {
-  /* Above the day button's overlay, so the pointer reaches the chip (its tooltip); a click on it
-     still selects the day (see the template). */
-  position: relative;
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
   z-index: 1;
   display: flex;
   gap: var(--space-1);
-  min-width: 0;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  font-size: var(--text-xs);
-  line-height: 1.4;
-  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
 }
 
-.entry .t {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.time {
+.entry,
+.extra {
+  display: flex;
   flex: none;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  pointer-events: auto;
+}
+
+.entry {
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dot);
+  }
+
+  &.overdue {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  &.done {
+    color: var(--muted);
+  }
+
+  .t {
+    min-width: 0;
+  }
+}
+
+/* An entry of another month is quieter by its colour, never faded: it still has to be read. */
+td.outside .entry:not(.overdue) {
+  color: var(--muted);
+}
+
+/* On the tint of the selected day, one step more of it. */
+.selected :is(.entry:not(.overdue), .extra) {
+  background: color-mix(in srgb, var(--accent-text) 18%, var(--accent-soft));
+}
+
+.extra {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.entry.overdue {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.entry.overdue .time {
-  color: inherit;
-}
-
-.entry.done {
-  opacity: 0.5;
+  font-weight: 600;
 }
 
 .entry.done .t,
@@ -269,46 +305,35 @@ td.outside .chips {
   text-decoration: line-through;
 }
 
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Day detail */
+/* Its blocks come closer to the edge than its text, so their corners follow the ones of the card. */
 .day-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  padding: 12px;
 }
 
 .day-body {
   min-height: 0;
-}
 
-/* The whole card slides in when the selected day changes (see slideDirection). */
-.day-panel.slide-down {
-  animation: day-slide-down 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-}
+  > .rows {
+    padding: 0 var(--space-2);
+  }
 
-.day-panel.slide-up {
-  animation: day-slide-up 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Transform and opacity only: nothing moves the layout. */
-@keyframes day-slide-down {
-  from {
-    opacity: 0;
-    transform: translateY(-48px) scale(0.96);
+  > .empty {
+    padding-block: 56px;
+    border-radius: var(--radius-md);
   }
 }
 
-@keyframes day-slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(48px) scale(0.96);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .day-panel.slide-down,
-  .day-panel.slide-up {
-    animation: none;
-  }
+/* The whole card slides in when the selected day changes, from the side it says (`--from-y`). */
+.day-panel.slide {
+  animation: rise-in var(--motion-slow) var(--ease);
 }
 
 .day-head {
@@ -316,12 +341,12 @@ td.outside .chips {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
 }
 
+/* It takes the whole width of the day panel. */
 .add-here {
-  /* The button takes the whole width of the day panel. */
   align-self: stretch;
-  justify-content: center;
 }
 
 /* Item rows (day detail and agenda) */
@@ -348,6 +373,7 @@ td.outside .chips {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -361,7 +387,6 @@ td.outside .chips {
 }
 
 .row-entry .line {
-  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -374,8 +399,8 @@ td.outside .chips {
   line-clamp: 2;
 }
 
-.row-entry.done {
-  opacity: 0.6;
+.row-entry.done .line {
+  color: var(--muted);
 }
 
 .list-link {
@@ -393,54 +418,36 @@ td.outside .chips {
   font-size: var(--text-sm);
 }
 
+/* Round, as in the notes. */
 .check {
-  position: relative;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  border: 1.5px solid var(--muted);
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: transparent;
-  appearance: none;
-  cursor: pointer;
-}
 
-.check::before {
-  content: '';
-  position: absolute;
-  inset: -13px;
-}
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
 
-.check:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.check:checked::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 5px;
-  width: 4px;
-  height: 8px;
-  border: solid var(--on-accent);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+  &:checked::after {
+    top: 5px;
+    left: 4.6px;
+  }
 }
 
 /* Agenda */
 .agenda {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--gap);
   max-width: 760px;
 }
 
 .agenda-day {
   display: flex;
-  gap: var(--space-5);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-4);
+  padding: var(--space-3) var(--card-pad);
 }
 
 .agenda-date {
@@ -454,29 +461,29 @@ td.outside .chips {
 }
 
 .agenda-date .wd {
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--text-sm);
 }
 
 .agenda-date .dn {
   color: var(--text);
   font-size: var(--text-xl);
   font-weight: 600;
-  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  line-height: 40px;
 }
 
-.agenda-day.today {
-  border-color: var(--accent);
-}
-
-.agenda-day.today .dn,
-.agenda-day.today .wd {
-  color: var(--accent);
+.agenda-day.today .dn {
+  width: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-lg);
+  text-align: center;
 }
 
 .agenda-body {
   flex: 1;
+  align-self: center;
   min-width: 0;
 }
 
@@ -497,7 +504,6 @@ td.outside .chips {
     width: 100%;
     min-height: 0;
     padding-bottom: var(--space-4);
-    box-sizing: border-box;
   }
 
   .page > :not(.month-layout) {
@@ -531,66 +537,6 @@ td.outside .chips {
     height: auto;
   }
 
-  /*
-   * The chips do not count for the row height (they sit over the cell, clipped), so a short
-   * window shrinks the weeks instead of pushing the page down. The day panel lists everything.
-   */
-  /*
-   * The foot of the cell is one grey band, edge to edge and square: the first entry of the day and,
-   * after a hairline, how many more there are. Overdue turns the band red, done fades it. The cell
-   * is the click target: the band lets clicks through to it, and keeps its tooltips.
-   */
-  .chips {
-    pointer-events: none;
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    flex-direction: row;
-    align-items: stretch;
-    gap: 0;
-    margin: 0;
-    background: var(--surface-2);
-  }
-
-  .chips.overdue {
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
-
-  .chips .entry {
-    flex: 1 1 auto;
-    padding: 6px var(--space-2);
-    border-radius: 0;
-    background: none;
-    color: inherit;
-    pointer-events: auto;
-  }
-
-  .chips.done .entry {
-    opacity: 0.6;
-  }
-
-  /* How many more entries the day has than the one shown in its cell. */
-  .chips .extra {
-    display: flex;
-    flex: none;
-    align-items: center;
-    padding: 0 var(--space-2);
-    border-left: 1px solid var(--line-strong);
-    color: var(--muted);
-    font-size: var(--text-xs);
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    line-height: 1.4;
-    pointer-events: auto;
-  }
-
-  .chips.overdue .extra {
-    border-left-color: color-mix(in srgb, var(--danger) 35%, transparent);
-    color: var(--danger);
-  }
-
   .side {
     min-height: 0;
   }
@@ -618,15 +564,14 @@ td.outside .chips {
 
   .agenda {
     @include fit.scroll-region;
-    /* Room for the focus ring and the card borders, which the scroll box would clip. */
-    padding: 2px;
+    border-radius: var(--radius-container);
   }
 }
 
 /* A desktop gives the day card a wider column. */
 @include bp.from(desktop) {
   .month-layout {
-    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-columns: minmax(0, 1fr) 360px;
   }
 }
 
@@ -663,37 +608,49 @@ td.outside .chips {
   .agenda {
     max-width: none;
   }
+}
 
-  .add {
-    grid-template-columns: minmax(0, 1fr) 1fr;
-  }
+/* A tablet on its side: the weeks are too short for a pill under the number, so they get the dots. */
+@include bp.between(tablet, laptop) {
+  @include bp.short(920px) {
+    .chips {
+      display: none;
+    }
 
-  .add .title-field,
-  .add .actions {
-    grid-column: 1 / -1;
+    .dots {
+      display: flex;
+      width: 32px;
+    }
+
+    .month-layout {
+      --day-panel-min: 12rem;
+    }
+
+    .day-body > .empty {
+      padding-block: var(--space-5);
+    }
   }
 }
 
 @include bp.below(tablet) {
   /* Compact grid: only the number and up to three dots; the detail goes in the day panel. */
   .grid th {
-    padding: var(--space-2) 0;
+    padding-inline: 0;
     text-align: center;
   }
 
   .grid td {
     height: 58px;
-    padding: 2px 0;
+    padding: 3px 0;
     text-align: center;
+  }
+
+  .cursor {
+    --inset: 2px;
   }
 
   .day {
     width: 100%;
-  }
-
-  .num {
-    min-width: 30px;
-    height: 30px;
   }
 
   .chips {
@@ -719,24 +676,10 @@ td.outside .chips {
     width: auto;
     min-width: 0;
   }
+
   app-add-button {
     order: 2;
     margin-left: auto;
-  }
-
-  .tools .btn {
-    min-height: var(--touch-target);
-  }
-
-  .view-switch > button {
-    min-height: calc(var(--touch-target) - 6px);
-    padding: 0 var(--space-3);
-  }
-
-  .add .btn,
-  .add .input,
-  .add-here {
-    min-height: var(--touch-target);
   }
 
   .agenda-day {
@@ -746,11 +689,5 @@ td.outside .chips {
 
   .row-entry {
     padding: var(--space-3) 0;
-  }
-
-  /* A touch-sized options button, and the whole text of the row opens the editor too. */
-  .row-entry .row-menu {
-    width: var(--touch-target);
-    min-height: var(--touch-target);
   }
 }

@@ -4,10 +4,10 @@ import {
   type CaptureResult,
   type List,
 } from '@rayrecords/shared';
+import { formatCents } from '../../core/format';
 import { normalize } from '../../core/palette/palette-logic';
 import { closestPrefix, listLikePrefix, type PrefixOption } from './capture-prefix';
 
-const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 const DAY = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 
 /** Destination of what goes to no list: a card on the Notas canvas. */
@@ -16,11 +16,6 @@ export const NOTE_DESTINATION = 'Nota suelta en el lienzo';
 /** The list with that alias (ignoring case and accents), if the lists have already loaded. */
 function listOf(alias: string, lists: readonly List[] | null): List | undefined {
   return lists?.find((list) => list.captureAlias === alias);
-}
-
-/** Name of the target list by its alias; while the lists have not loaded, the alias itself. */
-function listNameOf(result: CaptureItem, lists: readonly List[] | null): string {
-  return listOf(result.list, lists)?.name ?? result.list;
 }
 
 /** A piece of data the parser recognized in the text. */
@@ -38,7 +33,7 @@ function itemExtras(result: CaptureItem, formatDate: (date: string) => string): 
   }
   if (result.category) extras.push({ kind: 'category', text: `@${result.category}` });
   if (result.priceCents !== undefined) {
-    extras.push({ kind: 'price', text: euros.format(result.priceCents / 100) });
+    extras.push({ kind: 'price', text: formatCents(result.priceCents) });
   }
   if (result.url) extras.push({ kind: 'url', text: 'con enlace' });
   return extras;
@@ -53,7 +48,7 @@ export function describeCapture(result: CaptureResult, lists: readonly List[] | 
       return 'Nota nueva';
     case 'item':
       return [
-        `${listNameOf(result, lists)}: ${result.title}`,
+        `${listOf(result.list, lists)?.name ?? result.list}: ${result.title}`,
         ...itemExtras(result, (date) => date).map((extra) => extra.text),
       ].join(' · ');
   }
@@ -81,7 +76,12 @@ export interface CapturePreview {
 export interface PreviewContext {
   text: string;
   prefixes: readonly PrefixOption[];
+  /** `false` when the user has no notes: what names no list cannot be saved. */
+  notes?: boolean;
 }
+
+/** What to do when there are no notes to keep a capture that names no list (the server's rule). */
+export const LIST_REQUIRED = 'Empieza por una de tus listas, por ejemplo «compra: leche».';
 
 /** "2026-11-04" to "4 nov". */
 export function friendlyDate(date: string): string {
@@ -115,6 +115,22 @@ function emptyTitleTarget(
 }
 
 export function previewCapture(
+  result: CaptureResult,
+  lists: readonly List[] | null,
+  context?: PreviewContext,
+): CapturePreview | null {
+  const preview = destinationOf(result, lists, context);
+  if (preview?.target !== 'note' || context?.notes !== false) return preview;
+  return {
+    ...preview,
+    target: 'none',
+    destination: 'Falta la lista',
+    notice: LIST_REQUIRED,
+    incomplete: true,
+  };
+}
+
+function destinationOf(
   result: CaptureResult,
   lists: readonly List[] | null,
   context?: PreviewContext,

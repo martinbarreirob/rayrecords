@@ -4,6 +4,7 @@ import type { Product } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import { signIn } from '../../core/auth/sign-in.testing';
 import { StockSearchService } from '../../core/stock-search/stock-search.service';
 import { CartStore } from '../management/sales/cart.store';
 import { StockSearchDialog } from './stock-search-dialog';
@@ -35,6 +36,7 @@ describe('StockSearchDialog', () => {
     const router = TestBed.inject(Router);
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    signIn();
     const fixture = TestBed.createComponent(StockSearchDialog);
     fixture.detectChanges();
     return {
@@ -109,6 +111,19 @@ describe('StockSearchDialog', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(el(fixture).querySelector('.status')?.textContent).not.toContain('no tiene unidades');
+  });
+
+  it('has no row to add a product for who only sells', () => {
+    const { fixture, service, navigate } = setup();
+    signIn({ sections: ['management.sales'] });
+    service.show();
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('.row.add')).toBeNull();
+    // Up from the first row wraps to the last product.
+    key('ArrowUp');
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('.row.active')?.textContent).toContain('Tuerca');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('opens the new product form from the last row', () => {

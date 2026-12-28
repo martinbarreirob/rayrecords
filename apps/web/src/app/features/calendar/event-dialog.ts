@@ -1,83 +1,95 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import type { CalendarEntry } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
+import { CardModal } from '../../core/ui/card-modal';
 import { DateField } from '../../core/ui/date-field';
 import { TimeField } from '../../core/ui/time-field';
 import { NoticeService } from '../../core/ui/notice.service';
 
 /**
- * Creates an event of the calendar or edits one: its title, date and time. With no `event` it
- * creates (the date starts at `defaultDate`). It saves on its own and notifies with `saved` (the
- * date, so the screen can show the day where the event ended up).
+ * Creates an event of the calendar or edits one: its title, date and time. A modal, and on a phone a
+ * sheet from the bottom. With no `event` it
+ * creates (the date starts at `defaultDate`). It saves and closes on its own, and notifies
+ * with `saved` (the date, so the screen can show the day where the event ended up).
  */
 @Component({
   selector: 'app-event-dialog',
-  imports: [DialogModule, FormsModule, DateField, TimeField],
+  imports: [CardModal, DateField, TimeField],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
+    app-card-modal {
+      --modal-width: 480px;
+    }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3) var(--space-4);
+      gap: var(--space-4);
     }
 
     .wide {
       grid-column: 1 / -1;
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-      width: 100%;
+    @include bp.below(tablet) {
+      .dialog-foot .btn {
+        flex: 1 1 0;
+      }
     }
   `,
   template: `
-    <p-dialog
-      [header]="event() ? 'Editar evento' : 'Nuevo evento'"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="!dirty()"
-      [style]="{ width: 'min(480px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-    >
-      <form id="event-form" class="grid" novalidate (submit)="save($event)">
-        <label class="field wide">
-          <span>Título</span>
-          <input
-            id="event-title"
-            class="input"
-            type="text"
-            name="title"
-            autocomplete="off"
-            maxlength="300"
-            required
-            [ngModel]="title()"
-            (ngModelChange)="title.set($event)"
-          />
-        </label>
-        <div class="field">
-          <label for="event-date">Fecha</label>
-          <app-date-field inputId="event-date" [required]="true" [(value)]="date" />
-        </div>
-        <div class="field">
-          <label for="event-time">Hora (opcional)</label>
-          <app-time-field inputId="event-time" [(value)]="time" />
-        </div>
-      </form>
+    @if (open()) {
+      <app-card-modal
+        #modal
+        short
+        [heading]="event() ? 'Editar evento' : 'Nuevo evento'"
+        [label]="event() ? 'Editar evento' : 'Nuevo evento'"
+        [guarded]="dirty()"
+        (closed)="closed.emit()"
+      >
+        <form id="event-form" class="grid" novalidate (submit)="save($event)">
+          <label class="field wide">
+            <span>Título</span>
+            <input
+              #titleInput
+              data-autofocus
+              class="input"
+              type="text"
+              name="title"
+              autocomplete="off"
+              placeholder="Qué hay que hacer"
+              maxlength="300"
+              required
+              [value]="title()"
+              (input)="title.set(titleInput.value)"
+            />
+          </label>
+          <div class="field">
+            <label for="event-date">Fecha</label>
+            <app-date-field inputId="event-date" [required]="true" [(value)]="date" />
+          </div>
+          <div class="field">
+            <label for="event-time">Hora (opcional)</label>
+            <app-time-field inputId="event-time" [(value)]="time" />
+          </div>
+        </form>
 
-      <ng-template #footer>
-        <div class="foot">
+        <div foot class="dialog-foot">
           @if (error(); as message) {
             <p class="alert" role="alert">{{ message }}</p>
           }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
+          <button type="button" class="btn" (click)="modal.close()">Cancelar</button>
           <button
             type="submit"
             form="event-form"
@@ -87,8 +99,8 @@ import { NoticeService } from '../../core/ui/notice.service';
             {{ event() ? 'Guardar' : 'Añadir' }}
           </button>
         </div>
-      </ng-template>
-    </p-dialog>
+      </app-card-modal>
+    }
   `,
 })
 export class EventDialog {
@@ -104,6 +116,7 @@ export class EventDialog {
   readonly saved = output<string>();
   readonly closed = output<void>();
 
+  private readonly modal = viewChild(CardModal);
   protected readonly title = signal('');
   protected readonly date = signal('');
   protected readonly time = signal('');
@@ -130,6 +143,7 @@ export class EventDialog {
       this.time.set(values[2]);
       this.initial.set(JSON.stringify(values));
       this.error.set('');
+      this.saving.set(false);
     });
   }
 
@@ -146,8 +160,9 @@ export class EventDialog {
       : this.api.createEvent({ title, date, ...(time && { time }) });
     request.subscribe({
       next: () => {
-        this.saving.set(false);
+        // It stays as saving while it leaves, so a second Enter does not save again.
         this.notices.done(`Evento «${title}» ${target ? 'guardado' : 'creado'}.`);
+        this.modal()?.close();
         this.saved.emit(date);
       },
       error: (error: unknown) => {

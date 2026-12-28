@@ -123,15 +123,6 @@ export function newColumn(id: number, existing: readonly DraftColumn[]): DraftCo
   };
 }
 
-/** Moves the element at `from` to `to`; the same array when nothing changes. */
-export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
-  const copy = [...items];
-  if (from === to || from < 0 || from >= copy.length || to < 0 || to >= copy.length) return copy;
-  const [moved] = copy.splice(from, 1);
-  copy.splice(to, 0, moved as T);
-  return copy;
-}
-
 /** A key (letters and digits, camelCase) made from a label, unique among `taken`. */
 export function keyFromLabel(label: string, taken: ReadonlySet<string>): string {
   const words = label

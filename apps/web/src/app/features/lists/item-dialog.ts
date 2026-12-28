@@ -42,22 +42,16 @@ interface Draft {
   selector: 'app-item-dialog',
   imports: [DialogModule, FormsModule, SelectModule, CheckboxModule, DateField],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
     .grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: var(--space-3) var(--space-4);
+      gap: var(--space-4);
     }
 
     .wide {
       grid-column: 1 / -1;
-    }
-
-    .field > label {
-      color: var(--muted);
-    }
-
-    .input[aria-invalid='true'] {
-      border-color: var(--danger);
     }
 
     .check {
@@ -68,51 +62,15 @@ interface Draft {
       cursor: pointer;
     }
 
-    .check span {
+    /* The name of the field is its text here, not a label over it. */
+    .check > span {
       color: var(--text);
+      font-size: var(--text-base);
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-      width: 100%;
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-      margin: 0;
-    }
-
-    /* Mobile: the dialog fills the screen and the content scrolls inside. */
-    @media (width <= 767px) {
-      :host ::ng-deep .item-dialog {
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
-      }
-
+    @include bp.below(tablet) {
       .grid {
         grid-template-columns: 1fr;
-      }
-
-      .check {
-        min-height: var(--touch-target);
-      }
-
-      .foot .btn {
-        min-height: var(--touch-target);
-      }
-
-      :host ::ng-deep .p-select,
-      .grid .input {
-        min-height: var(--touch-target);
-      }
-
-      .grid .input,
-      .grid .textarea {
-        font-size: max(16px, var(--text-base));
       }
     }
   `,
@@ -127,7 +85,7 @@ interface Draft {
       [dismissableMask]="!dirty()"
       [style]="{ width: 'min(560px, 94vw)' }"
       [breakpoints]="{ '767px': '100vw' }"
-      styleClass="item-dialog"
+      styleClass="fill-phone"
     >
       @if (draft(); as d) {
         <form id="item-form" class="grid" novalidate (submit)="save($event)">
@@ -266,7 +224,7 @@ interface Draft {
       }
 
       <ng-template #footer>
-        <div class="foot">
+        <div class="dialog-foot">
           @if (error(); as message) {
             <p class="alert" role="alert">{{ message }}</p>
           }

@@ -2,11 +2,9 @@ import {
   dateOfMonth,
   filterMovements,
   inPeriod,
-  monthOfDate,
   normalizeText,
   formatDay,
   periodLabel,
-  periodSpan,
   periodTotals,
   sectionTotals,
   singleMonth,
@@ -96,13 +94,10 @@ describe('movements-logic', () => {
     expect(singleMonth({ from: '2026-11', to: '2026-11' })).toBe('2026-11');
     expect(singleMonth({ from: '2026-10', to: '2026-11' })).toBeNull();
     expect(singleMonth({ from: null, to: null })).toBeNull();
-    expect(periodSpan({ from: '2026-10', to: '2026-11' })).toBe(2);
-    expect(periodSpan({ from: '2025-12', to: '2026-02' })).toBe(3);
-    expect(periodSpan({ from: null, to: '2026-02' })).toBeNull();
   });
 
   it('converts between months and local dates', () => {
-    expect(monthOfDate(dateOfMonth('2026-03'))).toBe('2026-03');
+    expect(dateOfMonth('2026-03').getMonth()).toBe(2);
     expect(dateOfMonth('2026-11').getDate()).toBe(1);
   });
 });

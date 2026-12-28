@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import {
   DEFAULT_TIME_ZONE,
   EVENTS_LIST_NAME,
@@ -15,10 +14,12 @@ import { RefreshBus } from '../../core/refresh';
 import { AddButton } from '../../core/ui/add-button';
 import { FitViewport } from '../../core/ui/fit-viewport';
 import { Icon } from '../../core/ui/icon';
+import { PageHeader } from '../../core/ui/page-header';
 import { NoticeService } from '../../core/ui/notice.service';
 import { EventDialog } from '../calendar/event-dialog';
 import { formatDay } from '../expenses/movements-logic';
 import { eventsCountText, filterEvents, sortEvents } from './events-logic';
+import { dangerQuestion } from '../../core/ui/confirmations';
 
 /** What the dialog needs of an event it edits. */
 interface EditedEvent {
@@ -35,52 +36,18 @@ interface EditedEvent {
 @Component({
   selector: 'app-events-page',
   imports: [
-    RouterLink,
     FormsModule,
     ConfirmDialogModule,
     EventDialog,
     AddButton,
+    PageHeader,
     FitViewport,
     Icon,
   ],
   providers: [ConfirmationService],
   styles: `
     @use '../../core/ui/fit-viewport';
-
-    .head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3) var(--space-5);
-      min-height: var(--control-height);
-      margin-bottom: var(--space-5);
-    }
-
-    .title {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: var(--space-1) 10px;
-      min-width: 0;
-    }
-
-    .crumb,
-    .crumb a {
-      color: var(--muted);
-      font-size: var(--text-base);
-    }
-
-    h1 {
-      overflow-wrap: anywhere;
-      font-size: var(--text-xl);
-    }
-
-    .summary {
-      margin-left: var(--space-2);
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
+    @use '../../core/ui/breakpoints' as bp;
 
     .toolbar {
       margin-bottom: var(--space-4);
@@ -90,14 +57,26 @@ interface EditedEvent {
       width: min(320px, 100%);
     }
 
-    /* Never taller than the window: the events scroll inside the card, not the page. */
-    .card {
+    /* Never taller than the window: the events scroll inside their group, not the page. */
+    .rows {
       @include fit-viewport.capped(180px);
       overflow: hidden auto;
+      border-radius: var(--radius-container);
     }
 
     .c-check {
       width: 44px;
+    }
+
+    .check {
+      display: block;
+    }
+
+    /* On a phone the date goes under the title. */
+    .t-when {
+      display: none;
+      color: var(--muted);
+      font-size: var(--text-sm);
     }
 
     .c-when {
@@ -117,52 +96,53 @@ interface EditedEvent {
       text-decoration: line-through;
     }
 
-    .empty {
-      padding: var(--space-5);
-      color: var(--muted);
-      text-align: center;
-    }
+    @include bp.below(tablet) {
+      .search {
+        width: 100%;
+      }
 
-    @media (width <= 767px) {
-      h1 {
-        font-size: 22px;
-        letter-spacing: -0.02em;
+      .c-when {
+        display: none;
+      }
+
+      .t-when {
+        display: block;
+      }
+
+      .c-actions {
+        padding-left: 0;
       }
     }
   `,
   template: `
     <div class="page">
-      <header class="head">
-        <div class="title">
-          <span class="crumb"><a routerLink="/listas">Listas</a> /</span>
-          <h1>{{ name }}</h1>
-          @if (events(); as all) {
-            <span class="summary">{{ countText(all.length) }} · vinculada al calendario</span>
-          }
-        </div>
+      <app-page-header [title]="name" [eyebrow]="summary()" crumb="Listas" crumbLink="/listas">
         <app-add-button label="Nuevo evento" (pressed)="openCreate()" />
-      </header>
+      </app-page-header>
 
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
       }
 
       <div class="toolbar" role="search">
-        <input
-          class="input search"
-          type="search"
-          autocomplete="off"
-          placeholder="Buscar un evento…"
-          aria-label="Buscar un evento"
-          [ngModel]="query()"
-          (ngModelChange)="query.set($event)"
-        />
+        <label class="search">
+          <app-icon name="search" />
+          <input
+            class="input"
+            type="search"
+            autocomplete="off"
+            placeholder="Buscar un evento…"
+            aria-label="Buscar un evento"
+            [ngModel]="query()"
+            (ngModelChange)="query.set($event)"
+          />
+        </label>
       </div>
 
       @if (events() === null) {
         <p class="sr-only" role="status">Cargando los eventos…</p>
       } @else if (rows().length) {
-        <section class="card" aria-label="Eventos" appFitViewport>
+        <section class="rows" aria-label="Eventos" appFitViewport>
           <table class="table">
             <thead class="sr-only">
               <tr>
@@ -187,6 +167,7 @@ interface EditedEvent {
                   </td>
                   <td>
                     <span class="t">{{ event.title }}</span>
+                    <span class="t-when">{{ when(event) }}</span>
                   </td>
                   <td class="c-when num">{{ when(event) }}</td>
                   <td class="c-actions">
@@ -243,10 +224,13 @@ export class EventsPage {
   /** Refreshed with every load, so a page left open past midnight does not keep yesterday's date. */
   protected readonly today = signal(todayIn(DEFAULT_TIME_ZONE));
   private readonly currentYear = computed(() => Number(this.today().slice(0, 4)));
-  protected readonly countText = eventsCountText;
 
   /** `null` while loading. */
   protected readonly events = signal<CalendarEvent[] | null>(null);
+  protected readonly summary = computed(() => {
+    const events = this.events();
+    return events ? `${eventsCountText(events.length)} · vinculada al calendario` : '';
+  });
   protected readonly error = signal('');
   protected readonly query = signal('');
   protected readonly dialogOpen = signal(false);
@@ -296,7 +280,6 @@ export class EventsPage {
   }
 
   protected onSaved(): void {
-    this.dialogOpen.set(false);
     this.error.set('');
     this.bus.changed();
   }
@@ -309,22 +292,20 @@ export class EventsPage {
   }
 
   protected confirmRemove(event: CalendarEvent): void {
-    this.confirmation.confirm({
-      header: 'Borrar evento',
-      message: `¿Borrar «${event.title}»? No se puede deshacer.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Borrar',
-      rejectLabel: 'Cancelar',
-      acceptButtonProps: { severity: 'danger' },
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () =>
-        this.api.deleteEvent(event.id).subscribe({
-          next: () => {
-            this.bus.changed();
-            this.notices.done(`Evento «${event.title}» borrado.`);
-          },
-          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-        }),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Borrar evento',
+        message: `¿Borrar «${event.title}»? No se puede deshacer.`,
+        acceptLabel: 'Borrar',
+        accept: () =>
+          this.api.deleteEvent(event.id).subscribe({
+            next: () => {
+              this.bus.changed();
+              this.notices.done(`Evento «${event.title}» borrado.`);
+            },
+            error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+          }),
+      }),
+    );
   }
 }

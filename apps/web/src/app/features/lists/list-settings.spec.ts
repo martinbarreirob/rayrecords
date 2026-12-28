@@ -2,7 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { Item, List, UpdateList } from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
-import { moveItem } from './create-logic';
+import { moveItem } from '../../core/move-item';
 import { ListSettings } from './list-settings';
 
 const stamp = '2026-11-04T09:00:00.000Z';
@@ -210,7 +210,7 @@ describe('ListSettings', () => {
     fail = true;
     await type(fixture, q('.form input.input') as HTMLInputElement, 'Otro nombre');
     await save(fixture);
-    expect(q('.foot .alert').textContent).toBeTruthy();
+    expect(q('.dialog-foot .alert').textContent).toBeTruthy();
     expect(q('.save')).not.toBeNull();
   });
 
@@ -221,7 +221,9 @@ describe('ListSettings', () => {
     fixture.componentInstance.closed.subscribe(() => closed++);
     await type(fixture, q('.form input.input') as HTMLInputElement, 'Otro');
     expect(fixture.componentInstance['dirty']()).toBe(true);
-    (all('.foot .btn').find((b) => b.textContent!.includes('Cancelar')) as HTMLElement).click();
+    (
+      all('.dialog-foot .btn').find((b) => b.textContent!.includes('Cancelar')) as HTMLElement
+    ).click();
     expect(closed).toBe(1);
   });
 
@@ -275,7 +277,7 @@ describe('ListSettings', () => {
     await settle(fixture);
     fail = true;
     await save(fixture);
-    expect(q('.foot .alert')).not.toBeNull();
+    expect(q('.dialog-foot .alert')).not.toBeNull();
     expect(q('.alias')).not.toBeNull();
   });
 
@@ -330,6 +332,6 @@ describe('ListSettings', () => {
     fail = true;
     q('.confirm-delete').click();
     await settle(fixture);
-    expect(q('.foot .alert')).not.toBeNull();
+    expect(q('.dialog-foot .alert')).not.toBeNull();
   });
 });

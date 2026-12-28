@@ -1,0 +1,44 @@
+// The boxes of a Kanban board, for the board and for its skeleton: a card with sunken lanes side by
+// side (it scrolls sideways when they do not fit) and the cards on them.
+@use '../../core/ui/breakpoints' as bp;
+@use '../../core/ui/surface';
+
+@mixin lanes {
+  @include surface.card($pad: 12px);
+
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+
+  @include bp.below(tablet) {
+    padding: var(--space-2);
+  }
+}
+
+@mixin lane {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 240px;
+  min-height: 0;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--well);
+
+  @include bp.below(tablet) {
+    flex: 0 0 84%;
+    min-width: 0;
+  }
+}
+
+/// A card of a lane takes the tone of a note: one step over the card the lanes are in.
+@mixin lane-card {
+  @include surface.on-card;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--note);
+}

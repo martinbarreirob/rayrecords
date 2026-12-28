@@ -47,7 +47,11 @@ import {
       <div class="head">
         <h2>
           <app-icon class="type" [name]="icon()" />
-          <a [routerLink]="['/listas', list().slug]" [attr.tabindex]="editing() ? -1 : null">
+          <a
+            class="truncate"
+            [routerLink]="['/listas', list().slug]"
+            [attr.tabindex]="editing() ? -1 : null"
+          >
             {{ list().name }}
           </a>
         </h2>
@@ -60,29 +64,31 @@ import {
         <div class="preview">
           @switch (kind()) {
             @case ('board') {
-              @if (h() === 1 && w() === 1) {
-                <!-- 1 x 1: only how many cards each column holds. -->
+              @if (h() === 1) {
+                <!-- Short: only how many cards each column holds. -->
                 <ul class="tally">
                   @for (column of columns(); track column.key) {
                     <li [class]="'hue-' + column.hue" [style]="column.style">
                       <app-status-icon [kind]="column.icon" />
-                      <span class="label">{{ column.label }}</span>
+                      <span class="label truncate">{{ column.label }}</span>
                       <span class="count">{{ column.count }}</span>
                     </li>
                   }
                 </ul>
               } @else {
-                <!-- Side by side when wide, stacked when narrow; cards only when tall. -->
-                <div class="cols" [class.stack]="w() === 1">
+                <!-- Side by side, or stacked where the lanes would get too narrow (the styles say). -->
+                <div [class]="'cols n' + columns().length" [class.stack]="w() === 1">
                   @for (column of columns(); track column.key) {
                     <div class="col" [class]="'hue-' + column.hue" [style]="column.style">
                       <h3>
                         <app-status-icon [kind]="column.icon" />
-                        <span class="label">{{ column.label }}</span>
+                        <span class="label truncate">{{ column.label }}</span>
                         <span class="count">{{ column.count }}</span>
                       </h3>
                       @for (title of column.titles; track $index) {
-                        <div class="mini">{{ title }}</div>
+                        <div class="mini">
+                          <span>{{ title }}</span>
+                        </div>
                       }
                     </div>
                   }
@@ -94,9 +100,9 @@ import {
                 <div class="table" [style.--fields]="fields().length">
                   @if (h() === 2) {
                     <div class="row th">
-                      <span>Elemento</span>
+                      <span class="truncate">Elemento</span>
                       @for (field of fields(); track field.key) {
-                        <span>{{ field.label }}</span>
+                        <span class="truncate">{{ field.label }}</span>
                       }
                     </div>
                   }
@@ -108,10 +114,10 @@ import {
                             <app-icon name="check" />
                           }
                         </span>
-                        <span class="title">{{ row.title }}</span>
+                        <span class="title truncate">{{ row.title }}</span>
                       </span>
                       @for (value of row.values; track $index) {
-                        <span class="value">{{ value }}</span>
+                        <span class="value truncate">{{ value }}</span>
                       }
                     </div>
                   }
@@ -130,7 +136,7 @@ import {
                           <app-icon name="check" />
                         }
                       </span>
-                      <span class="title">{{ row.title }}</span>
+                      <span class="title truncate">{{ row.title }}</span>
                     </li>
                   }
                 </ul>
@@ -217,7 +223,12 @@ export class ListTile {
       <div class="head">
         <h2>
           <app-icon class="type" name="calendar" />
-          <a [routerLink]="['/listas', slug]" [attr.tabindex]="editing() ? -1 : null">{{ name }}</a>
+          <a
+            class="truncate"
+            [routerLink]="['/listas', slug]"
+            [attr.tabindex]="editing() ? -1 : null"
+            >{{ name }}</a
+          >
         </h2>
         <span class="lock" title="Bloqueada" role="img" aria-label="Bloqueada">
           <app-icon name="lock" />
@@ -230,7 +241,7 @@ export class ListTile {
             <ul class="items">
               @for (event of next(); track event.id) {
                 <li>
-                  <span class="title">{{ event.title }}</span>
+                  <span class="title truncate">{{ event.title }}</span>
                   <span class="when">{{ date(event.date) }}</span>
                 </li>
               }

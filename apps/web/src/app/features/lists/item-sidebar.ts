@@ -1,8 +1,6 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DestroyRef,
-  afterNextRender,
   ElementRef,
   computed,
   effect,
@@ -16,6 +14,7 @@ import {
 } from '@angular/core';
 import {
   ITEM_TITLE_MAX,
+  columnIcon,
   type BoardColumn,
   type ColumnIcon,
   type Extra,
@@ -29,12 +28,10 @@ import { apiErrorMessage } from '../../core/api/errors';
 import { formatDate, formatDateTime } from '../../core/format';
 import { RefreshBus } from '../../core/refresh';
 import { COPY_FAILED, copyText } from '../../core/text-export';
-import { BottomSheet, type SheetState } from '../../core/ui/bottom-sheet';
+import { CardModal } from '../../core/ui/card-modal';
 import { Dropdown } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
 import { MarkdownEditor } from '../../core/ui/markdown-editor';
-import { ScrollFade } from '../../core/ui/scroll-fade';
-import { ScrollMore } from '../../core/ui/scroll-more';
 import { injectIsPhone } from '../../core/ui/viewport';
 import { NoticeService } from '../../core/ui/notice.service';
 import { DRAFT_ID, columnHue, createRequest, hueStyle } from './board-logic';
@@ -42,7 +39,7 @@ import { itemToText } from './export-logic';
 import { labelDot, labelOptions } from './label-logic';
 import { LabelPicker } from './label-picker';
 import { PriorityIcon } from './priority-icon';
-import { StatusIcon, columnIcon } from './status-icon';
+import { StatusIcon } from './status-icon';
 import {
   LEGACY_PRIORITY_KEY,
   PRIORITIES,
@@ -51,18 +48,12 @@ import {
   type Priority,
 } from './priority-logic';
 
-/** What Tab stops at inside the modal. */
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select, a[href], [tabindex]:not([tabindex="-1"])';
-
 /**
  * A card of a board opened for editing, in one column: the title, under it its properties (when it
  * was created, state, priority, labels) with the buttons that copy and delete it, and then the
- * description, with air under it and three dots to go down while there is more. On a desktop it is a modal in the middle of the screen,
- * which closes with its X button, Escape or a click outside; on a phone it is a sheet that rises
- * from the bottom. The title and the description are saved when they lose the
- * focus and when it closes. The description is Markdown, with a switch between its source and
- * the formatted text (see `MarkdownEditor`).
+ * description, in the frame of `CardModal`. The title and the description are saved when they lose
+ * the focus and when it closes. The description is Markdown, with a switch between its source and the
+ * formatted text (see `MarkdownEditor`).
  *
  * It also writes a new card (a draft, see `draftCard`): the panel opens with the cursor in the
  * title, and the card is created as soon as it has one (Enter, leaving the field or closing). Until
@@ -71,118 +62,29 @@ const FOCUSABLE =
  */
 @Component({
   selector: 'app-item-sidebar',
-  imports: [
-    NgTemplateOutlet,
-    Dropdown,
-    BottomSheet,
-    Icon,
-    LabelPicker,
-    MarkdownEditor,
-    PriorityIcon,
-    ScrollFade,
-    ScrollMore,
-    StatusIcon,
-  ],
-  host: {
-    '(document:keydown.escape)': 'escape($event)',
-    '(document:keydown.l)': 'openLabels($event)',
-  },
+  imports: [CardModal, Dropdown, Icon, LabelPicker, MarkdownEditor, PriorityIcon, StatusIcon],
+  host: { '(document:keydown.l)': 'openLabels($event)' },
   styles: `
+    @use '../../core/ui/title-field' as *;
     @use '../../core/ui/breakpoints' as bp;
-    @use '../../core/ui/modal';
 
-    /* The whole screen dims behind the card, which sits in the middle of it. */
-    .backdrop {
-      @include modal.backdrop(var(--z-overlay));
-      align-items: center;
-      padding: var(--space-6);
-      animation: fade-in 0.18s ease-out;
-
-      &.leaving {
-        animation: fade-out 0.16s ease-in forwards;
-        pointer-events: none;
-      }
+    app-card-modal {
+      --modal-width: 960px;
+      --modal-height: min(760px, 100%);
     }
 
-    .panel {
-      @include modal.panel(960px);
-      height: min(760px, 100%);
-      overflow: hidden;
-      outline: 0;
-      animation: pop-in 0.2s cubic-bezier(0.2, 0, 0, 1);
-
-      &.leaving {
-        animation: pop-out 0.16s ease-in forwards;
-      }
-
-      /*
-       * The title, the properties and the mode switch of the description stay in sight: only the
-       * text of the description scrolls (inside the editor), over the strip with the three dots.
-       */
-      .content {
-        flex: 1 1 auto;
-        min-height: 0;
-        padding: var(--space-5) var(--space-5) var(--space-2);
-        overflow: hidden;
-      }
-
-      /* Many labels scroll in their place rather than push the description out. */
-      .meta {
-        max-height: 124px;
-        overflow-y: auto;
-      }
-
-      /* The scrollbar goes at the edge of the panel, away from the text. */
-      .description {
-        --editor-bleed: var(--space-5);
-
-        flex: 1 1 auto;
-        min-height: 0;
-      }
-
-      .error {
-        margin-bottom: var(--space-3);
-      }
-    }
-
-    @keyframes pop-in {
-      from {
-        transform: scale(0.97);
-        opacity: 0;
-      }
-    }
-
-    @keyframes pop-out {
-      to {
-        transform: scale(0.97);
-        opacity: 0;
-      }
-    }
-
-    @keyframes fade-in {
-      from {
-        opacity: 0;
-      }
-    }
-
-    @keyframes fade-out {
-      to {
-        opacity: 0;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .panel,
-      .backdrop {
-        animation: none;
-      }
-    }
-
+    /*
+     * The title, the properties and the mode switch of the description stay in sight: only the text
+     * of the description scrolls (inside the editor). On a phone the whole card scrolls instead.
+     */
     .content {
       display: flex;
+      flex: 1 1 auto;
       flex-direction: column;
       gap: var(--space-3);
       min-width: 0;
+      min-height: 0;
+      padding: 28px 28px var(--space-2);
     }
 
     .head {
@@ -192,49 +94,19 @@ const FOCUSABLE =
       gap: var(--space-3);
     }
 
-    /*
-     * No header over it: the title of the card is the first thing of the sheet. The sheet has a
-     * maximum height, so the whole card (title, properties, description) scrolls here.
-     */
-    .sheet-body {
-      min-height: 0;
-      scroll-padding-block: var(--space-6);
-      padding: 0 var(--space-4);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      /* The line being written is never dimmed. */
-      mask-image: none;
-    }
-
-    .sheet-more {
-      padding-block: var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-    }
-
-    /* A long title wraps and grows down, never sideways. */
     .title {
+      @include title-field;
+
       display: block;
-      flex: 1 1 auto;
-      min-width: 0;
       margin: 0;
-      padding: var(--space-1) 0;
-      border: 0;
-      outline: 0;
-      background: transparent;
-      color: var(--text);
-      font: inherit;
-      font-size: var(--text-xl);
-      font-weight: 600;
-      line-height: 1.3;
-      letter-spacing: -0.01em;
-      resize: none;
-      overflow: hidden;
-      overflow-wrap: anywhere;
-      field-sizing: content;
     }
 
+    /* The scrollbar goes at the edge of the panel, away from the text. */
     .description {
-      flex: 1 0 auto;
-      min-height: 220px;
+      --editor-bleed: 28px;
+
+      flex: 1 1 auto;
+      min-height: 0;
     }
 
     /* Under the title: what the card is on the left, what can be done with it on the right. */
@@ -244,8 +116,7 @@ const FOCUSABLE =
       align-items: flex-start;
       gap: var(--space-2) var(--space-4);
       padding-bottom: var(--space-3);
-      border-bottom: 1px solid var(--line-soft);
-      color: color-mix(in srgb, var(--text) 72%, var(--muted));
+      border-bottom: 1px solid var(--line);
     }
 
     .meta {
@@ -255,6 +126,12 @@ const FOCUSABLE =
       align-items: center;
       gap: var(--space-1) var(--space-2);
       min-width: 0;
+
+      /* Many labels scroll in their place rather than push the description out. */
+      @include bp.from(tablet) {
+        max-height: 124px;
+        overflow-y: auto;
+      }
     }
 
     .created {
@@ -285,24 +162,27 @@ const FOCUSABLE =
     }
 
     .tags .tag-chip {
-      padding: 1px var(--space-1) 1px var(--space-2);
-      color: inherit;
-      font-size: var(--text-xs);
+      min-height: 28px;
+      padding-right: var(--space-1);
+      font-size: var(--text-sm);
     }
 
     /* The chip is the shared .tag-chip; the button takes the place of its end. */
     .tag-chip button {
-      display: inline-flex;
-      padding: 1px;
+      display: inline-grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      padding: 0;
       border: 0;
-      border-radius: 3px;
+      border-radius: 50%;
       background: none;
       color: inherit;
-      opacity: 0.6;
       cursor: pointer;
 
       &:hover {
-        opacity: 1;
+        background: var(--control-hover);
+        color: var(--text);
       }
     }
 
@@ -317,14 +197,26 @@ const FOCUSABLE =
       display: inline-flex;
       align-items: center;
       gap: var(--space-2);
-      font-size: var(--text-sm);
+      font-weight: 500;
     }
 
     .error {
-      margin: 0;
+      margin: 0 0 var(--space-3);
     }
 
     @include bp.below(tablet) {
+      .content {
+        padding: 0 var(--space-4);
+      }
+
+      .description {
+        min-height: 220px;
+      }
+
+      .error {
+        margin-bottom: 0;
+      }
+
       .props {
         flex-direction: column;
       }
@@ -334,7 +226,6 @@ const FOCUSABLE =
 
         .btn {
           flex: 1 1 0;
-          min-height: var(--touch-target);
         }
       }
 
@@ -344,7 +235,11 @@ const FOCUSABLE =
     }
   `,
   template: `
-    <ng-template #content>
+    <app-card-modal
+      [label]="draft() ? 'Nueva tarjeta' : 'Editar tarjeta'"
+      (closing)="commit()"
+      (closed)="closed.emit()"
+    >
       <div class="content" (mousedown)="releaseFocus($event)">
         <div class="head">
           <textarea
@@ -353,6 +248,7 @@ const FOCUSABLE =
             rows="1"
             autocomplete="off"
             [maxLength]="titleMax"
+            [attr.data-autofocus]="draft() ? '' : null"
             aria-label="Título"
             [placeholder]="draft() ? 'Título de la tarjeta' : ''"
             [value]="title()"
@@ -363,10 +259,10 @@ const FOCUSABLE =
           @if (!phone()) {
             <button
               type="button"
-              class="btn ghost icon close"
+              class="btn ghost icon sm close"
               aria-label="Cerrar"
               title="Cerrar (Esc)"
-              (click)="close($event)"
+              (click)="modal().close()"
             >
               <app-icon name="x" />
             </button>
@@ -487,42 +383,7 @@ const FOCUSABLE =
           <p class="alert error" role="alert">{{ message }}</p>
         }
       </div>
-    </ng-template>
-
-    @if (phone()) {
-      <app-bottom-sheet
-        [label]="draft() ? 'Nueva tarjeta' : 'Editar tarjeta'"
-        [collapsible]="false"
-        bare
-        [(state)]="sheet"
-      >
-        <div class="sheet-body" appScrollFade #fade="scrollFade">
-          <ng-container *ngTemplateOutlet="content" />
-        </div>
-        <app-scroll-more class="sheet-more" [of]="fade" />
-      </app-bottom-sheet>
-    } @else {
-      <div
-        class="backdrop"
-        [class.leaving]="leaving()"
-        (mousedown)="pressBackdrop($event)"
-        (click)="clickBackdrop($event)"
-      >
-        <div
-          #panel
-          class="panel"
-          role="dialog"
-          aria-modal="true"
-          tabindex="-1"
-          (keydown.tab)="keepTab($event)"
-          (keydown.shift.tab)="keepTab($event)"
-          [class.leaving]="leaving()"
-          [attr.aria-label]="draft() ? 'Nueva tarjeta' : 'Editar tarjeta'"
-        >
-          <ng-container *ngTemplateOutlet="content" />
-        </div>
-      </div>
-    }
+    </app-card-modal>
   `,
 })
 export class ItemSidebar {
@@ -549,7 +410,6 @@ export class ItemSidebar {
   protected readonly draft = computed(() => this.item().id === DRAFT_ID);
 
   protected readonly phone = injectIsPhone();
-  protected readonly sheet = signal<SheetState>('expanded');
   protected readonly title = signal('');
   protected readonly text = signal('');
   protected readonly error = signal('');
@@ -574,15 +434,9 @@ export class ItemSidebar {
     labelOptions(this.list()?.labels, [...this.usedTags(), ...this.tags()]),
   );
   protected readonly dot = (tag: string) => labelDot(this.list()?.labels, tag);
-  /** The panel is sliding out: it tells its owner once it is gone. */
-  protected readonly leaving = signal(false);
-  private leaveTimer: ReturnType<typeof setTimeout> | undefined;
+  protected readonly modal = viewChild.required(CardModal);
   private readonly labelPicker = viewChild(LabelPicker);
-  private readonly titleField = viewChild<ElementRef<HTMLTextAreaElement>>('titleInput');
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** The press that ends in a click on the backdrop started on it too (not a selection dragged out). */
-  private pressedOutside = false;
   protected readonly priority = computed(() => priorityOf(this.item()));
   protected readonly createdOn = computed(() => formatDate(this.item().createdAt));
   protected readonly createdAt = computed(() => formatDateTime(this.item().createdAt));
@@ -613,27 +467,9 @@ export class ItemSidebar {
       const item = this.item();
       untracked(() => this.show(item));
     });
-    // The sheet closes with a drag, its backdrop or Escape: the panel's close is the same.
-    effect(() => {
-      if (this.sheet() === 'closed') untracked(() => this.closed.emit());
-    });
-    // A new card starts with the cursor in its title.
-    effect(() => {
-      const field = this.titleField()?.nativeElement;
-      if (field && this.draft()) untracked(() => field.focus());
-    });
-    // The modal takes the focus (a new card gives it to its title instead), so Escape and the
-    // keyboard act on it; on closing it goes back to where it was, usually the card.
-    const opener = typeof document === 'undefined' ? null : document.activeElement;
-    afterNextRender(() => {
-      if (!this.draft()) this.panel()?.nativeElement.focus({ preventScroll: true });
-    });
     inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.leaveTimer);
       this.commit();
       this.destroyed = true;
-      if (opener instanceof HTMLElement && opener.isConnected)
-        opener.focus({ preventScroll: true });
     });
   }
 
@@ -678,36 +514,6 @@ export class ItemSidebar {
     this.title.set(field.value);
   }
 
-  /**
-   * Escape closes it with the focus in it, or lost to the page when what had it went away (a
-   * removed label); a menu or field inside that uses the key stops it first.
-   */
-  protected escape(event: Event): void {
-    const target = event.target as Node;
-    if (target === document.body || this.host.nativeElement.contains(target)) this.close(event);
-  }
-
-  /** Tab goes round the modal and never reaches the board behind it. */
-  protected keepTab(event: Event): void {
-    const panel = this.panel()?.nativeElement;
-    if (!panel) return;
-    const stops = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      (element) => !element.closest('[hidden]'),
-    );
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-    if (!first || !last) return;
-    const back = (event as KeyboardEvent).shiftKey;
-    const active = document.activeElement;
-    if (back && (active === first || active === panel)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!back && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   /** Copies the card as Markdown, with the title and the description as they are being written. */
   protected copy(): void {
     const list = this.list();
@@ -723,19 +529,11 @@ export class ItemSidebar {
     });
   }
 
-  /**
-   * A press on empty space of the editor takes the focus out of the text being edited; on a desktop
-   * it goes to the modal itself, so Escape still closes it.
-   */
+  /** A press on empty space of the editor takes the focus out of the text being edited. */
   protected releaseFocus(event: MouseEvent): void {
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea, select, button, .p-select, app-markdown-editor')) return;
-    const panel = this.panel()?.nativeElement;
-    if (panel) {
-      panel.focus();
-    } else {
-      (document.activeElement as HTMLElement | null)?.blur();
-    }
+    (document.activeElement as HTMLElement | null)?.blur();
   }
 
   /** Puts a label on the card, or takes it off if it has it. */
@@ -852,37 +650,5 @@ export class ItemSidebar {
         this.error.set(apiErrorMessage(error));
       },
     });
-  }
-
-  /*
-   * Methods, not expressions in the template: Angular cancels an event whose listener returns
-   * false, and a cancelled press never puts the cursor in a field nor opens a link of the modal.
-   */
-  protected pressBackdrop(event: Event): void {
-    this.pressedOutside = event.target === event.currentTarget;
-  }
-
-  protected clickBackdrop(event: Event): void {
-    if (this.pressedOutside && event.target === event.currentTarget) this.close(event);
-  }
-
-  protected close(event: Event): void {
-    event.stopPropagation();
-    this.commit();
-    this.dismiss();
-  }
-
-  /** Fades out (on a desktop, unless motion is reduced) and then says it is closed. */
-  private dismiss(): void {
-    if (this.leaving()) return;
-    const still =
-      this.phone() ||
-      (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (still) {
-      this.closed.emit();
-      return;
-    }
-    this.leaving.set(true);
-    this.leaveTimer = setTimeout(() => this.closed.emit(), 160);
   }
 }

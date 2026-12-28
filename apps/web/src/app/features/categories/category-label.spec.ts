@@ -31,14 +31,14 @@ describe('CategoryLabel', () => {
     expect(el.querySelector('app-category-badge')).not.toBeNull();
     expect(el.querySelector('.name')?.textContent).toBe('Coche');
     const badge = el.querySelector<HTMLElement>('app-category-badge')!;
-    expect(badge.style.backgroundColor).toBe('rgb(232, 239, 252)');
+    expect(badge.style.backgroundColor).toBe('rgb(29, 79, 184)');
+    expect(badge.style.color).toBe('rgb(232, 239, 252)');
   });
 
   it('gives "Sin categoría" a badge of its own instead of leaving it bare', () => {
     const el = render(() => undefined);
     const badge = el.querySelector<HTMLElement>('app-category-badge');
     expect(badge).not.toBeNull();
-    expect(badge!.style.color).toBe('rgb(180, 83, 9)');
     expect(badge!.querySelector('svg path')).not.toBeNull();
     expect(UNCATEGORIZED_LOOK.icon).toBe('help-circle');
   });

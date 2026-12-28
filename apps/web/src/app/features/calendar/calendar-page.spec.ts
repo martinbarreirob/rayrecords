@@ -41,18 +41,18 @@ describe('CalendarPage: adding events', () => {
     root.querySelector<HTMLButtonElement>('app-add-button button')!.click();
     fixture.detectChanges();
 
-    expect(root.querySelector('form.add')).not.toBeNull();
-    expect(root.querySelector('form.add p-select')).toBeNull();
+    expect(root.querySelector('#event-form')).not.toBeNull();
+    expect(root.querySelector('#event-form p-select')).toBeNull();
     expect(root.textContent).not.toContain('Aún no hay listas');
 
-    const input = root.querySelector<HTMLInputElement>('form.add input[name="title"]')!;
+    const input = root.querySelector<HTMLInputElement>('#event-form input[name="title"]')!;
     input.value = 'Dentista';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const submit = root.querySelector<HTMLButtonElement>('form.add button[type="submit"]')!;
+    const submit = root.querySelector<HTMLButtonElement>('button[form="event-form"]')!;
     expect(submit.disabled).toBe(false);
-    root.querySelector<HTMLFormElement>('form.add')!.dispatchEvent(new Event('submit'));
+    root.querySelector<HTMLFormElement>('#event-form')!.dispatchEvent(new Event('submit'));
 
     expect(created).toEqual([{ title: 'Dentista', date: today }]);
   });
@@ -94,32 +94,22 @@ describe('CalendarPage: form date and editing', () => {
     fixture.detectChanges();
   }
 
-  const dateInput = (root: HTMLElement) =>
-    root.querySelector<HTMLInputElement>('form.add #cal-date')!;
-
-  it('the new-event date follows the selected day until the user edits it', async () => {
+  it('a new event starts on the selected day, and the calendar stays on the day it is given', async () => {
     const fixture = setup();
     await settle(fixture);
     const root = fixture.nativeElement as HTMLElement;
     const days = root.querySelectorAll<HTMLButtonElement>('button.day[data-date]');
     const other = [...days].find((d) => d.dataset['date'] !== today)!;
-
-    root.querySelector<HTMLButtonElement>('app-add-button button')!.click();
-    await settle(fixture);
-    const component = fixture.componentInstance as unknown as { newDate: () => string };
-    expect(component.newDate()).toBe(today);
+    const spanish = (date: string) => date.split('-').reverse().join('/');
 
     other.click();
     await settle(fixture);
-    expect(component.newDate()).toBe(other.dataset['date']);
-
-    (fixture.componentInstance as unknown as { onDateEdited(d: string): void }).onDateEdited(
-      '2030-01-01',
-    );
-    days[0]!.click();
+    root.querySelector<HTMLButtonElement>('app-add-button button')!.click();
     await settle(fixture);
-    expect(component.newDate()).toBe('2030-01-01');
-    expect(dateInput(root)).not.toBeNull();
+    expect(root.querySelector('app-card-modal h2')?.textContent).toBe('Nuevo evento');
+    expect(root.querySelector<HTMLInputElement>('#event-date')!.value).toBe(
+      spanish(other.dataset['date']!),
+    );
   });
 
   it('edits an event in a dialog and saves through updateEvent', async () => {
@@ -134,8 +124,6 @@ describe('CalendarPage: form date and editing', () => {
     )!;
     edit.click();
     await settle(fixture);
-    // The inline creation form is not involved; the dialog opens with the event's data.
-    expect(root.querySelector('form.add')).toBeNull();
     const title = document.querySelector<HTMLInputElement>('#event-form input[name="title"]')!;
     expect(title.value).toBe('Cena');
 
@@ -147,7 +135,11 @@ describe('CalendarPage: form date and editing', () => {
     expect(updated).toEqual([
       { id: event.id, input: { title: 'Cena con Ana', date: today, time: '21:00' } },
     ]);
-    expect(document.querySelector('#event-form')).toBeNull();
+    // It leaves with its animation.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.querySelector('#event-form')).toBeNull();
+    });
   });
 
   it('clicking the event body also opens the editor', async () => {
@@ -206,7 +198,7 @@ describe('CalendarPage: loading', () => {
   const preset = (fixture: ComponentFixture<CalendarPage>, label: string) => {
     el(fixture).querySelector<HTMLButtonElement>('.pp-trigger')!.click();
     fixture.detectChanges();
-    [...el(fixture).querySelectorAll<HTMLButtonElement>('.pp-preset')]
+    [...el(fixture).querySelectorAll<HTMLButtonElement>('.pp-presets button')]
       .find((button) => button.textContent?.trim() === label)!
       .click();
   };
@@ -462,11 +454,9 @@ describe('CalendarPage: view switch and month selector', () => {
     trigger.click();
     fixture.detectChanges();
     const pop = root(fixture).querySelector('.pp-pop')!;
-    expect([...pop.querySelectorAll('.pp-preset')].map((b) => b.textContent?.trim())).toEqual([
-      'Este mes',
-      'Mes anterior',
-      'Mes siguiente',
-    ]);
+    expect(
+      [...pop.querySelectorAll('.pp-presets button')].map((b) => b.textContent?.trim()),
+    ).toEqual(['Este mes', 'Mes anterior', 'Mes siguiente']);
     expect(pop.textContent).not.toContain('Todo el año');
     expect(pop.querySelector('.pp-hint')).toBeNull();
 
@@ -482,7 +472,7 @@ describe('CalendarPage: view switch and month selector', () => {
     const click = (label: string) => {
       root(fixture).querySelector<HTMLButtonElement>('.pp-trigger')!.click();
       fixture.detectChanges();
-      [...root(fixture).querySelectorAll<HTMLButtonElement>('.pp-preset')]
+      [...root(fixture).querySelectorAll<HTMLButtonElement>('.pp-presets button')]
         .find((b) => b.textContent?.trim() === label)!
         .click();
       fixture.detectChanges();

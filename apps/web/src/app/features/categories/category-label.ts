@@ -3,7 +3,7 @@ import { CategoryBadge, type CategoryLook } from './category-badge';
 import { UNCATEGORIZED_LOOK } from './uncategorized';
 
 /**
- * A category as it is named everywhere: its badge (the icon on its colored square) and its name.
+ * A category as it is named everywhere: its badge (the icon on its colored disc) and its name.
  * With no look (no category, or one that no longer exists) it wears the "Sin categoría" badge,
  * so nothing in a list is left without an icon; `plain` leaves the badge out ("Todas").
  */
@@ -18,19 +18,12 @@ import { UNCATEGORIZED_LOOK } from './uncategorized';
       min-width: 0;
       max-width: 100%;
     }
-
-    .name {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
   `,
   template: `
     @if (!plain()) {
       <app-category-badge [look]="look() ?? uncategorized" [size]="size()" />
     }
-    <span class="name">{{ name() }}</span>
+    <span class="name truncate">{{ name() }}</span>
   `,
 })
 export class CategoryLabel {

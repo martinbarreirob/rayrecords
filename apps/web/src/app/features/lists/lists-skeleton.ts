@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { AUTO_LARGE, TILE_ROW } from './tile-layout';
+import { AUTO_LARGE, TILE_ROW } from './tile-logic';
 
 /** Shape of the content being awaited: lists mosaic, archived grid, items table or Kanban board. */
 export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
@@ -8,30 +8,20 @@ export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
  * Loading skeleton of the lists screens. It mirrors the measures of the real content (cards, table
  * rows, board columns) so there are no jumps when data arrives. The blocks are decorative
  * (`aria-hidden`) and a screen-reader-only `role="status"` announces the load.
- * It appears after a CSS delay (no timers): if data arrives first, it is never seen.
+ * What is projected goes over it and appears with it.
  */
 @Component({
   selector: 'app-lists-skeleton',
   styles: `
     @use '../../core/ui/breakpoints' as bp;
-    @use './mosaic-grid';
+    @use '../../core/ui/skeleton';
+    @use '../../core/ui/tile-grid/mosaic-grid';
+    @use './board';
 
     :host {
       display: block;
-      opacity: 0;
-      animation: skeleton-in 0.2s ease-out 0.15s forwards;
-    }
-
-    @keyframes skeleton-in {
-      to {
-        opacity: 1;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      :host {
-        animation-duration: 0.01s;
-      }
+      container-type: inline-size;
+      @include skeleton.reveal;
     }
 
     /* Widths of the ghost text and chip blocks. */
@@ -58,7 +48,6 @@ export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
 
     .mosaic .grid-card {
       min-height: 0;
-      border-radius: var(--radius-container);
     }
 
     .mosaic .big {
@@ -76,7 +65,7 @@ export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: var(--space-4);
+      gap: var(--gap);
     }
 
     .grid-card {
@@ -113,38 +102,42 @@ export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
 
     .grid-card .foot .btn-ghost {
       width: 72px;
-      height: 28px;
-      border-radius: var(--radius-md);
+      height: var(--control-height-sm);
+      border-radius: var(--radius-pill);
     }
 
-    /* Items table: bordered box, grey header and rows as tall as the real ones. */
+    /* Items table: the labels over a group of rows as tall as the real ones. */
     .wrap {
       overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-container);
-      background: var(--surface);
+      border-radius: 0 0 var(--radius-container) var(--radius-container);
     }
 
     .trow {
       display: grid;
-      grid-template-columns: 44px minmax(0, 1fr) 150px 80px 72px;
+      grid-template-columns: 44px minmax(0, 1fr) 150px 80px 36px;
       align-items: center;
       gap: var(--space-3);
-      min-height: 47px;
-      padding: 0 0.875rem;
-      border-top: 1px solid var(--line-soft);
+      min-height: 52px;
+      padding: 0 var(--space-4);
+      border-top: 1px solid var(--line);
+      background: var(--surface);
     }
 
     .trow.head {
-      min-height: 38px;
+      min-height: 36px;
       border-top: 0;
-      background: var(--surface-2);
+      background: none;
+
+      + .trow {
+        border-top: 0;
+        border-radius: var(--radius-container) var(--radius-container) 0 0;
+      }
     }
 
     .trow .check {
-      width: 18px;
-      height: 18px;
-      border-radius: var(--radius-sm);
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
     }
 
     .trow .chips {
@@ -167,32 +160,23 @@ export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
       height: 20px;
     }
 
-    /* Board: columns with their header and cards like the real ones. */
+    /* Board: lanes in a card, with their header and cards like the real ones. */
     .board {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--space-5);
-      padding: 2px 2px var(--space-4);
+      @include board.lanes;
+
       overflow: hidden;
     }
 
     .column {
-      display: flex;
-      flex: 1 1 0;
-      flex-direction: column;
-      gap: var(--space-3);
-      min-width: 260px;
-      max-width: 360px;
+      @include board.lane;
     }
 
     .col-head {
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      height: 36px;
-      padding: var(--space-2) var(--space-1) 0;
-      border-top: 3px solid var(--line-strong);
-      border-radius: 2px;
+      height: var(--control-height-sm);
+      padding: 0 var(--space-2);
     }
 
     .col-head .line {
@@ -207,20 +191,11 @@ export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
     .cards {
       display: flex;
       flex-direction: column;
-      gap: var(--space-2);
-      margin: 0;
-      padding: 0;
-      list-style: none;
+      gap: 6px;
     }
 
     .kcard {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      padding: 14px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
+      @include board.lane-card;
     }
 
     .kcard .title {
@@ -243,22 +218,18 @@ export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
       }
 
       .trow {
-        grid-template-columns: var(--touch-target) minmax(0, 1fr) 72px;
+        grid-template-columns: var(--touch-target) minmax(0, 1fr) var(--touch-target);
         min-height: 64px;
       }
 
       .trow .col-opt {
         display: none;
       }
-
-      .column {
-        flex: 0 0 84%;
-        min-width: 0;
-      }
     }
   `,
   template: `
     <span class="sr-only" role="status">{{ message() }}</span>
+    <ng-content />
 
     @switch (variant()) {
       @case ('mosaic') {
@@ -313,7 +284,6 @@ export type ListsSkeletonVariant = 'mosaic' | 'grid' | 'table' | 'board';
               </span>
               <span class="col-opt skeleton line w-sm"></span>
               <span class="actions">
-                <span class="skeleton circle"></span>
                 <span class="skeleton circle"></span>
               </span>
             </div>

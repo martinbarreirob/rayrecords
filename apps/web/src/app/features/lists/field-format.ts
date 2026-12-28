@@ -1,13 +1,12 @@
 import type { Extra, FieldDef } from '@rayrecords/shared';
-
-const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+import { formatCents } from '../../core/format';
 
 /** Value of an `extra` field as display text. */
 export function formatField(def: FieldDef, value: Extra[string] | undefined): string {
   if (value === undefined || value === null || value === '') return '';
   switch (def.type) {
     case 'money':
-      return typeof value === 'number' ? euros.format(value / 100) : String(value);
+      return typeof value === 'number' ? formatCents(value) : String(value);
     case 'boolean':
       return value ? 'Sí' : 'No';
     case 'rating':

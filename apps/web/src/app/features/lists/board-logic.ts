@@ -7,9 +7,7 @@ import {
   type Item,
   type MoveItem,
 } from '@rayrecords/shared';
-
-/** Same rule as `FIELD_KEY_RE` in shared (copied here to keep Zod out of the web bundle). */
-const FIELD_KEY = /^[a-z][a-zA-Z0-9_]{0,39}$/;
+import { normalizeText } from '../../core/text';
 
 /**
  * Pure board logic: where a card ends up when dropped or moved, and how the move is mirrored locally
@@ -161,23 +159,6 @@ export function neighbourId(
   return flat[index + step]?.id ?? null;
 }
 
-/** Column key from its name («Por hacer» → `porHacer`), different from the existing ones. */
-export function columnKey(label: string, existing: readonly string[]): string {
-  const words = label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean);
-  let base = words
-    .map((w, i) => (i === 0 ? w.toLowerCase() : w[0]!.toUpperCase() + w.slice(1).toLowerCase()))
-    .join('');
-  if (!/^[a-z]/.test(base)) base = `col${base}`;
-  base = base.slice(0, 36);
-  let key = base;
-  for (let n = 2; existing.includes(key); n++) key = `${base}${n}`;
-  return FIELD_KEY.test(key) ? key : `col${existing.length + 1}`;
-}
-
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 /** `2026-11-12` (or an ISO instant) → «12 nov»; independent of the time zone. */
@@ -226,24 +207,16 @@ export function hueStyle(color: string | undefined): Record<string, string> | nu
   };
 }
 
-/** Lower case without accents, for comparing what the user types with what is stored. */
-export function plain(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
 /** A test for the search box (any part of the title, notes or labels) and the label chosen. */
 export function makeMatcher(
   query: string,
   tag: string,
 ): (item: Pick<Item, 'title' | 'text' | 'tags'>) => boolean {
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const words = normalizeText(query).split(/\s+/).filter(Boolean);
   return (item) => {
     if (tag && !item.tags.includes(tag)) return false;
     if (words.length === 0) return true;
-    const haystack = plain([item.title, item.text ?? '', ...item.tags].join(' '));
+    const haystack = normalizeText([item.title, item.text ?? '', ...item.tags].join(' '));
     return words.every((word) => haystack.includes(word));
   };
 }

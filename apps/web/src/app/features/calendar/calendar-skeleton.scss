@@ -17,28 +17,20 @@
   @include skeleton.refreshing;
 }
 
-.skel-in .circle {
-  width: 18px;
-  height: 18px;
-}
-
 .ghost-chip {
-  height: 21px;
-  border-radius: 6px;
+  height: 28px;
+  border-radius: var(--radius-sm);
 }
 
-.ghost-check {
-  margin: 2px 0 0;
+.skel-in .ghost-check {
+  width: 24px;
+  height: 24px;
 }
 
 .ghost-line {
   display: flex;
   align-items: center;
-  height: calc(var(--text-base) * 1.5);
-
-  &.small {
-    height: calc(var(--text-sm) * 1.5);
-  }
+  height: 20px;
 }
 
 .ghost-title {
@@ -60,6 +52,6 @@
 
 .ghost-dn {
   width: 24px;
-  height: 16px;
-  margin: 4px 0;
+  height: 24px;
+  margin: 8px 0;
 }

@@ -14,9 +14,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ConfirmationService, type MenuItem } from 'primeng/api';
+import { ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { Menu, MenuModule } from 'primeng/menu';
 import type { Observable } from 'rxjs';
 import {
   DEFAULT_TIME_ZONE,
@@ -34,15 +33,12 @@ import { RefreshBus } from '../../core/refresh';
 import { AddButton } from '../../core/ui/add-button';
 import { FitViewport } from '../../core/ui/fit-viewport';
 import { PageHeader } from '../../core/ui/page-header';
-import { DateField } from '../../core/ui/date-field';
-import { TimeField } from '../../core/ui/time-field';
+import { ScrollFade } from '../../core/ui/scroll-fade';
 import { EventDialog } from './event-dialog';
 import { ItemDialog } from '../lists/item-dialog';
 import { ListsStore } from '../lists/lists.store';
 import { AuthStore } from '../../core/auth/auth.store';
 import {
-  arrowTarget,
-  buildMonthGrid,
   dayParts,
   dayTitle,
   defaultSelection,
@@ -53,20 +49,21 @@ import {
   rangeKey,
   slideDirection,
   sortDayEntries,
-  splitVisible,
   type SlideDirection,
 } from './calendar-grid';
+import { arrowTarget, buildMonthGrid } from '../../core/month-grid';
 import { Icon } from '../../core/ui/icon';
+import { RowMenu } from '../../core/ui/row-menu';
 import { NoticeService } from '../../core/ui/notice.service';
 import type { Period } from '../expenses/movements-logic';
 import { PeriodPicker } from '../expenses/period-picker';
+import { dangerQuestion } from '../../core/ui/confirmations';
 
 type CalendarView = 'month' | 'agenda';
 
-/** Items that fit in a grid cell before "+n más". */
-const CELL_LIMIT = 3;
+/** The entries of a day drawn as dots on a phone, at most. */
+const DOTS = 3;
 const NARROW_QUERY = '(max-width: 767px)';
-const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
 
 @Component({
   selector: 'app-calendar-page',
@@ -75,20 +72,24 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
     AddButton,
     PageHeader,
     PeriodPicker,
+    ScrollFade,
     RouterLink,
     NgTemplateOutlet,
-    DateField,
-    TimeField,
     EventDialog,
     ItemDialog,
-    MenuModule,
+    RowMenu,
     ConfirmDialogModule,
   ],
   providers: [ConfirmationService],
   hostDirectives: [FitViewport],
   template: `
     <div class="page">
-      <app-page-header title="Calendario" [eyebrow]="monthLabel()" [split]="true">
+      <app-page-header
+        title="Calendario"
+        [eyebrow]="monthLabel()"
+        [hideEyebrowOnMobile]="true"
+        [split]="true"
+      >
         <div class="tools">
           <app-period-picker
             [single]="true"
@@ -96,7 +97,7 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
             (periodChange)="onMonthPicked($event)"
           />
 
-          <app-add-button label="Nuevo evento" (pressed)="openAdd(selected())" />
+          <app-add-button label="Nuevo evento" (pressed)="openEvent(null)" />
         </div>
       </app-page-header>
 
@@ -106,63 +107,25 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
         <p class="alert" role="alert">{{ message }}</p>
       }
 
-      @if (adding()) {
-        <form class="card add" (submit)="add($event)" (keydown.escape)="closeForm()">
-          <label class="field title-field">
-            <span>Título</span>
-            <input
-              #titleInput
-              class="input"
-              type="text"
-              name="title"
-              autocomplete="off"
-              placeholder="Qué hay que hacer"
-              [value]="newTitle()"
-              (input)="newTitle.set(titleInput.value)"
-            />
-          </label>
-          <div class="field">
-            <label for="cal-date">Fecha</label>
-            <app-date-field
-              inputId="cal-date"
-              [required]="true"
-              [value]="newDate()"
-              (valueChange)="onDateEdited($event)"
-            />
-          </div>
-          <div class="field">
-            <label for="cal-time">Hora (opcional)</label>
-            <app-time-field inputId="cal-time" [(value)]="newTime" />
-          </div>
-          <div class="row actions">
-            <button type="button" class="btn ghost" (click)="closeForm()">Cancelar</button>
-            <button type="submit" class="btn primary" [disabled]="!newTitle().trim() || !newDate()">
-              Añadir
-            </button>
-          </div>
-        </form>
-      }
-
       @if (view() === 'month') {
         <div class="month-layout">
           <section
             #gridCard
-            class="card grid-card"
+            class="grid-card"
             aria-label="Mes"
             [class.is-refreshing]="refreshing()"
             [attr.aria-busy]="loading()"
           >
             <!--
-              The outline of the selected day is one element that glides from cell to cell, like the
-              cursor of a spreadsheet; the cell itself carries no border.
+              The selected day is marked by one element that glides from cell to cell, like the
+              cursor of a spreadsheet; the cell itself carries no mark.
             -->
             @if (cursor(); as box) {
               <span
                 class="cursor"
                 aria-hidden="true"
                 [class.ready]="cursorReady()"
-                [style.left.px]="box.left"
-                [style.top.px]="box.top"
+                [style.transform]="box.at"
                 [style.width.px]="box.width"
                 [style.height.px]="box.height"
               ></span>
@@ -212,28 +175,24 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
                             class="day"
                             [attr.data-date]="day.date"
                             [attr.tabindex]="day.date === selected() ? 0 : -1"
-                            [attr.aria-label]="dayLabel(day.date, day.total)"
+                            [attr.aria-label]="day.label"
                             [attr.aria-pressed]="day.date === selected()"
                             [attr.aria-current]="day.date === today ? 'date' : null"
                             (click)="selected.set(day.date)"
                           >
-                            <span class="num">{{ dayNumber(day.date) }}</span>
+                            <span class="num">{{ day.number }}</span>
                           </button>
                           <span class="dots" aria-hidden="true">
-                            @for (entry of day.shown; track entry.id) {
+                            @for (entry of day.dots; track entry.id) {
                               <i [class.done]="entry.doneAt" [class.overdue]="isOverdue(entry)"></i>
                             }
                           </span>
                           <!--
-                            The first entry of the day across the foot of the cell, and a chip with how
+                            The first entry of the day at the foot of the cell, and a chip with how
                             many more there are; the day card lists them all.
                           -->
-                          <ul
-                            class="chips"
-                            [class.overdue]="day.shown[0] && isOverdue(day.shown[0])"
-                            [class.done]="day.shown[0]?.doneAt"
-                          >
-                            @if (day.shown[0]; as entry) {
+                          <ul class="chips">
+                            @if (day.dots[0]; as entry) {
                               <li
                                 class="entry"
                                 [class.done]="entry.doneAt"
@@ -241,7 +200,7 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
                                 [attr.title]="entryTip(entry)"
                                 (click)="selected.set(day.date)"
                               >
-                                <span class="t">{{ entry.title }}</span>
+                                <span class="t truncate">{{ entry.title }}</span>
                               </li>
                               @if (day.total > 1) {
                                 <li class="extra" [attr.title]="day.total - 1 + ' más este día'">
@@ -269,15 +228,15 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
               <aside
                 class="card day-panel"
                 aria-label="Detalle del día"
-                [class.slide-down]="day.direction === 'down'"
-                [class.slide-up]="day.direction === 'up'"
+                [class.slide]="day.direction"
+                [style.--from-y]="day.direction === 'down' ? '-48px' : '48px'"
                 [class.is-refreshing]="refreshing()"
                 [attr.aria-busy]="loading()"
               >
                 <div class="day-head">
                   <h2>{{ selectedLabel() }}</h2>
                   @if (selected() === today) {
-                    <span class="badge accent">Hoy</span>
+                    <span class="badge">Hoy</span>
                   }
                 </div>
                 <div class="day-body">
@@ -297,7 +256,7 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
                     <p class="empty">No hay nada este día.</p>
                   }
                 </div>
-                <button type="button" class="btn sm add-here" (click)="openAdd(selected())">
+                <button type="button" class="btn add-here" (click)="openEvent(null)">
                   <app-icon name="plus" />
                   Añadir evento
                 </button>
@@ -309,13 +268,15 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
         <div class="month-layout agenda-mode">
           <section
             class="agenda"
+            appScrollFade
             aria-label="Agenda"
+            [class.skel-in]="loading()"
             [class.is-refreshing]="refreshing()"
             [attr.aria-busy]="loading()"
           >
             @if (loading()) {
               @for (count of ghostAgenda; track $index) {
-                <article class="card agenda-day skel-in" aria-hidden="true">
+                <article class="card agenda-day" aria-hidden="true">
                   <div class="agenda-date">
                     <span class="skeleton ghost-wd"></span>
                     <span class="skeleton ghost-dn"></span>
@@ -360,7 +321,7 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
     </div>
 
     <ng-template #viewSwitch>
-      <div class="segmented view-switch" role="group" aria-label="Vista">
+      <div class="segmented fill view-switch" role="group" aria-label="Vista">
         <button type="button" [attr.aria-pressed]="view() === 'month'" (click)="setView('month')">
           Mes
         </button>
@@ -375,7 +336,7 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
         <span class="skeleton circle ghost-check"></span>
         <div class="body">
           <span class="ghost-line"><span class="skeleton ghost-title"></span></span>
-          <span class="ghost-line small"><span class="skeleton ghost-list"></span></span>
+          <span class="ghost-line"><span class="skeleton ghost-list"></span></span>
         </div>
       </li>
     </ng-template>
@@ -435,14 +396,7 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
       </li>
     </ng-template>
 
-    <p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body">
-      <ng-template #item let-item>
-        <a class="p-menu-item-link" role="menuitem" tabindex="-1">
-          <app-icon class="p-menu-item-icon" [name]="$any(item.icon)" />
-          <span class="p-menu-item-label">{{ item.label }}</span>
-        </a>
-      </ng-template>
-    </p-menu>
+    <app-row-menu #menu />
 
     @if (editingItem(); as target) {
       <app-item-dialog
@@ -457,10 +411,11 @@ const GRID_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
     <p-confirmdialog />
 
     <app-event-dialog
-      [open]="!!editing()"
+      [open]="dialogOpen()"
       [event]="editing()"
-      (saved)="onEdited($event)"
-      (closed)="editing.set(null)"
+      [defaultDate]="selected()"
+      (saved)="onSaved($event)"
+      (closed)="dialogOpen.set(false)"
     />
   `,
   styleUrls: ['./calendar-page.scss', './calendar-skeleton.scss'],
@@ -478,7 +433,7 @@ export class CalendarPage {
    * be refused). The calendar itself is personal, so in practice it only matters if it is revoked.
    */
   private readonly auth = inject(AuthStore);
-  protected readonly canOpenLists = computed(() => this.auth.can('personal'));
+  protected readonly canOpenLists = computed(() => this.auth.can('personal.lists'));
 
   /** An event belongs to the locked «Eventos» list, like an item belongs to its own. */
   protected readonly eventsName = EVENTS_LIST_NAME;
@@ -506,20 +461,11 @@ export class CalendarPage {
     typeof matchMedia === 'function' && matchMedia(NARROW_QUERY)?.matches ? 'agenda' : 'month',
   );
 
-  protected readonly adding = signal(false);
-  protected readonly newTitle = signal('');
-  protected readonly newDate = signal('');
-  protected readonly newTime = signal('');
-  /** The event open in the edit dialog. */
+  protected readonly dialogOpen = signal(false);
+  /** The event open in the dialog; `null` is a new one, on the selected day. */
   protected readonly editing = signal<CalendarEntry | null>(null);
   /** A list item opened from the calendar, with the list it belongs to (its fields and columns). */
   protected readonly editingItem = signal<{ item: Item; list: List } | null>(null);
-  /**
-   * The form date follows the selected calendar day until the user types a date in the form
-   * itself; from then on the form keeps their choice.
-   */
-  private readonly dateEdited = signal(false);
-  private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
 
   protected readonly grid = computed(() => buildMonthGrid(this.month()));
   private readonly key = computed(() => rangeKey(this.grid()));
@@ -556,14 +502,11 @@ export class CalendarPage {
   });
   protected readonly selectedLabel = computed(() => dayTitle(this.selected()));
 
-  /** Where the selected cell is inside the grid card: what the gliding outline is drawn at. */
-  protected readonly cursor = signal<{
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-  } | null>(null);
-  /** The outline only glides once it has been placed: the first placement is not animated. */
+  /** Where the selected cell is inside the grid card: where the gliding tint is drawn. */
+  protected readonly cursor = signal<{ at: string; width: number; height: number } | null>(null, {
+    equal: (a, b) => a?.at === b?.at && a?.width === b?.width && a?.height === b?.height,
+  });
+  /** The tint only glides once it has been placed: the first placement is not animated. */
   protected readonly cursorReady = signal(false);
   private readonly gridCard = viewChild<ElementRef<HTMLElement>>('gridCard');
 
@@ -578,7 +521,16 @@ export class CalendarPage {
     this.grid().map((week) =>
       week.map((day) => {
         const all = this.byDate().get(day.date) ?? [];
-        return { ...day, ...splitVisible(all, CELL_LIMIT), total: all.length };
+        const total = all.length;
+        const count =
+          total === 0 ? 'sin elementos' : total === 1 ? '1 elemento' : `${total} elementos`;
+        return {
+          ...day,
+          total,
+          number: Number(day.date.slice(8)),
+          label: `${dayTitle(day.date)}, ${count}`,
+          dots: all.slice(0, DOTS),
+        };
       }),
     ),
   );
@@ -595,7 +547,7 @@ export class CalendarPage {
   });
 
   constructor() {
-    // The outline follows the selected cell: measured after each render that can move it (another
+    // The tint follows the selected cell: measured after each render that can move it (another
     // day or month, the grid loading) and whenever the card changes size (the window, the fitted
     // height).
     afterRenderEffect(() => {
@@ -621,20 +573,6 @@ export class CalendarPage {
       const to = weeks.at(-1)!.at(-1)!.date;
       untracked(() => this.load(from, to));
     });
-
-    // A new-event form that has not had its date edited follows the selected day.
-    effect(() => {
-      const date = this.selected();
-      if (untracked(() => this.adding() && !this.dateEdited())) {
-        untracked(() => this.newDate.set(date));
-      }
-    });
-
-    // When the form opens, focus goes to the title.
-    effect(() => {
-      const input = this.titleInput();
-      if (input) untracked(() => input.nativeElement.focus());
-    });
   }
 
   private load(from: string, to: string): void {
@@ -659,7 +597,7 @@ export class CalendarPage {
     this.view.set(view);
   }
 
-  /** Puts the outline over the selected cell, in the coordinates of the grid card. */
+  /** Puts the tint under the selected cell, in the coordinates of the grid card. */
   private placeCursor(): void {
     const card = this.gridCard()?.nativeElement;
     const cell = card?.querySelector<HTMLElement>('td.selected');
@@ -670,23 +608,13 @@ export class CalendarPage {
     }
     const at = card.getBoundingClientRect();
     const box = cell.getBoundingClientRect();
-    const next = {
-      // Relative to the padding box of the card, which sits inside its 1px border.
-      left: Math.round((box.left - at.left - card.clientLeft) * 10) / 10,
-      top: Math.round((box.top - at.top - card.clientTop) * 10) / 10,
-      width: Math.round(box.width * 10) / 10,
-      height: Math.round(box.height * 10) / 10,
-    };
-    const was = untracked(() => this.cursor());
-    if (
-      was &&
-      was.left === next.left &&
-      was.top === next.top &&
-      was.width === next.width &&
-      was.height === next.height
-    )
-      return;
-    this.cursor.set(next);
+    const [left, top, width, height] = [
+      box.left - at.left,
+      box.top - at.top,
+      box.width,
+      box.height,
+    ].map((n) => Math.round(n)) as [number, number, number, number];
+    this.cursor.set({ at: `translate(${left}px, ${top}px)`, width, height });
     // Glide from the second placement on.
     if (!untracked(() => this.cursorReady()))
       requestAnimationFrame(() => this.cursorReady.set(true));
@@ -694,26 +622,17 @@ export class CalendarPage {
 
   /** Keyboard in the grid: arrows (day and week), Home and End (Monday and Sunday of the week). */
   protected onGridKeydown(event: KeyboardEvent): void {
-    if (!GRID_KEYS.includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-date]');
-    if (!target?.dataset['date']) return;
+    const date = target?.dataset['date'] && arrowTarget(target.dataset['date'], event.key);
+    if (!date) return;
     event.preventDefault();
-    const date = arrowTarget(target.dataset['date'], event.key);
     this.month.set(monthOf(date));
     this.selected.set(date);
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>(`[data-date="${date}"]`)?.focus(),
       { injector: this.injector },
     );
-  }
-
-  protected dayNumber(date: string): number {
-    return Number(date.slice(8));
-  }
-
-  protected dayLabel(date: string, total: number): string {
-    const count = total === 0 ? 'sin elementos' : total === 1 ? '1 elemento' : `${total} elementos`;
-    return `${dayTitle(date)}, ${count}`;
   }
 
   protected isOverdue(entry: CalendarEntry): boolean {
@@ -728,19 +647,14 @@ export class CalendarPage {
     this.selected.set(defaultSelection(month, this.today));
   }
 
-  protected openAdd(date: string): void {
-    this.dateEdited.set(false);
-    this.newDate.set(date);
-    this.adding.set(true);
+  protected openEvent(event: CalendarEntry | null): void {
+    this.editing.set(event);
+    this.dialogOpen.set(true);
   }
 
-  /** What the options menu of a row offers; set when it opens, for the event it opens on. */
-  protected readonly menuItems = signal<MenuItem[]>([]);
-
-  protected openMenu(event: Event, entry: CalendarEntry, menu: Menu): void {
-    const edit = { label: 'Editar', icon: 'pencil', command: () => this.openEdit(entry) };
-    this.menuItems.set([
-      edit,
+  protected openMenu(event: Event, entry: CalendarEntry, menu: RowMenu): void {
+    menu.toggle(event, [
+      { label: 'Editar', icon: 'pencil', command: () => this.openEdit(entry) },
       {
         label: 'Eliminar',
         icon: 'trash',
@@ -750,7 +664,6 @@ export class CalendarPage {
           entry.kind === 'item' ? this.askRemoveItem(entry) : this.removeEvent(entry),
       },
     ]);
-    menu.toggle(event);
   }
 
   /** Full name with the time, shown when the pointer rests on a chip of the grid. */
@@ -767,7 +680,7 @@ export class CalendarPage {
   /** An event opens its own dialog; a list item opens the editor of its list, with its fields. */
   protected openEdit(entry: CalendarEntry): void {
     if (entry.kind === 'event') {
-      this.editing.set(entry);
+      this.openEvent(entry);
       return;
     }
     const list = this.lists.lists()?.find((candidate) => candidate.slug === entry.listSlug);
@@ -797,65 +710,30 @@ export class CalendarPage {
   }
 
   protected askRemoveItem(item: Pick<Item, 'id' | 'title'>): void {
-    this.confirmation.confirm({
-      header: 'Borrar elemento',
-      message: `¿Borrar «${item.title}»? No se puede deshacer.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Borrar',
-      rejectLabel: 'Cancelar',
-      acceptButtonProps: { severity: 'danger' },
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () =>
-        this.api.deleteItem(item.id).subscribe({
-          next: () => {
-            this.editingItem.set(null);
-            this.bus.changed();
-            this.notices.done(`«${item.title}» borrado.`);
-          },
-          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-        }),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Borrar elemento',
+        message: `¿Borrar «${item.title}»? No se puede deshacer.`,
+        acceptLabel: 'Borrar',
+        accept: () =>
+          this.api.deleteItem(item.id).subscribe({
+            next: () => {
+              this.editingItem.set(null);
+              this.bus.changed();
+              this.notices.done(`«${item.title}» borrado.`);
+            },
+            error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+          }),
+      }),
+    );
   }
 
   /** After saving, the calendar shows the day where the event ended up. */
-  protected onEdited(date: string): void {
-    this.editing.set(null);
+  protected onSaved(date: string): void {
     this.error.set('');
     this.month.set(monthOf(date));
     this.selected.set(date);
     this.bus.changed();
-  }
-
-  protected onDateEdited(date: string): void {
-    this.dateEdited.set(true);
-    this.newDate.set(date);
-  }
-
-  protected closeForm(): void {
-    this.adding.set(false);
-  }
-
-  protected add(event: Event): void {
-    event.preventDefault();
-    const title = this.newTitle().trim();
-    const date = this.newDate();
-    if (!title || !date) return;
-    this.api
-      .createEvent({ title, date, ...(this.newTime() && { time: this.newTime() }) })
-      .subscribe({
-        next: () => {
-          this.newTitle.set('');
-          this.newTime.set('');
-          this.error.set('');
-          // Shows the day where the event ended up.
-          this.month.set(monthOf(date));
-          this.selected.set(date);
-          this.titleInput()?.nativeElement.focus();
-          this.bus.changed();
-          this.notices.done(`Evento «${title}» creado.`);
-        },
-        error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-      });
   }
 
   protected toggleDone(entry: CalendarEntry, done: boolean): void {

@@ -28,6 +28,7 @@ import { formatDay } from './movements-logic';
 import { Icon } from '../../core/ui/icon';
 import { NoticeService } from '../../core/ui/notice.service';
 import { CategoryLabel } from '../categories/category-label';
+import { dangerQuestion } from '../../core/ui/confirmations';
 
 @Component({
   selector: 'app-import-panel',
@@ -50,7 +51,7 @@ import { CategoryLabel } from '../categories/category-label';
               <span class="skeleton circle ghost-icon"></span>
               <div class="drop-text">
                 <span class="ghost-row"><span class="skeleton ghost-drop-title"></span></span>
-                <span class="ghost-row small"><span class="skeleton ghost-drop-sub"></span></span>
+                <span class="ghost-row"><span class="skeleton ghost-drop-sub"></span></span>
               </div>
               <div class="drop-actions"><span class="skeleton ghost-btn"></span></div>
             </div>
@@ -82,7 +83,7 @@ import { CategoryLabel } from '../categories/category-label';
           @if (file(); as current) {
             <app-icon name="file" class="drop-icon" />
             <div class="drop-text">
-              <strong class="drop-name" [title]="current.name">{{ current.name }}</strong>
+              <strong class="truncate" [title]="current.name">{{ current.name }}</strong>
               <span class="muted">{{ size(current) }}</span>
             </div>
             <div class="drop-actions">
@@ -142,7 +143,7 @@ import { CategoryLabel } from '../categories/category-label';
 
         @if (r.warnings.length) {
           <details class="warnings">
-            <summary>{{ r.warnings.length }} avisos</summary>
+            <summary>{{ r.warnings.length }} avisos <app-icon name="chevron-down" /></summary>
             <ul>
               @for (warning of r.warnings; track $index) {
                 <li>{{ warning }}</li>
@@ -213,7 +214,7 @@ import { CategoryLabel } from '../categories/category-label';
             @for (width of ghostBatches; track $index) {
               <li>
                 <span class="skeleton ghost-batch-date"></span>
-                <span class="batch-name"
+                <span class="batch-name truncate"
                   ><span class="skeleton ghost-batch-name" [style.width.%]="width"></span
                 ></span>
                 <span class="skeleton pill ghost-batch-badge"></span>
@@ -227,7 +228,7 @@ import { CategoryLabel } from '../categories/category-label';
           @for (batch of batches(); track batch.id) {
             <li>
               <span class="muted num batch-date">{{ batchDate(batch) }}</span>
-              <span class="batch-name" [title]="batch.fileName">{{ batch.fileName }}</span>
+              <span class="batch-name truncate" [title]="batch.fileName">{{ batch.fileName }}</span>
               <span class="badge">{{ batch.imported }} movimientos</span>
               <button
                 type="button"
@@ -395,23 +396,20 @@ export class ImportPanel {
   }
 
   protected undo(batch: ImportBatch): void {
-    this.confirmation.confirm({
-      header: 'Deshacer importación',
-      message: `¿Deshacer la importación de «${batch.fileName}»? Se borrarán sus ${batch.imported} movimientos.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Deshacer',
-      rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-danger',
-      rejectButtonStyleClass: 'p-button-secondary p-button-text',
-      defaultFocus: 'reject',
-      accept: () =>
-        this.api.undoImport(batch.id).subscribe({
-          next: () => {
-            this.bus.changed();
-            this.notices.done(`Importación de «${batch.fileName}» deshecha.`);
-          },
-          error: (error: unknown) => this.error.set(apiErrorMessage(error)),
-        }),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Deshacer importación',
+        message: `¿Deshacer la importación de «${batch.fileName}»? Se borrarán sus ${batch.imported} movimientos.`,
+        acceptLabel: 'Deshacer',
+        accept: () =>
+          this.api.undoImport(batch.id).subscribe({
+            next: () => {
+              this.bus.changed();
+              this.notices.done(`Importación de «${batch.fileName}» deshecha.`);
+            },
+            error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+          }),
+      }),
+    );
   }
 }

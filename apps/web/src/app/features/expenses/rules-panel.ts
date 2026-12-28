@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ConfirmationService } from 'primeng/api';
+import { FitViewport } from '../../core/ui/fit-viewport';
 import { Icon } from '../../core/ui/icon';
 import type { CategorizationRule, Category, RuleMatchType } from '@rayrecords/shared';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -24,6 +25,7 @@ import { FinanceStore } from './finance.store';
 import { patternError } from './rules-logic';
 import { CategoryLabel } from '../categories/category-label';
 import { CategorySelect, type CategoryOption } from '../categories/category-select';
+import { question } from '../../core/ui/confirmations';
 
 const MATCH_LABELS: Record<RuleMatchType, string> = {
   contains: 'contiene',
@@ -34,6 +36,7 @@ const MATCH_LABELS: Record<RuleMatchType, string> = {
 @Component({
   selector: 'app-rules-panel',
   imports: [
+    FitViewport,
     Icon,
     CategoryLabel,
     CategorySelect,
@@ -119,15 +122,16 @@ const MATCH_LABELS: Record<RuleMatchType, string> = {
               [ngModelOptions]="{ standalone: true }"
               [showButtons]="true"
               buttonLayout="horizontal"
-              incrementButtonIcon="pi pi-plus"
-              decrementButtonIcon="pi pi-minus"
               [step]="1"
               [min]="-999"
               [max]="999"
               [useGrouping]="false"
               ariaLabelledBy="rule-priority-label"
               inputStyleClass="num"
-            />
+            >
+              <ng-template #incrementbuttonicon><app-icon name="plus" /></ng-template>
+              <ng-template #decrementbuttonicon><app-icon name="minus" /></ng-template>
+            </p-inputnumber>
             <small class="help">Mayor = se evalúa antes.</small>
           </div>
           <button
@@ -141,42 +145,40 @@ const MATCH_LABELS: Record<RuleMatchType, string> = {
       </form>
     }
 
-    <div class="columns">
-      <section class="cats-col" aria-labelledby="cats-title">
+    <div class="columns" appFitViewport>
+      <section class="card cats-card" aria-labelledby="cats-title">
         <h2 id="cats-title">Categorías</h2>
-        <div class="card cats-card">
-          @if (!store.ready()) {
-            <div aria-busy="true">
-              <p class="sr-only" role="status">Cargando categorías…</p>
-              <ul class="cats skel-in" aria-hidden="true">
-                @for (width of ghostCats; track $index) {
-                  <li class="skeleton ghost-cat" [style.width.px]="width"></li>
-                }
-              </ul>
-            </div>
-          } @else if (store.categories().length) {
-            <ul class="cats">
-              @for (category of store.categories(); track category.key) {
-                <li>
-                  <button
-                    type="button"
-                    class="cat-row"
-                    [attr.aria-label]="'Editar la categoría ' + category.name"
-                    (click)="editCategory(category)"
-                  >
-                    <app-category-label [look]="category" [name]="category.name" />
-                  </button>
-                </li>
+        @if (!store.ready()) {
+          <div aria-busy="true">
+            <p class="sr-only" role="status">Cargando categorías…</p>
+            <ul class="cats skel-in" aria-hidden="true">
+              @for (width of ghostCats; track $index) {
+                <li class="skeleton ghost-cat" [style.width.px]="width"></li>
               }
             </ul>
-          } @else {
-            <p class="empty">Todavía no hay categorías.</p>
-          }
-          <button type="button" class="btn manage" (click)="store.categoriesOpen.set(true)">
-            <app-icon name="tag" />
-            Categorías
-          </button>
-        </div>
+          </div>
+        } @else if (store.categories().length) {
+          <ul class="cats">
+            @for (category of store.categories(); track category.key) {
+              <li>
+                <button
+                  type="button"
+                  class="cat-row"
+                  [attr.aria-label]="'Editar la categoría ' + category.name"
+                  (click)="editCategory(category)"
+                >
+                  <app-category-label [look]="category" [name]="category.name" size="sm" />
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty">Todavía no hay categorías.</p>
+        }
+        <button type="button" class="btn manage" (click)="store.categoriesOpen.set(true)">
+          <app-icon name="tag" />
+          Categorías
+        </button>
       </section>
 
       <section class="card rules-card" aria-labelledby="rules-title">
@@ -210,11 +212,12 @@ const MATCH_LABELS: Record<RuleMatchType, string> = {
           <ul class="rules">
             @for (rule of rules(); track rule.id) {
               <li class="rule" [class.inactive]="!rule.active">
-                <span class="pattern" [title]="rule.pattern">«{{ rule.pattern }}»</span>
+                <span class="pattern truncate" [title]="rule.pattern">«{{ rule.pattern }}»</span>
                 <span class="badge match">{{ labels[rule.matchType] }}</span>
                 <span class="arrow" aria-hidden="true">→</span>
                 <app-category-label
                   class="rule-cat"
+                  size="sm"
                   [look]="store.category(rule.categoryKey)"
                   [name]="store.categoryName(rule.categoryKey)"
                 />
@@ -229,7 +232,7 @@ const MATCH_LABELS: Record<RuleMatchType, string> = {
                 />
                 <button
                   type="button"
-                  class="btn sm danger icon"
+                  class="btn ghost sm danger icon"
                   [attr.aria-label]="'Borrar la regla «' + rule.pattern + '»'"
                   [disabled]="busy()"
                   (click)="remove(rule)"
@@ -359,15 +362,14 @@ export class RulesPanel {
 
   /** Opens the category manager on the chosen category, after asking. */
   protected editCategory(category: Category): void {
-    this.confirmation.confirm({
-      header: 'Editar categoría',
-      message: `¿Abrir el gestor para modificar el icono o el nombre de «${category.name}»?`,
-      icon: 'pi pi-question-circle',
-      acceptLabel: 'Editar',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () => this.store.manageCategory(category.key),
-    });
+    this.confirmation.confirm(
+      question({
+        header: 'Editar categoría',
+        message: `¿Abrir el gestor para modificar el icono o el nombre de «${category.name}»?`,
+        acceptLabel: 'Editar',
+        accept: () => this.store.manageCategory(category.key),
+      }),
+    );
   }
 
   protected toggle(rule: CategorizationRule, active: boolean): void {

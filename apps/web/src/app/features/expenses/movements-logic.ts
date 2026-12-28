@@ -1,5 +1,6 @@
 import { normalizeText } from '../../core/text';
 import { TRANSFER_CATEGORY, type Category, type Transaction } from '@rayrecords/shared';
+import { capital } from '../../core/day-labels';
 
 /** A section of the design: a category, or `null` for uncategorised movements. */
 export type SectionKey = string | null;
@@ -86,23 +87,10 @@ export function filterMovements<T extends MovementRow>(
   });
 }
 
-/** `YYYY-MM` month of a local `Date`. */
-export function monthOfDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-}
-
 /** First day of the `YYYY-MM` month as a local `Date`. */
 export function dateOfMonth(month: string): Date {
   const [year, monthNumber] = month.split('-').map(Number);
   return new Date(year!, monthNumber! - 1, 1);
-}
-
-/** How many months the period spans (1 for a single month; `null` if it lacks either end). */
-export function periodSpan(period: Period): number | null {
-  if (!period.from || !period.to) return null;
-  const [fromYear, fromMonth] = period.from.split('-').map(Number);
-  const [toYear, toMonth] = period.to.split('-').map(Number);
-  return (toYear! - fromYear!) * 12 + (toMonth! - fromMonth!) + 1;
 }
 
 /** Single month that can be sent to the API as `month`; `null` if the period is a range or open. */
@@ -155,7 +143,7 @@ const DAY_HEADING = new Intl.DateTimeFormat('es-ES', {
 export function formatDayHeading(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
   const text = DAY_HEADING.format(new Date(year!, month! - 1, day!)).replace(/[.,]/g, '');
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return capital(text);
 }
 
 export function formatDay(date: string, currentYear: number): string {

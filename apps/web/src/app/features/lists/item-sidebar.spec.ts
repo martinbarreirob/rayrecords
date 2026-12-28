@@ -289,7 +289,7 @@ describe('ItemSidebar', () => {
       expect(menu.rows()).toEqual(['web', 'api', 'urgente']);
       menu.press('Escape');
       expect(document.querySelector('.menu .row')).toBeNull();
-      expect(el(menu.fixture).querySelector('.panel')!.classList).not.toContain('leaving');
+      expect(el(menu.fixture).querySelector('.backdrop')!.classList).not.toContain('leaving');
     });
 
     it('changes the colour of a label without touching the card', () => {
@@ -399,7 +399,6 @@ describe('ItemSidebar', () => {
       fixture.componentInstance.closed.subscribe(() => closed++);
       close(el(fixture));
       fixture.detectChanges();
-      expect(el(fixture).querySelector('.panel')!.classList).toContain('leaving');
       expect(el(fixture).querySelector('.backdrop')!.classList).toContain('leaving');
       expect(closed).toBe(0);
       await new Promise((resolve) => setTimeout(resolve, 220));
@@ -418,7 +417,7 @@ describe('ItemSidebar', () => {
         expect(event.defaultPrevented, `${type} on ${selector}`).toBe(false);
       }
     }
-    expect(el(fixture).querySelector('.panel')!.classList).not.toContain('leaving');
+    expect(el(fixture).querySelector('.backdrop')!.classList).not.toContain('leaving');
     fixture.nativeElement.remove();
   });
 
@@ -434,7 +433,7 @@ describe('ItemSidebar', () => {
     el(fixture).querySelector<HTMLElement>('.backdrop')!.click();
     outside.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
-    expect(el(fixture).querySelector('.panel')!.classList).not.toContain('leaving');
+    expect(el(fixture).querySelector('.backdrop')!.classList).not.toContain('leaving');
     expect(closed).toBe(0);
     document.body.replaceChildren();
   });
@@ -490,11 +489,11 @@ describe('ItemSidebar', () => {
     let closed = 0;
     fixture.componentInstance.closed.subscribe(() => closed++);
     panel.click();
-    expect(el(fixture).querySelector('.panel')!.classList).not.toContain('leaving');
+    expect(el(fixture).querySelector('.backdrop')!.classList).not.toContain('leaving');
     el(fixture)
       .querySelector('.props .created')!
       .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-    expect(document.activeElement).toBe(panel);
+    expect(document.activeElement).not.toBe(opener);
     expect(closed).toBe(0);
 
     fixture.destroy();

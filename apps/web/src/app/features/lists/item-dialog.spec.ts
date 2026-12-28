@@ -45,7 +45,7 @@ describe('ItemDialog creating', () => {
 
     const body = document.body;
     expect(body.querySelector('.p-dialog-title')!.textContent).toContain('Nuevo elemento');
-    expect(body.querySelector('.foot .btn.danger')).toBeNull();
+    expect(body.querySelector('.dialog-foot .btn.danger')).toBeNull();
     const title = body.querySelector<HTMLInputElement>('form input.input')!;
     title.value = 'Reserva online';
     title.dispatchEvent(new Event('input'));

@@ -1,10 +1,10 @@
+import { moveItem } from '../../core/move-item';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_BOARD,
   boardList,
   cleanOptions,
   keyFromLabel,
-  moveItem,
   nextColor,
   kindLabel,
   kindPatch,

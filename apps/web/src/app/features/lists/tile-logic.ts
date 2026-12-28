@@ -1,23 +1,56 @@
-import type {
-  BoardColumn,
-  CalendarEvent,
-  ColumnIcon,
-  FieldDef,
-  Item,
-  List,
+import {
+  columnIcon,
+  type BoardColumn,
+  type CalendarEvent,
+  type ColumnIcon,
+  type FieldDef,
+  type Item,
+  type List,
+  type ListTile,
 } from '@rayrecords/shared';
 import type { IconName } from '../../core/ui/tabler-icons.generated';
+import type { MaxSpan, TileSize } from '../../core/ui/tile-grid/tile-layout';
 import { columnHue, hueStyle, type Hue } from './board-logic';
 import { sortEvents } from './events-logic';
 import { formatField } from './field-format';
 import { listIcon } from './settings-logic';
-import { columnIcon } from './status-icon';
-import type { TileSize } from './tile-layout';
 
 /**
- * Pure logic of the tiles of the lists mosaic: what each one previews at its size and how far
- * along a list is. No Angular or DOM, so it is tested without mounting anything.
+ * Pure logic of the tiles of the lists mosaic: which ones there are, what each one previews at its
+ * size and how far along a list is. No Angular or DOM, so it is tested without mounting anything.
  */
+
+/** A tile is one or two cells per axis. */
+export const LIST_MAX_SPAN: MaxSpan = { w: 2, h: 2 };
+/** Height of a row of the mosaic, in px. Fixed, so a tile's content is designed for its size. */
+export const TILE_ROW = 204;
+/** How many of the first lists get a 2 x 2 tile while the user has not arranged anything. */
+export const AUTO_LARGE = 2;
+
+/**
+ * The tiles to show: the saved arrangement without what no longer exists, then what it does not
+ * mention (new lists) as small tiles at the end. With nothing saved the lists lay themselves out:
+ * `ids` as they come (most recently edited first), the first ones big, `pinned` (the calendar's
+ * list) right after them.
+ */
+export function resolveTiles(
+  saved: readonly ListTile[],
+  ids: readonly string[],
+  pinned: string,
+): ListTile[] {
+  const known = new Set([...ids, pinned]);
+  const kept = saved.filter((tile) => known.has(tile.id));
+  if (kept.length === 0) {
+    const large = ids.slice(0, AUTO_LARGE).map((id): ListTile => ({ id, w: 2, h: 2 }));
+    const small = ids.slice(AUTO_LARGE).map((id): ListTile => ({ id, w: 1, h: 1 }));
+    return [...large, { id: pinned, w: 1, h: 1 }, ...small];
+  }
+  const placed = new Set(kept.map((tile) => tile.id));
+  const fresh = [...ids, pinned]
+    .filter((id) => !placed.has(id))
+    .map((id): ListTile => ({ id, w: 1, h: 1 }));
+  return [...kept, ...fresh];
+}
 
 /** The three shapes a list has, each with its own previews. */
 export type TileKind = 'board' | 'table' | 'simple';

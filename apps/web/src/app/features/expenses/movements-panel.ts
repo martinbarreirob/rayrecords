@@ -6,11 +6,11 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -59,7 +59,7 @@ import {
 import { Icon } from '../../core/ui/icon';
 import { FitViewport } from '../../core/ui/fit-viewport';
 import { injectIsPhone } from '../../core/ui/viewport';
-import { DEFAULT_PAGE_SIZE, MIN_PAGE_SIZE, fitPageSize } from '../../core/ui/page-size';
+import { DEFAULT_PAGE_SIZE, MIN_PAGE_SIZE, fitPageSize, rowsPad } from '../../core/ui/page-size';
 import { NoticeService } from '../../core/ui/notice.service';
 import { AllCategoryStore } from '../categories/all-category';
 import { CategoryBadge } from '../categories/category-badge';
@@ -85,11 +85,9 @@ interface SectionCard {
 }
 
 /** Used until a real row can be measured. */
-const ROW_FALLBACK = 45;
+const ROW_FALLBACK = 52;
 /** Height of a day heading until one can be measured. */
-const DAY_FALLBACK = 36;
-/** The border of the table card, top and bottom. */
-const CARD_BORDER = 2;
+const DAY_FALLBACK = 40;
 
 @Component({
   selector: 'app-movements-panel',
@@ -136,8 +134,8 @@ const CARD_BORDER = 2;
                 [attr.aria-pressed]="section() === 'all'"
                 (click)="pick('all')"
               >
-                <app-category-badge class="section-icon" size="sm" [look]="allLook()" />
-                <span class="section-name">Todas</span>
+                <app-category-badge class="section-icon" size="md" [look]="allLook()" />
+                <span class="section-name truncate">Todas</span>
                 <span class="section-total num" [class.positive]="totals().balanceCents > 0">
                   {{ money(totals().balanceCents) }}
                 </span>
@@ -153,10 +151,10 @@ const CARD_BORDER = 2;
                 >
                   <app-category-badge
                     class="section-icon"
-                    size="sm"
+                    size="md"
                     [look]="card.look ?? uncategorized"
                   />
-                  <span class="section-name">{{ card.name }}</span>
+                  <span class="section-name truncate">{{ card.name }}</span>
                   @if (card.count) {
                     <span class="section-total num" [class.positive]="card.totalCents > 0">
                       {{ money(card.totalCents) }}
@@ -192,9 +190,9 @@ const CARD_BORDER = 2;
                 Reglas
               </button>
             </div>
-            @if (review().pendingTransactions > 0) {
+            @if (uncategorised() > 0) {
               <button type="button" class="alert warning review-link" (click)="open('revisar')">
-                <span>{{ reviewText() }}</span>
+                <span>{{ uncategorised() }} sin categoría</span>
                 <strong>Revisar</strong>
               </button>
             }
@@ -230,6 +228,7 @@ const CARD_BORDER = 2;
             <span class="group-toggle-label">Agrupar por fecha</span>
           </button>
           <label class="search">
+            <app-icon name="search" />
             <span class="sr-only">Filtrar por descripción</span>
             <input
               class="input"
@@ -259,7 +258,7 @@ const CARD_BORDER = 2;
             (click)="figuresOpen.set(!figuresOpen())"
           >
             <app-icon name="wallet" />
-            <span>Resumen</span>
+            <span>Totales</span>
           </button>
           <div id="mv-options" class="options" [class.open]="options()">
             <p-select
@@ -277,21 +276,20 @@ const CARD_BORDER = 2;
 
         <!--
           The figures of the period: the balance, and what went out and came in. Where height
-          is scarce (a phone, a short window) they are folded away behind the "Resumen" button.
+          is scarce (a phone, a short window) they are folded away behind the "Totales" button.
         -->
         <div id="mv-figures" class="figures-wrap" [class.open]="figuresOpen()">
           <section
             class="figures"
             aria-label="Totales del periodo"
             aria-live="polite"
+            [class.skel-in]="pending()"
             [attr.aria-busy]="pending()"
           >
             @if (pending()) {
-              <div class="skel-in figures-ghost" aria-hidden="true">
-                @for (row of ghostFigures; track $index) {
-                  <span class="skeleton ghost-figure"></span>
-                }
-              </div>
+              @for (row of ghostFigures; track row) {
+                <span class="skeleton ghost-figure" aria-hidden="true"></span>
+              }
             } @else {
               <div class="card fig fig-balance">
                 <span class="fig-label">Balance</span>
@@ -390,7 +388,7 @@ const CARD_BORDER = 2;
                     [pSortableColumnDisabled]="dayFeed()"
                   >
                     <span class="th-sort"
-                      >Categoría
+                      ><span class="cat-title">Categoría</span>
                       @if (!dayFeed()) {
                         <p-sorticon field="categoryName" />
                       }
@@ -404,7 +402,7 @@ const CARD_BORDER = 2;
             <ng-template #body let-row>
               <tr
                 class="mv-row"
-                [class.row-selected]="isSelected(row.id)"
+                [class.p-datatable-row-selected]="isSelected(row.id)"
                 [attr.role]="phone() ? 'button' : null"
                 [attr.tabindex]="phone() ? 0 : null"
                 (click)="onRowTap(row, $event)"
@@ -416,12 +414,14 @@ const CARD_BORDER = 2;
                 @if (!dayFeed()) {
                   <td class="c-date">{{ day(row.date) }}</td>
                 }
-                <td class="c-desc" [title]="row.description">{{ row.description }}</td>
+                <td class="c-desc" [title]="row.description">
+                  <span class="desc-text">{{ row.description }}</span>
+                </td>
                 <td class="c-amount num" [class.positive]="row.amountCents > 0">
                   {{ money(row.amountCents) }}
                 </td>
                 @if (showCategory()) {
-                  <td class="c-cat">
+                  <td class="c-cat" [title]="row.categoryName">
                     <span class="cat" [class.cat-none]="row.category === null">
                       <app-category-label
                         size="sm"
@@ -434,7 +434,7 @@ const CARD_BORDER = 2;
                 <td class="c-edit">
                   <button
                     type="button"
-                    class="btn ghost icon"
+                    class="btn ghost icon sm"
                     [attr.aria-label]="'Editar el movimiento ' + row.description"
                     (click)="edit(row)"
                   >
@@ -461,7 +461,8 @@ const CARD_BORDER = 2;
             <ng-template #footer>
               @if (visible().length) {
                 <tr class="mv-foot">
-                  <td class="f-label" [attr.colspan]="labelSpan()">
+                  <td class="f-start" [attr.colspan]="labelSpan() - 1"></td>
+                  <td>
                     {{ visible().length }}
                     {{ visible().length === 1 ? 'movimiento' : 'movimientos' }} · Total
                     {{ section() === 'all' ? 'visible' : 'sección' }}
@@ -482,7 +483,7 @@ const CARD_BORDER = 2;
                   </td>
                 </tr>
                 @for (row of ghostRows; track $index) {
-                  <tr class="mv-row skel-in" aria-hidden="true">
+                  <tr class="mv-row ghost-row" aria-hidden="true">
                     <td class="c-check"><span class="skeleton ghost-box"></span></td>
                     @if (!dayFeed()) {
                       <td class="c-date"><span class="skeleton ghost-date"></span></td>
@@ -551,7 +552,7 @@ const CARD_BORDER = 2;
           [disabled]="busy()"
           (valueChange)="bulkAssign($event ?? '')"
         />
-        <button type="button" class="btn ghost sm bulk-clear" (click)="clearSelection()">
+        <button type="button" class="btn sm bulk-clear" (click)="clearSelection()">
           @if (busy()) {
             Aplicando…
           } @else {
@@ -584,25 +585,8 @@ export class MovementsPanel {
   protected readonly uncategorized = UNCATEGORIZED_LOOK;
   protected readonly sortChoices = SORT_CHOICES;
 
-  /**
-   * What still has no category (movements and places), for the shortcut at the foot of the
-   * summary. The queue with a single group is asked for only for its two counters.
-   */
-  protected readonly review = toSignal(
-    toObservable(this.bus.version).pipe(
-      switchMap(() =>
-        this.api.reviewQueue(1).pipe(
-          map(({ pendingTransactions, pendingGroups }) => ({ pendingTransactions, pendingGroups })),
-          catchError(() => of({ pendingTransactions: 0, pendingGroups: 0 })),
-        ),
-      ),
-    ),
-    { initialValue: { pendingTransactions: 0, pendingGroups: 0 } },
-  );
-  protected readonly reviewText = computed(() => {
-    const { pendingTransactions: n } = this.review();
-    return `${n} sin categoría`;
-  });
+  /** Movements without a category, for the shortcut at the foot of the summary. */
+  readonly uncategorised = input(0);
   private readonly currentYear = Number(todayIn(DEFAULT_TIME_ZONE).slice(0, 4));
 
   // Filters
@@ -620,7 +604,7 @@ export class MovementsPanel {
   protected readonly pageSize = signal(DEFAULT_PAGE_SIZE);
   /** Where the figures fold (a phone, a short window) they stay folded away until asked for. */
   protected readonly figuresOpen = signal(false);
-  /** Least height of the table card (a page of `MIN_PAGE_SIZE` rows); `null` on a phone, where the page scrolls. */
+  /** Least height of the table box (a page of `MIN_PAGE_SIZE` rows); `null` on a phone, where the page scrolls. */
   protected readonly tableMinHeight = signal<number | null>(null);
   private footHeight = 0;
   private rowHeight = ROW_FALLBACK;
@@ -746,9 +730,7 @@ export class MovementsPanel {
     Math.max(1, ...this.sections().map((card) => Math.abs(card.totalCents))),
   );
 
-  protected dayHeading(date: string): string {
-    return formatDayHeading(date);
-  }
+  protected readonly dayHeading = formatDayHeading;
 
   protected dayTotal(date: string): number {
     return this.dayTotals().get(date) ?? 0;
@@ -970,16 +952,18 @@ export class MovementsPanel {
     }
     const header = card.querySelector('.p-datatable-thead')?.getBoundingClientRect().height ?? 0;
     // Like the totals row, the height of a row is remembered for when there is no row to measure.
-    const rowNow = card.querySelector('tr.mv-row')?.getBoundingClientRect().height;
-    if (rowNow) this.rowHeight = rowNow;
+    // The first row carries the air of the corners, which is counted apart; the last one is the totals.
+    const air = rowsPad(card);
+    const first = card.querySelector('tr.mv-row');
+    const rowNow = first?.getBoundingClientRect().height;
+    if (rowNow) this.rowHeight = rowNow - (first?.previousElementSibling ? 0 : air);
     const row = this.rowHeight + this.dayExtra(card);
     // The totals row only exists with movements: its height is remembered for the empty states.
     const footNow = card.querySelector('.p-datatable-tfoot')?.getBoundingClientRect().height;
     if (footNow) this.footHeight = footNow;
     const foot = this.footHeight;
-    // clientHeight leaves out the border of the card.
-    const size = fitPageSize(card.clientHeight - header - foot, row);
-    this.tableMinHeight.set(Math.round(header + MIN_PAGE_SIZE * row + foot + CARD_BORDER));
+    const size = fitPageSize(card.clientHeight - header - air - foot, row);
+    this.tableMinHeight.set(Math.round(header + air + MIN_PAGE_SIZE * row + foot));
     if (size === this.pageSize()) return;
     this.pageSize.set(size);
     this.first.update((first) => Math.floor(first / size) * size);

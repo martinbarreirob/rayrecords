@@ -1,4 +1,13 @@
-import { Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import type { LabelColor, ListLabel } from '@rayrecords/shared';
 import { Dropdown } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
@@ -29,6 +38,7 @@ type Row =
   imports: [Dropdown, Icon],
   styles: `
     @use '../../core/ui/breakpoints' as bp;
+    @use '../../core/ui/surface';
 
     :host {
       display: inline-flex;
@@ -38,24 +48,24 @@ type Row =
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 22px;
-      height: 22px;
+      width: 28px;
+      height: 28px;
       padding: 0;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-pill);
-      background: var(--surface);
+      border: 0;
+      border-radius: 50%;
+      background: var(--control);
       color: inherit;
-      font-size: 12px;
+      font-size: 16px;
       cursor: pointer;
 
       &:hover,
       &[aria-expanded='true'] {
-        background: var(--row-hover);
+        background: var(--control-hover);
       }
 
       @include bp.below(tablet) {
-        width: 32px;
-        height: 32px;
+        width: 36px;
+        height: 36px;
       }
     }
 
@@ -66,15 +76,14 @@ type Row =
     /* The field stays while the options scroll under it, up to the edge of the menu. */
     .search {
       position: sticky;
-      top: calc(-1 * var(--space-1));
+      top: 0;
       z-index: 1;
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) var(--space-1);
-      padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
-      border-bottom: 1px solid var(--line-soft);
-      background: var(--surface);
+      padding: var(--space-1) var(--menu-pad);
+      background: linear-gradient(var(--line), var(--line)) bottom /
+        calc(100% - 2 * var(--menu-pad)) 1px no-repeat var(--menu);
     }
 
     .search input {
@@ -87,46 +96,45 @@ type Row =
       background: transparent;
       color: var(--text);
       font: inherit;
-      font-size: var(--text-sm);
 
       &::placeholder {
         color: var(--muted);
       }
     }
 
+    .options {
+      padding: var(--menu-gap);
+    }
+
     .heading {
-      margin: var(--space-1) 0 0;
-      padding: var(--space-2) var(--space-3) var(--space-1);
+      padding: var(--space-2) var(--option-pad) var(--space-1);
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
       font-weight: 500;
 
       &.ruled {
-        border-top: 1px solid var(--line-soft);
+        @include surface.group;
       }
     }
 
     .row {
+      @include surface.option;
+
       display: flex;
       align-items: center;
       gap: var(--space-3);
-      min-height: var(--control-height);
-      padding: 0 var(--space-3);
-      border-radius: var(--radius-control);
-      font-size: var(--text-sm);
+      min-height: var(--menu-row-height);
+      padding: 0 6px 0 var(--option-pad);
       cursor: pointer;
 
       &.active {
-        background: var(--surface-2);
+        @include surface.option-on;
       }
     }
 
     .name {
       flex: 1 1 auto;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
 
     .quoted {
@@ -139,12 +147,13 @@ type Row =
       flex: none;
       align-items: center;
       justify-content: center;
-      width: 16px;
-      height: 16px;
-      border: 1px solid var(--line-strong);
-      border-radius: 4px;
+      width: 20px;
+      height: 20px;
+      border: 1.75px solid var(--line-strong);
+      border-radius: 6px;
       color: transparent;
-      font-size: 12px;
+      font-size: 14px;
+      --icon-stroke: 3;
       visibility: hidden;
     }
 
@@ -160,19 +169,22 @@ type Row =
     }
 
     .recolor {
-      display: inline-flex;
+      display: inline-grid;
       flex: none;
-      padding: var(--space-1);
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
       border: 0;
-      border-radius: var(--radius-sm);
+      border-radius: 50%;
       background: none;
       color: var(--muted);
-      font-size: 14px;
+      font-size: 18px;
       visibility: hidden;
       cursor: pointer;
 
       &:hover {
-        background: var(--line);
+        background: var(--control-press);
         color: var(--text);
       }
     }
@@ -182,20 +194,14 @@ type Row =
     }
 
     .none {
-      margin: 0;
-      padding: var(--space-2) var(--space-3);
+      padding: var(--space-2) var(--option-pad);
       color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     @include bp.below(tablet) {
       .search input {
         min-height: var(--touch-target);
         font-size: max(16px, var(--text-base));
-      }
-
-      .row {
-        min-height: var(--touch-target);
       }
 
       .search .kbd {
@@ -235,7 +241,13 @@ type Row =
           }
         </div>
 
-        <div id="label-options" role="listbox" [attr.aria-label]="placeholder()">
+        <div
+          #list
+          id="label-options"
+          class="options"
+          role="listbox"
+          [attr.aria-label]="placeholder()"
+        >
           @for (row of rows(); track $index; let i = $index) {
             @if (i === othersAt()) {
               <p class="heading" [class.ruled]="i > 0" role="presentation">Etiquetas de la lista</p>
@@ -246,14 +258,13 @@ type Row =
               [id]="'label-option-' + i"
               [class.active]="i === active()"
               [attr.aria-selected]="row.kind === 'label' && selected().includes(row.option.name)"
-              (mousemove)="active.set(i)"
               (click)="press(row)"
             >
               @switch (row.kind) {
                 @case ('label') {
                   <span class="box"><app-icon name="check" /></span>
                   <span [class]="'label-dot label-' + row.option.color"></span>
-                  <span class="name">{{ row.option.name }}</span>
+                  <span class="name truncate">{{ row.option.name }}</span>
                   <button
                     type="button"
                     class="recolor"
@@ -267,13 +278,13 @@ type Row =
                 }
                 @case ('create') {
                   <app-icon name="plus" />
-                  <span class="name"
+                  <span class="name truncate"
                     >Crear etiqueta: <span class="quoted">«{{ row.name }}»</span></span
                   >
                 }
                 @case ('color') {
                   <span [class]="'label-dot label-' + row.color"></span>
-                  <span class="name">{{ row.label }}</span>
+                  <span class="name truncate">{{ row.label }}</span>
                 }
               }
             </div>
@@ -308,6 +319,24 @@ export class LabelPicker {
 
   private readonly dropdown = viewChild.required(Dropdown);
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+
+  /**
+   * The row under the mouse is the active one. Not a listener of the template: that one checks the
+   * card again at every move, and here only a change of row does.
+   */
+  private readonly follow = effect((onCleanup) => {
+    const list = this.list()?.nativeElement;
+    if (!list) return;
+    const move = (event: MouseEvent) => {
+      const row = (event.target as Element).closest('[role="option"]');
+      const index = row ? [...list.querySelectorAll('[role="option"]')].indexOf(row) : -1;
+      if (index >= 0) this.active.set(index);
+    };
+    list.addEventListener('mousemove', move, { passive: true });
+    onCleanup(() => list.removeEventListener('mousemove', move));
+  });
 
   protected readonly placeholder = computed(() => {
     const coloring = this.coloring();

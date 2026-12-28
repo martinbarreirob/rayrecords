@@ -1,4 +1,5 @@
-import { monthTitle, shiftMonth } from '../calendar/calendar-grid';
+import { shiftMonth } from '../../core/month-grid';
+import { monthTitle } from '../../core/day-labels';
 import type { Period } from './movements-logic';
 
 export interface PeriodPreset {
@@ -50,7 +51,7 @@ export function singleMonthPresets(currentMonth: string): PeriodPreset[] {
 
 /** `2026-11` to `noviembre 2026`. */
 export function singleMonthLabel(month: string): string {
-  return monthTitle(month).replace(' de ', ' ').toLowerCase();
+  return monthTitle(month);
 }
 
 /** January to December of the year. */

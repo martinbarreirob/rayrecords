@@ -21,6 +21,7 @@ import { RefreshBus } from '../../core/refresh';
 import { COPY_FAILED, copyText, downloadText } from '../../core/text-export';
 import { AddButton } from '../../core/ui/add-button';
 import { Dropdown } from '../../core/ui/dropdown';
+import { FilterMenu } from '../../core/ui/filter-menu';
 import { Icon } from '../../core/ui/icon';
 import type { IconName } from '../../core/ui/tabler-icons.generated';
 import { injectIsPhone } from '../../core/ui/viewport';
@@ -46,6 +47,7 @@ import { ListTable } from './list-table';
 import { ListsSkeleton } from './lists-skeleton';
 import { ListsStore } from './lists.store';
 import { listIcon } from './settings-logic';
+import { dangerQuestion } from '../../core/ui/confirmations';
 
 interface ExportOption {
   icon: IconName;
@@ -93,6 +95,7 @@ const EXPORTS: readonly ExportOption[] = [
     ConfirmDialogModule,
     AddButton,
     Dropdown,
+    FilterMenu,
     Icon,
     ItemDialog,
     ItemSidebar,
@@ -105,60 +108,54 @@ const EXPORTS: readonly ExportOption[] = [
   styles: `
     @use '../../core/ui/breakpoints' as bp;
 
+    /* As app-page-header, with the icon of the list in the title. */
     .head {
+      --control-height: var(--control-height-lg);
+
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: var(--space-3) var(--space-5);
       min-height: var(--control-height);
-      margin-bottom: var(--space-5);
+      margin-bottom: 20px;
     }
 
     .title {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
-      gap: var(--space-1) 10px;
+      gap: 0 var(--space-3);
       min-width: 0;
     }
 
-    .crumb {
-      color: var(--muted);
-      font-size: var(--text-base);
-    }
-
+    .crumb,
     .crumb a {
       color: var(--muted);
+      font-size: var(--text-lg);
     }
 
-    /* The same size as the title of every other screen (see PageHeader). */
     h1 {
       overflow-wrap: anywhere;
-      font-size: var(--text-xl);
     }
 
     .list-icon {
       margin-right: var(--space-1);
       color: var(--muted);
-      vertical-align: -2px;
+      font-size: 0.8em;
+      vertical-align: -0.06em;
     }
 
     .head-tools {
       display: flex;
       align-items: center;
       gap: var(--space-2);
-    }
-
-    /* The same weight as the buttons next to it. */
-    .export-text {
-      font-weight: 500;
+      /* On the right also in a row of their own. */
+      margin-left: auto;
     }
 
     .summary {
-      margin-left: var(--space-2);
       color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     .toolbar {
@@ -175,7 +172,7 @@ const EXPORTS: readonly ExportOption[] = [
     }
 
     .tag {
-      flex: 0 1 190px;
+      flex: 0 1 240px;
     }
 
     .quick {
@@ -186,46 +183,17 @@ const EXPORTS: readonly ExportOption[] = [
       margin-left: auto;
     }
 
-    /* Shows that the list is filtered while the filters are folded. */
-    .filters-toggle.on {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
     /* Ghost title while the list is still unknown: takes the space of the real header. */
-    .skeleton.head-skeleton {
+    .head-skeleton {
       width: 240px;
       max-width: 100%;
       height: var(--control-height);
-      margin-bottom: var(--space-5);
-      /* Appears with a delay, like the rest of the skeleton: a fast load never shows it. */
-      opacity: 0;
-      animation:
-        skeleton-shimmer 1.4s ease-in-out infinite,
-        skeleton-in 0.2s ease-out 0.15s forwards;
-    }
-
-    @keyframes skeleton-in {
-      to {
-        opacity: 1;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .skeleton.head-skeleton {
-        animation: skeleton-in 0.01s ease-out 0.15s forwards;
-      }
+      margin-bottom: 20px;
     }
 
     @include bp.below(tablet) {
-      /* The tools keep their icon (each has its accessible name) and stay on one row. */
-      .cfg-text {
-        display: none;
-      }
-
       h1 {
-        font-size: 22px;
-        letter-spacing: -0.02em;
+        font-size: var(--text-xl);
       }
 
       /* The count is of no use at this size: the room goes to the title. */
@@ -234,27 +202,31 @@ const EXPORTS: readonly ExportOption[] = [
       }
 
       .head {
+        --control-height: var(--touch-target);
+
         margin-bottom: var(--space-3);
       }
 
-      .search,
-      .tag,
+      .toolbar {
+        gap: var(--space-2);
+      }
+
+      /* The search takes what its two buttons leave; the quick entry has its own row. */
+      .search {
+        flex: 1 1 0;
+        min-width: 0;
+        max-width: none;
+      }
+
+      .tag {
+        flex: none;
+        width: 100%;
+      }
+
       .quick {
         flex: 1 1 100%;
         max-width: none;
         margin-left: 0;
-      }
-
-      .head-tools .btn,
-      .toolbar .input,
-      .toolbar .select,
-      .toolbar .btn,
-      .segmented > button {
-        min-height: var(--touch-target);
-      }
-
-      .toolbar ::ng-deep .p-select {
-        min-height: var(--touch-target);
       }
     }
   `,
@@ -276,9 +248,9 @@ const EXPORTS: readonly ExportOption[] = [
           </div>
 
           <div class="head-tools">
-            <app-dropdown label="Exportar la lista" buttonClass="trigger icon-phone">
+            <app-dropdown label="Exportar la lista" buttonClass="btn icon-phone">
               <app-icon trigger name="download" />
-              <span trigger class="label export-text">Exportar</span>
+              <span trigger class="label">Exportar</span>
               <div panel class="dd-menu" role="menu" aria-label="Exportar">
                 @for (option of exports; track option.label) {
                   <button
@@ -295,12 +267,12 @@ const EXPORTS: readonly ExportOption[] = [
             </app-dropdown>
             <button
               type="button"
-              class="btn"
+              class="btn icon-phone"
               aria-label="Configurar la lista"
               (click)="settingsOpen.set(true)"
             >
               <app-icon name="settings" />
-              <span class="cfg-text">Configurar</span>
+              <span class="label">Configurar</span>
             </button>
             @if (!phone()) {
               <ng-container *ngTemplateOutlet="addButton" />
@@ -309,36 +281,21 @@ const EXPORTS: readonly ExportOption[] = [
         </header>
 
         <!-- One button for every size (it listens for Alt N): in the header, or on a phone in the
-             row under it, where it has room for its text. -->
+             row under it, next to the search. -->
         <ng-template #addButton>
           <app-add-button
             label="Nuevo elemento"
-            [fillOnMobile]="true"
+            [iconOnMobile]="true"
             (pressed)="list.board ? newCard() : creating.set(true)"
           />
         </ng-template>
 
         <div class="toolbar" role="search">
-          @if (phone()) {
-            <button
-              type="button"
-              class="btn filters-toggle"
-              [class.on]="filtering()"
-              aria-controls="list-filters"
-              [attr.aria-expanded]="filtersOpen()"
-              (click)="filtersOpen.set(!filtersOpen())"
-            >
-              <app-icon name="adjustments-horizontal" />
-              Filtros
-            </button>
-            <ng-container *ngTemplateOutlet="addButton" />
-          }
-          <!-- On a phone the filters stay folded behind their button. -->
-          @if (!phone() || filtersOpen()) {
+          <label class="search">
+            <app-icon name="search" />
             <input
               #qInput
-              id="list-filters"
-              class="input search"
+              class="input"
               type="search"
               autocomplete="off"
               aria-label="Buscar en la lista"
@@ -346,6 +303,20 @@ const EXPORTS: readonly ExportOption[] = [
               [value]="q()"
               (input)="q.set(qInput.value)"
             />
+          </label>
+          @if (phone()) {
+            <app-filter-menu [count]="tag() ? 1 : 0" (cleared)="tag.set('')">
+              <div class="field">
+                <span>Etiqueta</span>
+                <ng-container *ngTemplateOutlet="tagFilter" />
+              </div>
+            </app-filter-menu>
+            <ng-container *ngTemplateOutlet="addButton" />
+          } @else {
+            <ng-container *ngTemplateOutlet="tagFilter" />
+          }
+
+          <ng-template #tagFilter>
             <p-select
               class="tag"
               [options]="knownTags()"
@@ -363,7 +334,7 @@ const EXPORTS: readonly ExportOption[] = [
                 <span class="tag-chip"><span [class]="dot(label)"></span>{{ label }}</span>
               </ng-template>
             </p-select>
-          }
+          </ng-template>
 
           @if (!showBoard()) {
             <form class="quick" (submit)="add($event)">
@@ -457,8 +428,9 @@ const EXPORTS: readonly ExportOption[] = [
       } @else if (store.failed()) {
         <p class="alert" role="alert">No se pudieron cargar las listas.</p>
       } @else {
-        <span class="skeleton title head-skeleton" aria-hidden="true"></span>
-        <app-lists-skeleton variant="table" message="Cargando lista…" />
+        <app-lists-skeleton variant="table" message="Cargando lista…">
+          <span class="skeleton head-skeleton" aria-hidden="true"></span>
+        </app-lists-skeleton>
       }
     </div>
 
@@ -487,8 +459,6 @@ export class ListDetailPage {
   /** The dialog is open to create an element (Alt N); a board writes its new card in the panel. */
   protected readonly creating = signal(false);
   protected readonly settingsOpen = signal(false);
-  /** On a phone the search and the label filter stay folded until they are asked for. */
-  protected readonly filtersOpen = signal(false);
   protected readonly phone = injectIsPhone();
   /**
    * What the card editor of a board shows: the id of a card, or a new card being written (a draft,
@@ -580,7 +550,6 @@ export class ListDetailPage {
       this.editing.set(null);
       this.creating.set(false);
       this.settingsOpen.set(false);
-      this.filtersOpen.set(false);
       this.panel.set(null);
     }
     this.api.items(id).subscribe({
@@ -703,16 +672,14 @@ export class ListDetailPage {
   }
 
   protected askRemove(item: Item): void {
-    this.confirmation.confirm({
-      header: 'Borrar elemento',
-      message: `¿Borrar «${item.title}»? No se puede deshacer.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Borrar',
-      rejectLabel: 'Cancelar',
-      acceptButtonProps: { severity: 'danger' },
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () => this.remove(item),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Borrar elemento',
+        message: `¿Borrar «${item.title}»? No se puede deshacer.`,
+        acceptLabel: 'Borrar',
+        accept: () => this.remove(item),
+      }),
+    );
   }
 
   private remove(item: Item): void {

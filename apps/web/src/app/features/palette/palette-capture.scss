@@ -1,3 +1,5 @@
+@use '../../core/ui/surface';
+
 :host {
   display: block;
   flex: 1;
@@ -21,12 +23,11 @@ p {
 .done,
 .error {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  font-size: var(--text-sm);
 }
 
 .done {
@@ -57,17 +58,11 @@ p {
 
 /* Preview: where it will go and what will be saved. */
 .plan {
+  @include surface.inset;
+
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-}
-
-.plan.incomplete {
-  border-style: dashed;
 }
 
 .dest {
@@ -78,30 +73,25 @@ p {
 
 .to {
   color: var(--muted);
-  font-size: var(--text-sm);
 }
 
-.destination {
-  font-weight: 600;
-
-  &.warn {
-    border-color: var(--warning);
-    background: var(--warning-soft);
-    color: var(--warning);
-  }
+.destination.warn {
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .title {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--text);
   overflow-wrap: anywhere;
   -webkit-line-clamp: 3;
   line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 
-.extras {
+/* Prefix suggestions: the first is accepted with Tab; all with a tap. */
+.extras,
+.suggest {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -109,33 +99,12 @@ p {
 
 .notice {
   color: var(--warning);
-  font-size: var(--text-sm);
 }
 
-/* Prefix suggestions: the first is accepted with Tab; all with a tap. */
-.suggest {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.suggestion {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+/* Its key stands on the chip, not on the dialog. */
+.suggestion .kbd {
+  margin-left: -8px;
   background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-
-  &:hover {
-    border-color: var(--accent);
-  }
 }
 
 /* Help with examples while there is no text yet. */
@@ -144,7 +113,6 @@ p {
   flex-direction: column;
   gap: var(--space-3);
   color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 .examples {
@@ -176,28 +144,13 @@ p {
   gap: var(--space-2);
 }
 
-.prefix {
-  min-height: 28px;
-  cursor: pointer;
-
-  &:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-}
-
 .send {
   display: flex;
   justify-content: flex-end;
 }
 
-.send .btn {
-  gap: var(--space-2);
-}
-
-.send .kbd.enter {
-  border-color: currentcolor;
-  background: transparent;
+.send .kbd {
+  background: color-mix(in srgb, currentcolor 20%, transparent);
   color: inherit;
 }
 
@@ -221,7 +174,6 @@ p {
     padding: var(--space-3);
   }
 
-  .send .btn,
   .suggestion,
   .prefix {
     min-height: var(--touch-target);

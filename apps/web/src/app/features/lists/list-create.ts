@@ -28,20 +28,15 @@ import { ListsStore } from './lists.store';
   selector: 'app-list-create',
   imports: [Icon, ColumnEditor],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+    @use '../../core/ui/surface';
+
     :host {
       display: block;
     }
 
     .back {
-      margin-bottom: var(--space-3);
-      padding-inline: 0;
-      border: 0;
-      background: none;
-      color: var(--muted);
-
-      &:hover {
-        color: var(--text);
-      }
+      margin: 0 0 var(--space-3) -16px;
     }
 
     /* Step 1: the three cards, centred horizontally and close to the top. */
@@ -55,6 +50,8 @@ import { ListsStore } from './lists.store';
 
     .pick h2 {
       font-size: var(--text-xl);
+      font-weight: 700;
+      line-height: 28px;
       text-align: center;
     }
 
@@ -67,26 +64,25 @@ import { ListsStore } from './lists.store';
     }
 
     .type {
+      @include surface.card(20px);
+
       display: flex;
       align-items: center;
       gap: var(--space-4);
       width: 100%;
-      padding: var(--space-4) var(--space-5);
-      border: 1.5px solid var(--line);
-      border-radius: var(--radius-xl);
-      background: var(--surface);
       color: var(--text);
       font: inherit;
       text-align: left;
       cursor: pointer;
 
       &:hover {
-        border-color: var(--accent);
+        background: var(--page-control-hover);
       }
 
       strong {
         display: block;
-        font-size: var(--text-base);
+        font-size: var(--text-lg);
+        font-weight: 600;
       }
 
       small {
@@ -102,10 +98,10 @@ import { ListsStore } from './lists.store';
       flex: none;
       align-items: center;
       justify-content: center;
-      width: 40px;
-      height: 40px;
-      border-radius: var(--radius-lg);
-      background: var(--surface-2);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--control);
       font-size: 20px;
     }
 
@@ -119,7 +115,7 @@ import { ListsStore } from './lists.store';
 
     .step {
       color: var(--muted);
-      font-size: var(--text-xs);
+      font-size: var(--text-sm);
     }
 
     .names {
@@ -138,17 +134,9 @@ import { ListsStore } from './lists.store';
       align-items: center;
     }
 
-    @media (width <= 767px) {
+    @include bp.below(tablet) {
       .pick {
         margin-top: var(--space-4);
-      }
-
-      .back {
-        min-height: var(--touch-target);
-      }
-
-      .type {
-        padding: var(--space-4);
       }
     }
   `,

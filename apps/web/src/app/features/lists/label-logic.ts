@@ -1,5 +1,5 @@
 import { LABEL_COLORS, type LabelColor, type ListLabel } from '@rayrecords/shared';
-import { plain } from './board-logic';
+import { normalizeText } from '../../core/text';
 
 /** A label as the menu offers it. */
 export interface LabelOption {
@@ -56,8 +56,8 @@ export function labelName(text: string): string {
 
 /** The options that contain what was typed, whatever the accents. */
 export function searchBy<T>(options: readonly T[], query: string, text: (option: T) => string) {
-  const wanted = plain(query.trim());
-  return options.filter((option) => plain(text(option)).includes(wanted));
+  const wanted = normalizeText(query);
+  return options.filter((option) => normalizeText(text(option)).includes(wanted));
 }
 
 /**
