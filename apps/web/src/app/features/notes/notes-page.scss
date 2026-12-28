@@ -1,20 +1,15 @@
-/*
- * On desktop the screen uses the .page column as is (same max width and margins as the global
- * header and the capture bar) and only fixes the height: exactly what is left of the window under
- * the header and the capture. --notes-top is what everything above takes up (it is measured in the
- * page); if the notes go lower, the canvas scrolls inside its box and the page does not grow.
- */
+@use '../../core/ui/breakpoints' as bp;
+@use '../../core/ui/fit-viewport';
+
 /* A custom element is inline by default, which drops the side padding of .page on a phone. */
 :host(.page) {
   display: block;
 }
 
-@media (width >= 768px) {
+/* On desktop it takes what is left of the window; notes that go lower scroll inside the canvas. */
+@include bp.from(tablet) {
   :host(.page) {
-    display: flex;
-    flex-direction: column;
-    height: calc(100dvh - var(--notes-top, 0px));
-    padding-bottom: var(--space-3);
+    @include fit-viewport.screen(0px, var(--space-3));
   }
 }
 
@@ -25,16 +20,8 @@
   margin-bottom: var(--space-3);
 }
 
-.alert .close {
-  flex: none;
+.alert .btn {
   margin-left: auto;
-  padding: 0 var(--space-1);
-  border: 0;
-  background: none;
-  color: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 app-page-header {
@@ -48,147 +35,26 @@ app-page-header {
   gap: var(--space-2);
 }
 
-.actions .btn[aria-expanded='true'],
-.actions .btn[aria-pressed='true'] {
-  border-color: var(--line-strong);
-  background: var(--surface-2);
+/* «Terminadas» with its panel open. */
+.actions .btn[aria-expanded='true'] {
+  background: var(--control-hover);
 }
 
-/* Icons of the header buttons (Ordenar has icon and text; the lock, icon only). */
-.actions .btn app-icon {
-  font-size: var(--text-sm);
-}
-
-/* Locked is the safe default state; unlocked is highlighted so it does not go unnoticed. */
-.actions .btn.icon[aria-pressed='false'] app-icon {
-  color: var(--accent);
-}
-
-/*
- * The area where notes can be placed. It scrolls with a finger on the background (cards and
- * group headers capture the gesture) and has its own scroll, both ways, if there are cards past the
- * right or the bottom edge. It takes the height its box has left (flex), never more.
- */
-.board {
+.canvas {
   position: relative;
-  isolation: isolate;
   flex: 1 1 0;
-  width: 100%;
-  min-height: 0;
-  overflow: auto;
-  touch-action: pan-x pan-y;
-  user-select: none;
-  border-radius: var(--radius-container);
-  /* Bounded, subtle box. The border is an inner shadow, not border: so the cards' origin (left/top) matches x/y. */
-  box-shadow: inset 0 0 0 1px var(--line);
-  /* The outline always exists, transparent: only its colour is animated (the style is not). */
-  outline: 1.5px dashed transparent;
-  outline-offset: -1px;
-  transition: outline-color 0.12s ease-out;
-}
-
-/*
- * The notes box: the canvas and, below it, the shortcut bar, inside one outline. The bar is a
- * sibling of the canvas, so it never covers a note and does not scroll sideways with them.
- */
-.frame {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-width: 0;
   /* Never less than a few notes tall: on a very short window the page scrolls instead. */
   min-height: 240px;
   border-radius: var(--radius-container);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--canvas);
 }
 
-.frame .board {
-  box-shadow: none;
+/* Over the bar of the canvas. */
+app-toast {
+  bottom: 84px;
 }
 
-/* First load: the canvas box with the skeleton inside; nothing is placed or scrolled. */
-.board.loading {
-  overflow: hidden;
-  cursor: progress;
-}
-
-/* While something is dragged or resized, the limit of where it can be placed is visible. */
-.board.active {
-  outline-color: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-/* A bit of canvas beyond the farthest and the lowest item: it can be scrolled up to there. */
-.board::after {
-  content: '';
-  position: absolute;
-  top: var(--board-bottom, 0);
-  left: var(--board-right, 0);
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-
-.board-empty {
-  position: absolute;
-  top: var(--space-3);
-  left: var(--space-3);
-  width: min(100%, 420px);
-  line-height: 1.6;
-  pointer-events: none;
-}
-
-.marquee {
-  position: absolute;
-  z-index: var(--z-drag);
-  /* Translucent with a thin border: lets the cards being selected show through. */
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  pointer-events: none;
-}
-
-/* Invisible layer while dragging: fixes the cursor across the window and avoids hovers and selections. */
-.drag-shield {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-overlay);
-  cursor: grabbing;
-}
-
-.drag-shield.resize {
-  cursor: nwse-resize;
-}
-
-/* Floating notices («Deshacer», «Disposición bloqueada»): stacked and centred above the shortcut bar. */
-.toasts {
-  position: fixed;
-  bottom: 64px;
-  left: 50%;
-  z-index: calc(var(--z-nav) + 1);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: calc(100% - var(--space-5));
-  translate: -50% 0;
-  pointer-events: none;
-}
-
-.undo {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--text);
-  color: var(--bg);
-  box-shadow: var(--shadow-md);
-  font-size: var(--text-sm);
-  pointer-events: auto;
-  animation: rise 0.18s ease-out;
-}
-
-.undo button {
+.toast-action {
   min-height: 32px;
   padding: 0 var(--space-3);
   border: 0;
@@ -197,26 +63,38 @@ app-page-header {
   color: inherit;
   font-weight: 600;
   cursor: pointer;
-}
 
-.undo button:hover {
-  background: var(--line-strong);
-  color: var(--text);
-}
-
-.undo .dismiss {
-  padding: 0;
-  width: 32px;
-  font-size: var(--text-lg);
-  font-weight: 400;
-  line-height: 1;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    translate: 0 8px;
+  &:hover {
+    background: color-mix(in srgb, currentcolor 16%, transparent);
   }
+}
+
+.confirm {
+  --modal-width: 440px;
+}
+
+.confirm-body {
+  padding: 28px;
+
+  h2 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    letter-spacing: -0.014em;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 22px;
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
 }
 
 @media (width <= 767px) {
@@ -224,49 +102,17 @@ app-page-header {
     padding-bottom: 96px;
   }
 
-  /* 44 px touch targets. «Terminadas» sits on the title's row, on the right. */
-  .actions .btn {
-    flex: none;
-    min-height: var(--touch-target);
-    padding: 0 var(--space-2);
-    font-size: var(--text-xs);
-  }
-
-  .alert .close {
-    min-height: var(--touch-target);
-    padding: 0 var(--space-2);
-  }
-
   /* To the left of the floating «Nueva nota» button, at the same height. */
-  .toasts {
+  app-toast {
     right: 96px;
     bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
-    left: var(--space-4);
-    max-width: none;
-    align-items: stretch;
-    translate: none;
   }
 
-  .undo {
-    min-height: 56px;
-    border-radius: var(--radius-container);
+  .confirm-body {
+    padding: 0 var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
   }
 
-  .undo button {
-    min-height: var(--touch-target);
-  }
-
-  .undo .dismiss {
-    width: var(--touch-target);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .undo {
-    animation: none;
-  }
-
-  .board {
-    transition: none;
+  .confirm-actions .btn {
+    flex: 1;
   }
 }

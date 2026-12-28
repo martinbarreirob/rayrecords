@@ -29,8 +29,7 @@ interface GhostGroup {
   styles: `
     :host {
       display: block;
-      opacity: 0;
-      animation: skeleton-in 0.2s ease-out 0.15s forwards;
+      animation: fade-in var(--motion) var(--ease) 0.15s backwards;
     }
 
     /* Desktop: fills the canvas box, without receiving clicks. */
@@ -41,88 +40,46 @@ interface GhostGroup {
       pointer-events: none;
     }
 
-    @keyframes skeleton-in {
-      to {
-        opacity: 1;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      :host {
-        animation-duration: 0.01s;
-      }
-    }
-
-    /* Same measures as app-note-card: border, 12 px padding and 18 px round checkbox. */
+    /* Same measures as app-note-card. */
     .ghost-card {
       position: absolute;
-      display: flex;
-      gap: var(--space-3);
-      padding: var(--space-3);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface);
-    }
-
-    .ghost-card .circle {
-      width: 18px;
-      height: 18px;
-      margin-top: 1px;
+      padding: 14px var(--space-4);
+      border-radius: var(--radius-lg);
+      background: var(--note);
     }
 
     .body {
       display: grid;
-      flex: 1;
       gap: var(--space-2);
-      align-content: start;
-      min-width: 0;
-      padding-top: 6px;
+      padding-block: 4px;
     }
 
     /* Same measures as app-note-group: box with header and the cards inside. */
     .ghost-group {
       position: absolute;
-      border-radius: var(--radius-md);
-      background: var(--surface-2);
-      box-shadow: inset 0 0 0 1.5px var(--line);
+      border-radius: var(--radius-container);
+      background: var(--canvas-group);
     }
 
     .group-head {
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+      height: 48px;
+      padding-left: 24px;
     }
 
     .group-head .title {
       width: 120px;
     }
 
-    .group-head .pill {
-      width: 20px;
-      height: 16px;
-    }
-
-    /* Mobile: rows like those of the notes list (22 px checkbox and one or two lines). */
+    /* Mobile: rows like those of the notes list (one or two lines). */
     .ghost-row {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--space-3);
       min-height: var(--touch-target);
       margin-bottom: var(--space-2);
-      padding: var(--space-3) 14px;
-      border: 1px solid var(--line);
+      padding: 14px var(--space-4);
       border-radius: var(--radius-lg);
       background: var(--surface);
-    }
-
-    .ghost-row .circle {
-      width: 22px;
-      height: 22px;
-    }
-
-    .ghost-row .body {
-      padding-top: 6px;
     }
   `,
   template: `
@@ -132,7 +89,6 @@ interface GhostGroup {
       <div aria-hidden="true">
         @for (lines of rows; track $index) {
           <div class="ghost-row">
-            <span class="skeleton circle"></span>
             <div class="body">
               @for (width of lines; track $index) {
                 <span class="skeleton line" [style.width.%]="width"></span>
@@ -150,7 +106,6 @@ interface GhostGroup {
             [style.top.px]="card.y"
             [style.width.px]="width"
           >
-            <span class="skeleton circle"></span>
             <div class="body">
               @for (line of card.lines; track $index) {
                 <span class="skeleton line" [style.width.%]="line"></span>
@@ -168,7 +123,6 @@ interface GhostGroup {
         >
           <div class="group-head">
             <span class="skeleton title"></span>
-            <span class="skeleton pill"></span>
           </div>
           @for (card of group.cards; track $index) {
             <div
@@ -177,7 +131,6 @@ interface GhostGroup {
               [style.top.px]="card.y"
               [style.width.px]="width"
             >
-              <span class="skeleton circle"></span>
               <div class="body">
                 @for (line of card.lines; track $index) {
                   <span class="skeleton line" [style.width.%]="line"></span>
@@ -196,18 +149,18 @@ export class NotesSkeleton {
 
   protected readonly width = NOTE_CARD_WIDTH;
   protected readonly cards: GhostCard[] = [
-    { x: 16, y: 16, lines: [70, 100, 60] },
-    { x: 312, y: 16, lines: [55, 90] },
-    { x: 608, y: 16, lines: [80, 100, 45] },
+    { x: 24, y: 24, lines: [70, 100, 60] },
+    { x: 320, y: 24, lines: [55, 90] },
+    { x: 616, y: 24, lines: [80, 100, 45] },
   ];
   protected readonly group: GhostGroup = {
-    x: 16,
-    y: 160,
-    w: 600,
-    h: 188,
+    x: 24,
+    y: 144,
+    w: 296,
+    h: 216,
     cards: [
-      { x: 16, y: 52, lines: [65, 100, 85] },
-      { x: 312, y: 52, lines: [50, 90] },
+      { x: 8, y: 48, lines: [65, 100, 85] },
+      { x: 8, y: 134, lines: [50, 90] },
     ],
   };
   /** Lines of each ghost row on mobile (one or two). */
