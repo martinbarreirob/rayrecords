@@ -2,15 +2,22 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
+  SECTION_IDS,
   SERVICE_IDS,
   SERVICE_LABELS,
+  sectionsSummary,
   type AdminUserDetail,
   type AdminUserSummary,
 } from '@rayrecords/shared';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
-import { formatDateTime } from '../../core/format';
+import { formatDateTime, shownLabel } from '../../core/format';
 import { AddButton } from '../../core/ui/add-button';
+import { DATA_TABLE } from '../../core/ui/data-table/data-table';
+import { TableColumns } from '../../core/ui/data-table/table-columns';
+import { createTable } from '../../core/ui/data-table/table-model';
+import { FilterMenu } from '../../core/ui/filter-menu';
+import { Icon } from '../../core/ui/icon';
 import { PageHeader } from '../../core/ui/page-header';
 import { ROLE_LABELS, shownName } from '../../core/user-name';
 import { NewUserDialog } from './new-user-dialog';
@@ -19,222 +26,48 @@ import {
   STATUS_FILTERS,
   filterUsers,
   indexUsers,
-  shownLabel,
   statusBadges,
   statusFilterOf,
   type UserFilters,
 } from './users-logic';
 
 /**
- * «Usuarios» of the administration: every account in a table (name and username, contact, role,
- * services, state and last sign-in) with a search and filters by role, state and service. New
- * accounts are created in a dialog; each row opens the user's page.
+ * «Usuarios» of the administration: every account in a table whose columns are chosen, with a search
+ * and filters by role, state and service. New accounts are created in a dialog; each row opens the
+ * user's page.
  */
 @Component({
   selector: 'app-users-page',
-  imports: [FormsModule, RouterLink, PageHeader, AddButton, NewUserDialog],
+  imports: [
+    FormsModule,
+    RouterLink,
+    Icon,
+    PageHeader,
+    AddButton,
+    DATA_TABLE,
+    TableColumns,
+    FilterMenu,
+    NewUserDialog,
+  ],
   host: { class: 'page' },
   styles: `
     .alert {
       margin-bottom: var(--space-3);
     }
 
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2) var(--space-3);
-      margin-bottom: var(--space-3);
+    .list-toolbar {
+      --search-width: 480px;
     }
 
-    .search {
-      flex: 0 1 320px;
-      min-width: 12rem;
-    }
-
-    .search .input {
-      appearance: none;
-    }
-
-    .filter {
-      flex: 0 0 auto;
-      width: auto;
-      min-width: 9rem;
-    }
-
-    .spacer {
-      flex: 1;
-    }
-
-    .shown {
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
-
-    .list {
-      min-width: 0;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
-    }
-
-    .list > .empty {
-      margin: var(--space-3);
-    }
-
-    .list > .empty .btn {
-      margin-left: var(--space-2);
-    }
-
-    .table-scroll {
-      overflow-x: auto;
-    }
-
-    .table td {
-      vertical-align: middle;
-    }
-
+    /* The whole row opens the user; the name is a link for the keyboard and a new tab. */
     .name {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 10rem;
-    }
-
-    /* The whole row opens the user; the name stays a link so the keyboard and a new tab reach it. */
-    .user-row {
-      cursor: pointer;
-    }
-
-    .name a {
       color: inherit;
       font-weight: 500;
-      text-decoration: none;
-      text-underline-offset: 2px;
     }
 
-    .name small,
-    .muted {
-      color: var(--muted);
-      font-size: var(--text-xs);
-    }
-
-    .chips,
     .badges {
-      display: flex;
-      flex-wrap: wrap;
+      display: inline-flex;
       gap: var(--space-1);
-    }
-
-    .chips .chip {
-      font-size: var(--text-xs);
-    }
-
-    .badge.neutral {
-      background: var(--surface-2);
-      color: var(--text);
-    }
-
-    @media (hover: hover) {
-      .user-row:hover td {
-        background: var(--surface-2);
-      }
-
-      .user-row:hover .name a {
-        text-decoration: underline;
-      }
-    }
-
-    /*
-     * A phone shows each user as a stacked row: the name and the username with the state on the
-     * right, then the role and the services. The contact and the last sign-in are on the user page.
-     */
-    @media (width <= 767px) {
-      .search,
-      .filter {
-        flex: 1 1 100%;
-        min-height: var(--touch-target);
-      }
-
-      .table-scroll {
-        overflow: visible;
-      }
-
-      .table,
-      .table tbody,
-      .table tr,
-      .table td {
-        display: block;
-      }
-
-      .table thead {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .table tr {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: var(--space-1) var(--space-3);
-        padding: var(--space-3);
-        border-bottom: 1px solid var(--line-soft);
-      }
-
-      .table tbody tr:last-child {
-        border-bottom: 0;
-      }
-
-      .table td {
-        padding: 0;
-        border: 0;
-      }
-
-      .c-name {
-        grid-column: 1;
-        grid-row: 1;
-      }
-
-      .name {
-        min-width: 0;
-      }
-
-      .c-status {
-        grid-column: 2;
-        grid-row: 1;
-        justify-self: end;
-      }
-
-      .c-status .badges {
-        justify-content: flex-end;
-      }
-
-      .c-role {
-        grid-column: 1 / -1;
-        color: var(--muted);
-        font-size: var(--text-sm);
-      }
-
-      .c-services {
-        grid-column: 1 / -1;
-      }
-
-      .c-email,
-      .c-phone,
-      .c-login {
-        display: none;
-      }
-    }
-
-    @media (768px <= width <= 1023px) {
-      .c-phone,
-      .c-login {
-        display: none;
-      }
     }
   `,
   template: `
@@ -246,8 +79,9 @@ import {
       <p class="alert" role="alert">{{ message }}</p>
     }
 
-    <div class="toolbar">
+    <div class="list-toolbar">
       <label class="search">
+        <app-icon name="search" />
         <span class="sr-only">Buscar usuarios</span>
         <input
           class="input"
@@ -259,115 +93,109 @@ import {
           (ngModelChange)="patch({ q: $event ?? '' })"
         />
       </label>
-      <label class="sr-only" for="users-role">Rol</label>
-      <select
-        id="users-role"
-        class="select filter"
-        [ngModel]="filters().role ?? ''"
-        (ngModelChange)="patch({ role: $event || null })"
-      >
-        <option value="">Todos los roles</option>
-        <option value="admin">{{ roleLabels.admin }}</option>
-        <option value="user">{{ roleLabels.user }}</option>
-      </select>
-      <label class="sr-only" for="users-status">Estado</label>
-      <select
-        id="users-status"
-        class="select filter"
-        [ngModel]="filters().status ?? ''"
-        (ngModelChange)="patch({ status: $event || null })"
-      >
-        <option value="">Todos los estados</option>
-        @for (option of statusFilters; track option.id) {
-          <option [value]="option.id">{{ option.label }}</option>
-        }
-      </select>
-      <label class="sr-only" for="users-service">Servicio</label>
-      <select
-        id="users-service"
-        class="select filter"
-        [ngModel]="filters().service ?? ''"
-        (ngModelChange)="patch({ service: $event || null })"
-      >
-        <option value="">Todos los servicios</option>
-        @for (service of serviceIds; track service) {
-          <option [value]="service">{{ serviceLabels[service] }}</option>
-        }
-      </select>
+      <app-filter-menu [count]="filterCount()" (cleared)="clearFilters()">
+        <div class="field">
+          <label for="users-role">Rol</label>
+          <select
+            id="users-role"
+            class="select"
+            [ngModel]="filters().role ?? ''"
+            (ngModelChange)="patch({ role: $event || null })"
+          >
+            <option value="">Todos</option>
+            <option value="admin">{{ roleLabels.admin }}</option>
+            <option value="user">{{ roleLabels.user }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="users-status">Estado</label>
+          <select
+            id="users-status"
+            class="select"
+            [ngModel]="filters().status ?? ''"
+            (ngModelChange)="patch({ status: $event || null })"
+          >
+            <option value="">Todos</option>
+            @for (option of statusFilters; track option.id) {
+              <option [value]="option.id">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="users-service">Servicio</label>
+          <select
+            id="users-service"
+            class="select"
+            [ngModel]="filters().service ?? ''"
+            (ngModelChange)="patch({ service: $event || null })"
+          >
+            <option value="">Todos</option>
+            @for (service of serviceIds; track service) {
+              <option [value]="service">{{ serviceLabels[service] }}</option>
+            }
+          </select>
+        </div>
+      </app-filter-menu>
       <span class="spacer"></span>
-      <span class="shown" aria-live="polite">{{ shown() }}</span>
+      <span class="shown muted" aria-live="polite">{{ shown() }}</span>
+      <app-table-columns [table]="table" />
     </div>
 
-    <section class="list" aria-label="Lista de usuarios" [attr.aria-busy]="loading()">
-      @if (loading() && !users().length) {
-        <p class="empty" role="status">Cargando usuarios…</p>
-      } @else if (visible().length) {
-        <div class="table-scroll">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Nombre</th>
-                <th scope="col" class="c-email">Correo</th>
-                <th scope="col" class="c-phone">Teléfono</th>
-                <th scope="col" class="c-role">Rol</th>
-                <th scope="col" class="c-services">Servicios</th>
-                <th scope="col" class="c-status">Estado</th>
-                <th scope="col" class="c-login">Último acceso</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (user of visible(); track user.id) {
-                <tr class="user-row" (click)="openRow($event, user)">
-                  <td class="c-name">
-                    <span class="name">
-                      <a [routerLink]="['/admin/usuarios', user.id]">{{ name(user) }}</a>
-                      <small>&#64;{{ user.username }}</small>
-                    </span>
-                  </td>
-                  <td class="c-email">{{ user.email ?? '—' }}</td>
-                  <td class="c-phone">{{ user.phone ?? '—' }}</td>
-                  <td class="c-role">{{ roleLabels[user.role] }}</td>
-                  <td class="c-services">
-                    @if (user.role === 'admin') {
-                      <span class="muted">Todos</span>
-                    } @else {
-                      <span class="chips">
-                        @for (service of user.services; track service) {
-                          <span class="chip">{{ serviceLabels[service] }}</span>
-                        }
-                      </span>
-                    }
-                  </td>
-                  <td class="c-status">
-                    <span class="badges">
-                      @for (badge of badges(user); track badge.label) {
-                        <span [class]="'badge ' + badge.tone">{{ badge.label }}</span>
-                      }
-                    </span>
-                  </td>
-                  <td class="c-login">
-                    @if (user.lastLoginAt) {
-                      {{ when(user.lastLoginAt) }}
-                    } @else {
-                      <span class="muted">Nunca</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else if (!users().length) {
-        <p class="empty">Todavía no hay usuarios.</p>
-      } @else {
-        <p class="empty">
-          Ningún usuario coincide con la búsqueda.
-          <button type="button" class="btn sm" (click)="filters.set(noFilters)">
-            Quitar filtros
-          </button>
-        </p>
-      }
-    </section>
+    <app-data-table
+      label="Lista de usuarios"
+      loadingText="Cargando usuarios…"
+      pressable
+      [table]="table"
+      [rows]="visible()"
+      [loading]="loading()"
+      (rowPress)="openRow($event)"
+    >
+      <ng-template [appCell]="table" column="name" let-user>
+        <a class="name" [routerLink]="['/admin/usuarios', user.id]">{{ name(user) }}</a>
+      </ng-template>
+      <ng-template [appCell]="table" column="username" let-user>{{ user.username }}</ng-template>
+      <ng-template [appCell]="table" column="email" let-user>{{ user.email ?? '—' }}</ng-template>
+      <ng-template [appCell]="table" column="phone" let-user>{{ user.phone ?? '—' }}</ng-template>
+      <ng-template [appCell]="table" column="role" let-user>{{
+        roleLabels[user.role]
+      }}</ng-template>
+      <ng-template [appCell]="table" column="services" let-user>
+        <span [title]="services(user)">{{ services(user) }}</span>
+      </ng-template>
+      <ng-template [appCell]="table" column="status" let-user>
+        <span class="badges">
+          @for (badge of badges(user); track badge.label) {
+            <span [class]="'badge ' + badge.tone">{{ badge.label }}</span>
+          }
+        </span>
+      </ng-template>
+      <ng-template [appCell]="table" column="login" let-user>
+        @if (user.lastLoginAt) {
+          {{ when(user.lastLoginAt) }}
+        } @else {
+          <span class="muted">Nunca</span>
+        }
+      </ng-template>
+
+      <ng-template [appPhoneRow]="table" let-user>
+        <span class="ph">
+          <span class="ph-name truncate">{{ name(user) }}</span>
+          <span [class]="'badge ' + badges(user)[0]!.tone">{{ badges(user)[0]!.label }}</span>
+          <span class="ph-more muted truncate"
+            >{{ roleLabels[user.role] }} · {{ services(user) }}</span
+          >
+        </span>
+      </ng-template>
+
+      <ng-template appTableEmpty>
+        @if (users().length) {
+          <strong>Ningún usuario coincide con la búsqueda.</strong>
+          <button type="button" class="btn" (click)="clearFilters()">Quitar filtros</button>
+        } @else {
+          <strong>Todavía no hay usuarios.</strong>
+        }
+      </ng-template>
+    </app-data-table>
 
     @if (dialogOpen()) {
       <app-new-user-dialog (created)="onCreated($event)" (closed)="dialogOpen.set(false)" />
@@ -384,7 +212,6 @@ export class UsersPage {
   protected readonly serviceLabels = SERVICE_LABELS;
   protected readonly serviceIds = SERVICE_IDS;
   protected readonly statusFilters = STATUS_FILTERS;
-  protected readonly noFilters = NO_FILTERS;
   protected readonly badges = statusBadges;
   protected readonly when = formatDateTime;
   protected readonly name = shownName;
@@ -395,12 +222,59 @@ export class UsersPage {
   protected readonly filters = signal<UserFilters>(NO_FILTERS);
   protected readonly dialogOpen = signal(false);
 
+  /** With no order chosen the administrators go first (`indexUsers`). */
+  protected readonly table = createTable<AdminUserSummary>({
+    id: 'users',
+    resizable: true,
+    columns: [
+      {
+        id: 'name',
+        label: 'Nombre',
+        width: 220,
+        minWidth: 130,
+        hideable: false,
+        sort: shownName,
+      },
+      { id: 'username', label: 'Usuario', width: 140, minWidth: 90, sort: (u) => u.username },
+      { id: 'email', label: 'Correo', width: 230, minWidth: 110, sort: (u) => u.email },
+      { id: 'phone', label: 'Teléfono', width: 160, minWidth: 110, hidden: true },
+      {
+        id: 'role',
+        label: 'Rol',
+        width: 140,
+        minWidth: 100,
+        sort: (user) => ROLE_LABELS[user.role],
+      },
+      { id: 'services', label: 'Servicios', width: 220, minWidth: 100 },
+      {
+        id: 'status',
+        label: 'Estado',
+        width: 230,
+        // «Debe cambiar contraseña» whole.
+        minWidth: 204,
+        sort: (user) => statusBadges(user)[0]!.label,
+      },
+      {
+        id: 'login',
+        label: 'Último acceso',
+        width: 180,
+        minWidth: 126,
+        descFirst: true,
+        sort: (user) => user.lastLoginAt,
+      },
+    ],
+  });
+
   /** Sorted and folded once per list: typing in the search only filters. */
   private readonly indexed = computed(() => indexUsers(this.users()));
   protected readonly visible = computed(() => filterUsers(this.indexed(), this.filters()));
+  protected readonly filterCount = computed(() => {
+    const { role, status, service } = this.filters();
+    return [role, status, service].filter(Boolean).length;
+  });
   protected readonly shown = computed(() => {
     if (this.loading() && !this.users().length) return '';
-    return shownLabel(this.visible().length, this.users().length);
+    return shownLabel(this.visible().length, this.users().length, 'usuario', 'usuarios');
   });
 
   constructor() {
@@ -429,17 +303,23 @@ export class UsersPage {
     this.filters.update((filters) => ({ ...filters, ...changes }));
   }
 
+  protected clearFilters(): void {
+    this.filters.set(NO_FILTERS);
+  }
+
+  /** What the user may use, in words, with the sections of a service they have in part. */
+  protected services(user: AdminUserSummary): string {
+    if (user.sections.length === SECTION_IDS.length) return 'Todos';
+    return sectionsSummary(user.sections).join(', ') || '—';
+  }
+
   /** The new user shows in the table at once, without reloading it. */
   protected onCreated(user: AdminUserDetail): void {
     this.users.update((users) => [...users.filter(({ id }) => id !== user.id), user]);
   }
 
-  /**
-   * A click anywhere on a row opens the user. The name link handles its own clicks (and Ctrl or
-   * middle click for a new tab), and a click that ends a text selection is left alone.
-   */
-  protected openRow(event: MouseEvent, user: AdminUserSummary): void {
-    if ((event.target as Element | null)?.closest('a, button, input, select')) return;
+  /** A click that ends a text selection is left alone; the link of the name takes its own. */
+  protected openRow(user: AdminUserSummary): void {
     if (document.getSelection()?.toString()) return;
     void this.router.navigate(['/admin/usuarios', user.id]);
   }

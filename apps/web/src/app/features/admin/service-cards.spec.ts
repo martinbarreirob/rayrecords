@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import type { ServiceId } from '@rayrecords/shared';
+import { SECTION_IDS, sectionsOf, type SectionId, type ServiceId } from '@rayrecords/shared';
 import { ADMIN_SERVICES_NOTE, ServiceCards } from './service-cards';
 
 @Component({
@@ -11,12 +11,12 @@ import { ADMIN_SERVICES_NOTE, ServiceCards } from './service-cards';
       [admin]="admin()"
       [invalid]="invalid()"
       describedBy="test-error"
-      [(services)]="services"
+      [(sections)]="sections"
     />
   `,
 })
 class Host {
-  readonly services = signal<ServiceId[]>(['personal']);
+  readonly sections = signal<SectionId[]>(sectionsOf('personal').slice());
   readonly admin = signal(false);
   readonly invalid = signal(false);
 }
@@ -28,7 +28,17 @@ describe('ServiceCards', () => {
   const input = (service: ServiceId) =>
     root().querySelector<HTMLInputElement>(`#test-service-${service}`)!;
   const card = (service: ServiceId) =>
-    root().querySelector<HTMLElement>(`label[data-service="${service}"]`)!;
+    root().querySelector<HTMLElement>(`[data-service="${service}"]`)!;
+  const chips = (service: ServiceId) => [
+    ...card(service).querySelectorAll<HTMLButtonElement>('.chip'),
+  ];
+  const detail = (service: ServiceId) =>
+    card(service).querySelector('.detail')?.textContent?.trim();
+  const chosen = () => fixture.componentInstance.sections();
+  function press(element: HTMLElement): void {
+    element.click();
+    fixture.detectChanges();
+  }
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(Host);
@@ -36,91 +46,80 @@ describe('ServiceCards', () => {
     await fixture.whenStable();
   });
 
-  it('shows one card per service with its icon, name and description', () => {
+  it('shows a card per service: a switch, and its sections only while it is on', () => {
     expect(inputs().map((box) => box.id)).toEqual([
       'test-service-personal',
       'test-service-management',
       'test-service-restaurant',
       'test-service-appointments',
     ]);
-    expect(card('personal').querySelector('.name')?.textContent?.trim()).toBe('Personal');
-    expect(card('management').querySelector('.name')?.textContent?.trim()).toBe('Gestión');
-    expect(card('restaurant').querySelector('.name')?.textContent?.trim()).toBe('Restauración');
-    expect(card('personal').querySelector('.description')?.textContent?.trim()).toBe(
-      'Notas, listas, calendario y gastos',
+    expect(inputs().map((box) => box.checked)).toEqual([true, false, false, false]);
+    expect(chips('personal').map((chip) => chip.textContent?.trim())).toEqual([
+      'Notas',
+      'Listas',
+      'Calendario',
+      'Gastos',
+    ]);
+    expect(chips('personal').every((chip) => chip.getAttribute('aria-pressed') === 'true')).toBe(
+      true,
     );
-    for (const service of ['personal', 'management', 'restaurant', 'appointments'] as const) {
-      expect(card(service).querySelector('app-icon.icon')).not.toBeNull();
-      // The description is read with the checkbox.
-      expect(input(service).getAttribute('aria-describedby')).toBe(
-        `test-service-${service}-description`,
-      );
-    }
+    expect(chips('management')).toEqual([]);
+    expect(detail('personal')).toBe('4 de 4 secciones');
+    expect(detail('management')).toContain('stock');
+    // Both are read with the switch.
+    expect(input('management').getAttribute('aria-describedby')).toBe(
+      card('management').querySelector('.detail')!.id,
+    );
     expect(root().querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Servicios');
   });
 
-  it('marks the chosen cards with the check and the checked state', () => {
-    expect(input('personal').checked).toBe(true);
-    expect(card('personal').classList).toContain('checked');
-    expect(card('personal').querySelector('.check app-icon')).not.toBeNull();
-    expect(input('management').checked).toBe(false);
-    expect(card('management').classList).not.toContain('checked');
-    expect(card('management').querySelector('.check app-icon')).toBeNull();
+  it('turns a whole service on and off from its header, keeping the canonical order', () => {
+    press(card('restaurant').querySelector<HTMLElement>('.name')!);
+    expect(chosen()).toEqual([...sectionsOf('personal'), ...sectionsOf('restaurant')]);
+    expect(chips('restaurant')).toHaveLength(4);
+    press(input('personal'));
+    expect(chosen()).toEqual(sectionsOf('restaurant'));
+    expect(chips('personal')).toEqual([]);
   });
 
-  it('toggles a service with a click on the card, keeping the canonical order', () => {
-    card('restaurant').click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.services()).toEqual(['personal', 'restaurant']);
-    expect(card('restaurant').classList).toContain('checked');
-
-    card('personal').click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.services()).toEqual(['restaurant']);
+  it('stays half way with some of the sections, and pressing it turns the rest on', () => {
+    press(chips('personal')[1]!);
+    expect(chosen()).toEqual(['personal.notes', 'personal.calendar', 'personal.expenses']);
+    expect(chips('personal')[1]!.getAttribute('aria-pressed')).toBe('false');
+    expect(input('personal').indeterminate).toBe(true);
     expect(input('personal').checked).toBe(false);
+    expect(detail('personal')).toBe('3 de 4 secciones');
+
+    press(input('personal'));
+    expect(chosen()).toEqual(sectionsOf('personal'));
+    expect(input('personal').indeterminate).toBe(false);
+    expect(input('personal').checked).toBe(true);
   });
 
-  it('is a real checkbox per card: focusable, toggled by Space through the native control', () => {
-    for (const box of inputs()) {
-      expect(box.type).toBe('checkbox');
-      expect(box.tabIndex).toBe(0);
-      // The card is the label of its checkbox, so the whole card is its accessible target.
-      expect(box.closest('label')).not.toBeNull();
-    }
-    const box = input('management');
-    box.focus();
-    expect(document.activeElement).toBe(box);
-    // A browser turns Space on a focused checkbox into a click; jsdom does not, so do it here.
-    box.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-    box.click();
+  it('with the last section off the service is off, and the focus goes to its switch', () => {
+    fixture.componentInstance.sections.set(['personal.notes']);
     fixture.detectChanges();
-    expect(fixture.componentInstance.services()).toEqual(['personal', 'management']);
-    expect(box.checked).toBe(true);
+    chips('personal')[0]!.focus();
+    press(chips('personal')[0]!);
+    expect(chosen()).toEqual([]);
+    expect(chips('personal')).toEqual([]);
+    expect(document.activeElement).toBe(input('personal'));
   });
 
   it('follows the bound list when it changes from outside', () => {
-    fixture.componentInstance.services.set(['management']);
+    fixture.componentInstance.sections.set([...sectionsOf('management')]);
     fixture.detectChanges();
     expect(inputs().map((box) => box.checked)).toEqual([false, true, false, false]);
   });
 
-  it('for an admin shows every card checked and disabled, with the note', () => {
-    fixture.componentInstance.admin.set(true);
-    fixture.detectChanges();
-    expect(inputs().every((box) => box.checked && box.disabled)).toBe(true);
-    expect(root().querySelectorAll('label.checked.disabled')).toHaveLength(4);
-    expect(root().querySelector('.admin-note')?.textContent?.trim()).toBe(ADMIN_SERVICES_NOTE);
-    expect(ADMIN_SERVICES_NOTE).toBe('Un administrador tiene todos los servicios');
-
-    // Nothing changes on a click: the stored list stays as it was.
-    card('management').click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.services()).toEqual(['personal']);
-    expect(input('management').checked).toBe(true);
-  });
-
-  it('has no admin note for a user', () => {
+  it('an admin chooses too, with a note that the administration stays', () => {
     expect(root().querySelector('.admin-note')).toBeNull();
+    fixture.componentInstance.admin.set(true);
+    fixture.componentInstance.sections.set([...SECTION_IDS]);
+    fixture.detectChanges();
+    expect(root().querySelector('.admin-note')?.textContent?.trim()).toBe(ADMIN_SERVICES_NOTE);
+    press(input('management'));
+    expect(chosen()).toHaveLength(SECTION_IDS.length - sectionsOf('management').length);
   });
 
   it('marks the group as wrong and points to the message when asked', () => {

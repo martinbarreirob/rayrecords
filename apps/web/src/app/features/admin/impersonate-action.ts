@@ -18,8 +18,11 @@ import { impersonationReason } from './users-logic';
   imports: [DialogModule, Icon],
   styles: `
     @use '../../core/ui/breakpoints' as bp;
+    @use '../../core/ui/surface';
 
-    :host {
+    /* The dialog opens in the body: its empty element takes no room beside the button. */
+    :host,
+    p-dialog {
       display: contents;
     }
 
@@ -40,25 +43,15 @@ import { impersonationReason } from './users-logic';
       margin: 0;
       padding-left: var(--space-4);
       color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     .allow {
+      @include surface.inset;
+
       display: flex;
       align-items: flex-start;
-      gap: var(--space-2);
-      padding: var(--space-3);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
+      gap: var(--space-3);
       cursor: pointer;
-    }
-
-    .allow input {
-      flex: none;
-      width: 18px;
-      height: 18px;
-      margin: 2px 0 0;
-      accent-color: var(--accent);
     }
 
     .allow-text {
@@ -80,16 +73,16 @@ import { impersonationReason } from './users-logic';
     }
 
     @include bp.below(tablet) {
+      .impersonate,
       .foot .btn {
         flex: 1 1 auto;
-        min-height: var(--touch-target);
       }
     }
   `,
   template: `
     <button
       type="button"
-      class="btn impersonate"
+      class="btn primary impersonate"
       [disabled]="!!reason()"
       [attr.title]="reason()"
       (click)="open()"

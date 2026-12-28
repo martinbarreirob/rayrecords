@@ -16,6 +16,7 @@ import { shownName } from '../../core/user-name';
 import { CardEdit, CardRead, EditCard } from './edit-card';
 import { Pending } from './pending';
 import { protectedReason } from './users-logic';
+import { dangerQuestion } from '../../core/ui/confirmations';
 
 /**
  * The Acceso tab of the user page: «Estado de la cuenta» (the active switch, which asks before
@@ -33,20 +34,8 @@ import { protectedReason } from './users-logic';
       gap: var(--space-2);
     }
 
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--success);
-    }
-
-    .dot.off {
-      background: var(--danger);
-    }
-
     .notes-text {
       margin: 0;
-      font-size: var(--text-sm);
       white-space: pre-line;
       overflow-wrap: anywhere;
     }
@@ -54,8 +43,8 @@ import { protectedReason } from './users-logic';
     .switch {
       display: inline-flex;
       align-items: center;
-      gap: var(--space-2);
-      font-size: var(--text-sm);
+      gap: var(--space-3);
+      cursor: pointer;
     }
   `,
   template: `
@@ -66,7 +55,10 @@ import { protectedReason } from './users-logic';
           <div>
             <dt>Estado</dt>
             <dd class="state">
-              <span class="dot" [class.off]="user().status === 'disabled'"></span>
+              <span
+                class="state-dot"
+                [class]="user().status === 'disabled' ? 'danger' : 'success'"
+              ></span>
               {{ user().status === 'active' ? 'Activa' : 'Desactivada' }}
             </dd>
           </div>
@@ -195,16 +187,15 @@ export class UserAccessTab {
       return;
     }
     // The switch goes back on unless the deactivation is confirmed (and saved).
-    this.confirmation.confirm({
-      header: 'Desactivar la cuenta',
-      message: `«${shownName(this.user())}» no podrá entrar y se cerrarán sus sesiones. Sus datos se conservan y puedes volver a activarla.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Desactivar',
-      rejectLabel: 'Cancelar',
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () => this.save(this.status, { status: 'disabled' }, 'Cuenta desactivada.'),
-      reject: () => this.active.set(true),
-    });
+    this.confirmation.confirm(
+      dangerQuestion({
+        header: 'Desactivar la cuenta',
+        message: `«${shownName(this.user())}» no podrá entrar y se cerrarán sus sesiones. Sus datos se conservan y puedes volver a activarla.`,
+        acceptLabel: 'Desactivar',
+        accept: () => this.save(this.status, { status: 'disabled' }, 'Cuenta desactivada.'),
+        reject: () => this.active.set(true),
+      }),
+    );
   }
 
   private save(pending: Pending, changes: AdminUpdateUser, done: string, after?: () => void): void {

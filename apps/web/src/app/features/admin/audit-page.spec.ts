@@ -1,9 +1,11 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import type { AuditEvent, AuditPage as Page } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient, type AuditFilters } from '../../core/api/api-client';
+import { DateField } from '../../core/ui/date-field';
 import { AuditPage, auditQuery } from './audit-page';
 import { actorLabel, detailLines, targetLabel } from './audit-logic';
 
@@ -33,7 +35,14 @@ describe('audit logic', () => {
         event('3', { action: 'user.services', details: { services: ['personal', 'restaurant'] } }),
       ),
     ).toEqual(['Servicios: Personal, Restauración']);
-    // Events from before the services were merged keep their old names.
+    expect(
+      detailLines(
+        event('3c', {
+          action: 'user.services',
+          details: { services: ['personal', 'management.sales', 'notes'] },
+        }),
+      ),
+    ).toEqual(['Servicios: Personal, Gestión (Ventas), notes']);
     expect(
       detailLines(
         event('3b', { action: 'user.services', details: { services: ['personal', 'management'] } }),
@@ -114,12 +123,17 @@ describe('AuditPage', () => {
 
   it('filters by action and dates, starting again from the newest', () => {
     const { fixture, api } = setup([{ events: [event('1')] }]);
-    const action = el(fixture).querySelector<HTMLSelectElement>('select[name="action"]')!;
+    // The filters float in a menu, drawn at the end of the page.
+    el(fixture).querySelector<HTMLButtonElement>('app-filter-menu button')!.click();
+    fixture.detectChanges();
+    const action = document.querySelector<HTMLSelectElement>('#audit-action')!;
     action.value = 'login.failed';
     action.dispatchEvent(new Event('change'));
-    const from = el(fixture).querySelector<HTMLInputElement>('input[name="from"]')!;
-    from.value = '2026-12-01';
-    from.dispatchEvent(new Event('input'));
+    const from = fixture.debugElement
+      .queryAll(By.directive(DateField))
+      .map((field) => field.componentInstance as DateField)
+      .find((field) => field.inputId() === 'audit-from')!;
+    from.value.set('2026-12-01');
     fixture.detectChanges();
     expect(api.audit).toHaveBeenLastCalledWith({ action: 'login.failed', from: '2026-12-01' });
   });

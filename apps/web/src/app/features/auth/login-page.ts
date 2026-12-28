@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
 import { Icon } from '../../core/ui/icon';
+import { PasswordInput } from '../account/password-fields';
 
 /** Internal paths only: keeps `?volver=` from working as an open redirect. */
 export function safeReturnUrl(value: string | undefined): string {
@@ -37,11 +38,11 @@ export function resetRequestErrorMessage(error: unknown): string {
 
 @Component({
   selector: 'app-login-page',
-  imports: [Icon],
+  imports: [Icon, PasswordInput],
   template: `
-    <div class="login">
+    <div class="door">
       <p class="brand" aria-hidden="true">
-        <img class="logo" src="logo.svg" alt="" width="40" height="40" />RayRecords
+        <img src="logo.svg" alt="" width="40" height="40" />RayRecords
       </p>
 
       <form class="card" (submit)="submit($event)" novalidate>
@@ -73,49 +74,27 @@ export function resetRequestErrorMessage(error: unknown): string {
           />
         </label>
 
-        <label class="field">
-          <span>Contraseña</span>
-          <span class="pass">
-            <input
-              #pass
-              class="input"
-              name="password"
-              [type]="showPassword() ? 'text' : 'password'"
-              autocomplete="current-password"
-              enterkeyhint="go"
-              required
-              [attr.aria-invalid]="error() ? 'true' : null"
-              [attr.aria-describedby]="error() ? 'login-error' : null"
-              [value]="password()"
-              (input)="password.set(pass.value)"
-            />
-            <button
-              type="button"
-              class="reveal"
-              [attr.aria-label]="showPassword() ? 'Ocultar la contraseña' : 'Mostrar la contraseña'"
-              [attr.aria-pressed]="showPassword()"
-              (click)="showPassword.set(!showPassword())"
-            >
-              <app-icon [name]="!showPassword() ? 'eye' : 'eye-off'" />
-            </button>
-          </span>
-        </label>
+        <app-password-input
+          label="Contraseña"
+          inputId="login-password"
+          autocomplete="current-password"
+          enterKeyHint="go"
+          [invalid]="!!error()"
+          [describedBy]="error() ? 'login-error' : ''"
+          [(value)]="password"
+        />
 
         @if (error(); as message) {
           <p id="login-error" class="alert" role="alert">{{ message }}</p>
         }
 
         <button type="submit" class="btn primary" [disabled]="busy()" [attr.aria-busy]="busy()">
-          @if (busy()) {
-            <app-icon name="loader-2" class="spin" /> Entrando…
-          } @else {
-            Entrar
-          }
+          {{ busy() ? 'Entrando…' : 'Entrar' }}
         </button>
 
         <!-- Inside the login form: its button is not a submit and Enter in its field sends only it. -->
         <details class="forgot" (toggle)="onForgotToggle($event)">
-          <summary>¿Has olvidado la contraseña?</summary>
+          <summary>¿Has olvidado la contraseña? <app-icon name="chevron-down" /></summary>
           @if (resetSent()) {
             <p class="alert success" role="status">{{ resetSentMessage }}</p>
           } @else {
@@ -158,105 +137,10 @@ export function resetRequestErrorMessage(error: unknown): string {
     </div>
   `,
   styles: `
-    .login {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-5);
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding: var(--space-6) var(--space-4);
-    }
+    @use './door';
 
-    /* The "signing in" spinner; it stays still for whoever asks for less motion. */
-    .spin {
-      animation: login-spin 0.9s linear infinite;
-    }
-
-    @keyframes login-spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .spin {
-        animation: none;
-      }
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2);
-      font-size: var(--text-lg);
-      font-weight: 600;
-    }
-
-    .logo {
-      flex: none;
-      width: 40px;
-      height: 40px;
-    }
-
-    form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-      width: 100%;
-      max-width: 380px;
-      padding: var(--space-5);
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-md);
-    }
-
-    h1 {
-      font-size: var(--text-xl);
-    }
-
-    .btn {
-      width: 100%;
-      min-height: var(--touch-target);
-    }
-
-    .input {
-      min-height: var(--touch-target);
-    }
-
-    .input[aria-invalid='true'] {
-      border-color: var(--danger);
-    }
-
-    /* Password with a show button: the field leaves room on the right. */
-    .pass {
-      position: relative;
-      display: block;
-    }
-
-    .pass .input {
-      padding-right: var(--touch-target);
-    }
-
-    .reveal {
-      position: absolute;
-      top: 0;
-      right: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: var(--touch-target);
-      height: 100%;
-      border: 0;
-      border-radius: var(--radius-sm);
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-    }
-
-    .reveal:hover {
-      color: var(--text);
-    }
+    @include door.page;
+    @include door.card;
 
     .alert {
       margin: 0;
@@ -265,12 +149,27 @@ export function resetRequestErrorMessage(error: unknown): string {
     /* The way back in when the password is lost: an admin sends a link. */
     .forgot {
       color: var(--muted);
-      font-size: var(--text-sm);
       text-align: center;
     }
 
     .forgot summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       cursor: pointer;
+      list-style: none;
+    }
+
+    .forgot summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .forgot summary app-icon {
+      transition: rotate var(--motion-fast);
+    }
+
+    .forgot[open] summary app-icon {
+      rotate: 180deg;
     }
 
     .forgot summary:hover {
@@ -296,17 +195,6 @@ export function resetRequestErrorMessage(error: unknown): string {
     .forgot-body > p:first-child {
       text-align: center;
     }
-
-    @media (width <= 767px) {
-      .login {
-        justify-content: flex-start;
-        padding-top: var(--space-7);
-      }
-
-      form {
-        padding: var(--space-4);
-      }
-    }
   `,
 })
 export class LoginPage {
@@ -323,9 +211,8 @@ export class LoginPage {
   protected readonly password = signal('');
   protected readonly error = signal('');
   protected readonly busy = signal(false);
-  protected readonly showPassword = signal(false);
   private readonly userInput = viewChild<ElementRef<HTMLInputElement>>('user');
-  private readonly passInput = viewChild<ElementRef<HTMLInputElement>>('pass');
+  private readonly passInput = viewChild.required(PasswordInput);
 
   /** «¿Has olvidado la contraseña?»: the username to ask for, filled from the login on opening. */
   protected readonly resetName = signal('');
@@ -377,10 +264,10 @@ export class LoginPage {
 
     // Fields are read as they are: a password manager may fill them without firing `input`.
     const username = (this.userInput()?.nativeElement.value ?? this.username()).trim();
-    const password = this.passInput()?.nativeElement.value ?? this.password();
+    const password = this.passInput().box().nativeElement.value;
     if (!username || !password) {
       this.error.set(username ? 'Escribe la contraseña.' : 'Escribe tu usuario y tu contraseña.');
-      (username ? this.passInput() : this.userInput())?.nativeElement.focus();
+      (username ? this.passInput().box() : this.userInput())?.nativeElement.focus();
       return;
     }
 
@@ -395,9 +282,9 @@ export class LoginPage {
         this.busy.set(false);
         // Focus goes back to the now-empty password to retry.
         queueMicrotask(() => {
-          const field = this.passInput()?.nativeElement;
-          if (field) field.value = '';
-          field?.focus();
+          const field = this.passInput().box().nativeElement;
+          field.value = '';
+          field.focus();
         });
       },
     });

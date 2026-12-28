@@ -1,4 +1,4 @@
-import { passwordProblems, type AdminUserSummary } from '@rayrecords/shared';
+import { passwordProblems, type AdminUserSummary, expandSections } from '@rayrecords/shared';
 import {
   NO_FILTERS,
   addressLines,
@@ -10,11 +10,10 @@ import {
   generatePassword,
   impersonationReason,
   protectedReason,
-  shownLabel,
   sortUsers,
   statusBadges,
   statusFilterOf,
-  toggleService,
+  toggleSections,
 } from './users-logic';
 
 function summary(overrides: Partial<AdminUserSummary>): AdminUserSummary {
@@ -23,6 +22,7 @@ function summary(overrides: Partial<AdminUserSummary>): AdminUserSummary {
     username: 'ana',
     role: 'user',
     services: ['personal'],
+    sections: expandSections(['personal']),
     status: 'active',
     createdAt: '2026-11-01T00:00:00.000Z',
     activeSessions: 0,
@@ -37,6 +37,7 @@ const LUIS = summary({
   id: '2'.repeat(24),
   username: 'luis',
   services: ['management'],
+  sections: expandSections(['management']),
   locked: true,
   phone: '600 111 222',
 });
@@ -45,6 +46,7 @@ const ROOT = summary({
   username: 'martin',
   role: 'admin',
   services: ['personal', 'management', 'restaurant'],
+  sections: expandSections(['personal', 'management', 'restaurant']),
 });
 const OFF = summary({
   id: '4'.repeat(24),
@@ -114,12 +116,6 @@ describe('filterUsers', () => {
     expect(ids(sortUsers(ALL))).toEqual(['martin', 'ana', 'baja', 'luis']);
     expect(ids(filterUsers(INDEXED, NO_FILTERS))).toEqual(['martin', 'ana', 'baja', 'luis']);
   });
-
-  it('counts what is shown', () => {
-    expect(shownLabel(4, 4)).toBe('4 usuarios');
-    expect(shownLabel(1, 4)).toBe('1 de 4 usuarios');
-    expect(shownLabel(1, 1)).toBe('1 usuario');
-  });
 });
 
 describe('generatePassword', () => {
@@ -182,11 +178,15 @@ describe('impersonationReason', () => {
   });
 });
 
-describe('toggleService', () => {
-  it('keeps the canonical order', () => {
-    expect(toggleService(['restaurant'], 'personal', true)).toEqual(['personal', 'restaurant']);
-    expect(toggleService(['personal', 'restaurant'], 'personal', false)).toEqual(['restaurant']);
-    expect(toggleService(['personal'], 'personal', true)).toEqual(['personal']);
+describe('toggleSections', () => {
+  it('adds or takes out one or several, in the canonical order', () => {
+    const some = toggleSections(['restaurant.plan'], ['management.cash', 'personal.notes'], true);
+    expect(some).toEqual(['personal.notes', 'management.cash', 'restaurant.plan']);
+    expect(toggleSections(some, ['management.cash'], false)).toEqual([
+      'personal.notes',
+      'restaurant.plan',
+    ]);
+    expect(toggleSections(some, ['personal.notes'], true)).toEqual(some);
   });
 });
 

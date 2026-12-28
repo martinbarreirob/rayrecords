@@ -1,16 +1,16 @@
 import { Component, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  DEFAULT_NEW_USER_SERVICES,
-  SERVICE_IDS,
+  DEFAULT_NEW_USER_SECTIONS,
+  SECTION_IDS,
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
   USERNAME_RE,
-  servicesProblem,
+  sectionsProblem,
   type AdminCreateUser,
   type AdminUserDetail,
   type PasswordLink,
-  type ServiceId,
+  type SectionId,
   type UserRole,
 } from '@rayrecords/shared';
 import { DialogModule } from 'primeng/dialog';
@@ -22,7 +22,7 @@ import { contactChanges, contactDraftOf } from '../account/account-logic';
 import { CopyField } from './copy-field';
 import { ServiceCards } from './service-cards';
 import { TempPasswordField, temporaryPasswordOk } from './temp-password-field';
-import { generatePassword, sameServices } from './users-logic';
+import { generatePassword, sameSections } from './users-logic';
 
 /** How the new user gets in: a link to choose their password, or a temporary one. */
 export type AccessMode = 'invite' | 'password';
@@ -34,6 +34,11 @@ function validUsername(username: string): boolean {
     username.length <= USERNAME_MAX_LENGTH &&
     USERNAME_RE.test(username)
   );
+}
+
+/** What a new account of that role has before anything is chosen. */
+function startingSections(role: UserRole): SectionId[] {
+  return [...(role === 'admin' ? SECTION_IDS : DEFAULT_NEW_USER_SECTIONS)];
 }
 
 /** What the dialog shows once the user exists: the link (or password) to hand over, only now. */
@@ -48,8 +53,8 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
 
 /**
  * «Nuevo usuario»: the identity and contact, the role, the services as cards (Personal to start
- * with; every one, fixed, for an admin) and how they will get in. After creating it, the invitation link (or the temporary
- * password) shows once with a button to copy it; it cannot be seen again. On a phone it fills the
+ * with; every one for an admin) and how they will get in. After creating it, the invitation link (or
+ * the temporary password) shows once with a button to copy it; it cannot be seen again. On a phone it fills the
  * screen; with something typed or chosen (or the link on view) a click outside does not close it and Escape
  * asks first. The page renders it only while it is open, so each opening starts clean.
  */
@@ -62,7 +67,7 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
     .created {
       display: flex;
       flex-direction: column;
-      gap: var(--space-4);
+      gap: var(--space-5);
     }
 
     .grid {
@@ -71,31 +76,10 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
       gap: var(--space-3);
     }
 
-    .wide {
-      grid-column: 1 / -1;
-    }
-
     fieldset {
       display: flex;
       flex-direction: column;
       gap: var(--space-2);
-      min-width: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-
-    legend {
-      margin-bottom: var(--space-2);
-      padding: 0;
-      color: var(--muted);
-      font-size: var(--text-sm);
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-xs);
     }
 
     .alert {
@@ -121,7 +105,6 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
 
       .foot .btn {
         flex: 1 1 auto;
-        min-height: var(--touch-target);
       }
     }
   `,
@@ -240,7 +223,7 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
                 <button
                   type="button"
                   [attr.aria-pressed]="role() === option"
-                  (click)="role.set(option)"
+                  (click)="setRole(option)"
                 >
                   {{ roleLabels[option] }}
                 </button>
@@ -253,7 +236,7 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
             <app-service-cards
               idPrefix="new-user-service"
               [admin]="role() === 'admin'"
-              [(services)]="services"
+              [(sections)]="sections"
               [invalid]="invalid() === 'services'"
               [describedBy]="invalid() === 'services' ? 'new-user-error' : null"
             />
@@ -341,7 +324,7 @@ export class NewUserDialog {
   protected readonly email = signal('');
   protected readonly phone = signal('');
   protected readonly role = signal<UserRole>('user');
-  protected readonly services = signal<ServiceId[]>([...DEFAULT_NEW_USER_SERVICES]);
+  protected readonly sections = signal(startingSections('user'));
   protected readonly access = signal<AccessMode>('invite');
   protected readonly password = signal('');
   protected readonly invalid = signal<Field | null>(null);
@@ -354,9 +337,9 @@ export class NewUserDialog {
   /** The username as it will be stored (the password must not contain it). */
   protected readonly cleanUsername = computed(() => this.username().trim().toLowerCase());
 
-  /** The services differ from what a new user starts with (the order the cards were ticked aside). */
-  private readonly servicesChanged = computed(
-    () => !sameServices(this.services(), DEFAULT_NEW_USER_SERVICES),
+  /** The sections differ from what an account of that role starts with. */
+  private readonly sectionsChanged = computed(
+    () => !sameSections(this.sections(), startingSections(this.role())),
   );
 
   /**
@@ -371,7 +354,7 @@ export class NewUserDialog {
       this.phone() !== '' ||
       this.password() !== '' ||
       this.role() !== 'user' ||
-      this.servicesChanged(),
+      this.sectionsChanged(),
   );
 
   /** Closing now would lose typed input or the one-time link: neither Escape nor a click outside do it. */
@@ -390,6 +373,13 @@ export class NewUserDialog {
 
   protected focusUsername(): void {
     document.getElementById('new-user-username')?.focus();
+  }
+
+  /** Each role starts with its own sections, until the cards are touched. */
+  protected setRole(role: UserRole): void {
+    const untouched = !this.sectionsChanged();
+    this.role.set(role);
+    if (untouched) this.sections.set(startingSections(role));
   }
 
   protected usePassword(): void {
@@ -423,8 +413,8 @@ export class NewUserDialog {
       const field = contact.error.field === 'phone' ? 'phone' : 'email';
       return { field, message: contact.error.message };
     }
-    if (servicesProblem(this.role(), this.services())) {
-      return { field: 'services', message: 'Marca al menos un servicio.' };
+    if (sectionsProblem(this.role(), this.sections())) {
+      return { field: 'services', message: 'Marca al menos una sección.' };
     }
     if (this.access() === 'password' && !temporaryPasswordOk(this.password(), username)) {
       return { field: 'password', message: 'La contraseña temporal no cumple los requisitos.' };
@@ -436,7 +426,7 @@ export class NewUserDialog {
       ...(email && { email }),
       ...(phone && { phone }),
       role: this.role(),
-      services: this.role() === 'admin' ? [...SERVICE_IDS] : this.services(),
+      sections: this.sections(),
       access:
         this.access() === 'invite'
           ? { mode: 'invite' }

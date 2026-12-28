@@ -1,6 +1,6 @@
 import {
   MIN_PASSWORD_LENGTH,
-  SERVICE_IDS,
+  SECTION_IDS,
   accountChangeProblem,
   impersonationProblem,
   passwordProblems,
@@ -8,6 +8,7 @@ import {
   type AccountState,
   type Address,
   type AdminUserSummary,
+  type SectionId,
   type ServiceId,
   type UserRole,
 } from '@rayrecords/shared';
@@ -132,12 +133,6 @@ export function sortUsers<T extends Pick<AdminUserSummary, 'role' | 'displayName
     .map(({ user }) => user);
 }
 
-/** "3 usuarios", "2 de 5 usuarios". */
-export function shownLabel(shown: number, total: number): string {
-  const noun = total === 1 ? 'usuario' : 'usuarios';
-  return shown === total ? `${total} ${noun}` : `${shown} de ${total} ${noun}`;
-}
-
 // --- Temporary passwords -------------------------------------------------------------------------
 
 /** No look-alike characters (0/O, 1/l/I), so it can be read out or copied by hand. */
@@ -205,7 +200,7 @@ export function deleteBlockedReason(target: Target, selfId: string): string | nu
 
 const IMPERSONATION_REASONS = {
   self: 'Es tu propia cuenta.',
-  admin: 'Es un administrador: ya ve lo mismo que tú.',
+  admin: 'Es un administrador: solo se puede ver la aplicación como un usuario.',
   disabled: 'La cuenta está desactivada.',
 } as const;
 
@@ -215,18 +210,18 @@ export function impersonationReason(target: Target, selfId: string): string | nu
   return problem && IMPERSONATION_REASONS[problem];
 }
 
-/** `services` with `service` added or taken out, in the canonical order. */
-export function toggleService(
-  services: readonly ServiceId[],
-  service: ServiceId,
+/** `sections` with `changed` added or taken out, in the canonical order. */
+export function toggleSections(
+  sections: readonly SectionId[],
+  changed: readonly SectionId[],
   on: boolean,
-): ServiceId[] {
-  return SERVICE_IDS.filter((id) => (id === service ? on : services.includes(id)));
+): SectionId[] {
+  return SECTION_IDS.filter((id) => (changed.includes(id) ? on : sections.includes(id)));
 }
 
-/** Same services, whatever the order. */
-export function sameServices(a: readonly ServiceId[], b: readonly ServiceId[]): boolean {
-  return a.length === b.length && a.every((service) => b.includes(service));
+/** Same sections, whatever the order. */
+export function sameSections(a: readonly SectionId[], b: readonly SectionId[]): boolean {
+  return a.length === b.length && a.every((section) => b.includes(section));
 }
 
 // --- The user page -------------------------------------------------------------------------------

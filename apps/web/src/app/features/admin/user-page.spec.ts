@@ -1,6 +1,11 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import type { AdminUserDetail, AuditEvent, User } from '@rayrecords/shared';
+import {
+  type AdminUserDetail,
+  type AuditEvent,
+  type User,
+  expandSections,
+} from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
@@ -20,6 +25,7 @@ const ME: User = {
   contrast: false,
   role: 'admin',
   services: ['personal', 'management', 'restaurant'],
+  sections: expandSections(['personal', 'management', 'restaurant']),
   mustChangePassword: false,
 };
 
@@ -31,6 +37,7 @@ function detail(overrides: Partial<AdminUserDetail> = {}): AdminUserDetail {
     email: 'ana@ejemplo.es',
     role: 'user',
     services: ['personal'],
+    sections: expandSections(['personal']),
     status: 'active',
     createdAt: '2026-11-01T00:00:00.000Z',
     activeSessions: 2,
@@ -203,11 +210,18 @@ describe('UserPage', () => {
       line.textContent?.trim(),
     );
     expect(address).toEqual(['Calle Mayor 12', '28013 Madrid', 'España']);
-    expect(readValue(fixture, 'Rol')).toBe('Usuario');
-    expect(readValue(fixture, 'Servicios')).toContain('Personal');
-    expect(readValue(fixture, 'Servicios')).not.toContain('Gestión');
-    expect(readValue(fixture, 'Servicios')).not.toContain('Restauración');
-    expect(panel(fixture).querySelector('input, textarea')).toBeNull();
+    // The role and the services are not read but ready to change, before the contact data.
+    expect(panel(fixture).querySelector('h2')?.textContent).toBe('Rol y servicios');
+    expect(
+      panel(fixture).querySelector('#user-role [aria-pressed="true"]')?.textContent?.trim(),
+    ).toBe('Usuario');
+    const on = [...panel(fixture).querySelectorAll('app-service-cards input')].filter(
+      (input) => (input as HTMLInputElement).checked,
+    );
+    expect(on.map((input) => input.id)).toEqual(['user-service-personal']);
+    expect(
+      panel(fixture).querySelector('.profile-fields input, .profile-fields textarea'),
+    ).toBeNull();
   });
 
   it('switches tabs with a click and writes the tab to the address', async () => {
@@ -315,15 +329,15 @@ describe('UserPage', () => {
       'ana@ejemplo.es',
     );
 
-    // The same for the role and services, and for the notes.
-    click(fixture, '.edit-access');
+    // The same for the role and services, always open, and for the notes.
     el(fixture).querySelector<HTMLInputElement>('#user-service-restaurant')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(button(fixture, '.save-access').disabled).toBe(false);
     click(fixture, '.cancel-access');
-    expect(readValue(fixture, 'Servicios')).not.toContain('Restauración');
-    click(fixture, '.edit-access');
+    expect(el(fixture).querySelector<HTMLInputElement>('#user-service-restaurant')!.checked).toBe(
+      false,
+    );
     expect(button(fixture, '.save-access').disabled).toBe(true);
 
     openTab(fixture, 'acceso');
@@ -343,32 +357,44 @@ describe('UserPage', () => {
     expect(api.updateUser).toHaveBeenCalledWith(ANA_ID, { phone: '600 111 222' });
     expect(notices.current()?.text).toBe('Perfil guardado.');
 
-    click(fixture, '.edit-access');
     el(fixture).querySelector<HTMLInputElement>('#user-service-restaurant')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
     click(fixture, '.save-access');
     expect(api.updateUser).toHaveBeenLastCalledWith(ANA_ID, {
-      services: ['personal', 'restaurant'],
+      sections: expandSections(['personal', 'restaurant']),
     });
-    expect(el(fixture).querySelector('.save-access')).toBeNull();
+    expect(button(fixture, '.save-access').disabled).toBe(true);
   });
 
   it('saving one card keeps what is being typed in the other', async () => {
     const { fixture, api } = await setup();
     await edit(fixture, 'profile');
     type(el(fixture), '#user-phone', '600 999 888', fixture);
-    await edit(fixture, 'access');
     el(fixture).querySelector<HTMLInputElement>('#user-service-restaurant')!.click();
     fixture.detectChanges();
     click(fixture, '.save-access');
-    expect(api.updateUser).toHaveBeenCalledWith(ANA_ID, { services: ['personal', 'restaurant'] });
+    expect(api.updateUser).toHaveBeenCalledWith(ANA_ID, {
+      sections: expandSections(['personal', 'restaurant']),
+    });
     expect(el(fixture).querySelector<HTMLInputElement>('#user-phone')?.value).toBe('600 999 888');
   });
 
-  it('edits the services as cards, all fixed and checked for an admin', async () => {
+  it('what is chosen in the services waits while the contact data are saved', async () => {
+    const { fixture } = await setup();
+    await edit(fixture, 'profile');
+    type(el(fixture), '#user-phone', '600 999 888', fixture);
+    const management = () =>
+      el(fixture).querySelector<HTMLInputElement>('#user-service-management')!.checked;
+    click(fixture, '#user-service-management');
+    click(fixture, '.save-profile');
+    expect(readValue(fixture, 'Teléfono')).toBe('600 999 888');
+    expect(management()).toBe(true);
+    expect(button(fixture, '.save-access').disabled).toBe(false);
+  });
+
+  it('edits the services as cards, for an admin too', async () => {
     const { fixture, api } = await setup();
-    click(fixture, '.edit-access');
     const cards = () => [
       ...el(fixture).querySelectorAll<HTMLInputElement>('app-service-cards input'),
     ];
@@ -384,7 +410,7 @@ describe('UserPage', () => {
     el(fixture).querySelector<HTMLInputElement>('#user-service-personal')!.click();
     fixture.detectChanges();
     click(fixture, '.save-access');
-    expect(el(fixture).textContent).toContain('Marca al menos un servicio.');
+    expect(el(fixture).textContent).toContain('Marca al menos una sección.');
     expect(api.updateUser).not.toHaveBeenCalled();
 
     const admin = [...el(fixture).querySelectorAll<HTMLButtonElement>('#user-role button')].find(
@@ -392,12 +418,12 @@ describe('UserPage', () => {
     )!;
     admin.click();
     fixture.detectChanges();
-    expect(cards().every((input) => input.checked && input.disabled)).toBe(true);
+    expect(cards().every((input) => !input.checked && !input.disabled)).toBe(true);
     expect(el(fixture).querySelector('app-service-cards')?.textContent).toContain(
-      'Un administrador tiene todos los servicios',
+      'un administrador la tiene siempre',
     );
     click(fixture, '.save-access');
-    expect(api.updateUser).toHaveBeenLastCalledWith(ANA_ID, { role: 'admin' });
+    expect(api.updateUser).toHaveBeenLastCalledWith(ANA_ID, { role: 'admin', sections: [] });
   });
 
   it('saves the internal notes from the access tab', async () => {
@@ -560,8 +586,6 @@ describe('UserPage', () => {
 
   it('the own account explains why it cannot be disabled, demoted or deleted', async () => {
     const { fixture } = await setup(detail({ id: ADMIN_ID, username: 'martin', role: 'admin' }));
-    expect(el(fixture).querySelector('.demote-reason')?.textContent).toContain('propia cuenta');
-    click(fixture, '.edit-access');
     expect(el(fixture).querySelector('.demote-reason')?.textContent).toContain('propia cuenta');
     const userRole = [...el(fixture).querySelectorAll<HTMLButtonElement>('#user-role button')].find(
       (option) => option.textContent?.includes('Usuario'),

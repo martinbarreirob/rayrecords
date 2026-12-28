@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import type { User } from '@rayrecords/shared';
+import { type User, expandSections } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
@@ -14,6 +14,7 @@ const USER: User = {
   contrast: false,
   role: 'user',
   services: ['management'],
+  sections: expandSections(['management']),
   mustChangePassword: true,
   displayName: 'Luis',
 };

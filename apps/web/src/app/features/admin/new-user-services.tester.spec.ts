@@ -1,3 +1,4 @@
+import { expandSections } from '@rayrecords/shared';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -14,7 +15,17 @@ describe('UsersPage new user services (tester)', () => {
   async function setup() {
     const api = {
       adminUsers: vi.fn(() => of([])),
-      createUser: vi.fn(() => of({ user: { id: '1'.repeat(24), username: 'rosa' } })),
+      createUser: vi.fn(() =>
+        of({
+          user: {
+            id: '1'.repeat(24),
+            username: 'rosa',
+            role: 'user',
+            services: [],
+            sections: [],
+          },
+        }),
+      ),
     };
     TestBed.configureTestingModule({
       providers: [provideRouter([]), providePrimeNgTheme(), { provide: ApiClient, useValue: api }],
@@ -75,7 +86,7 @@ describe('UsersPage new user services (tester)', () => {
     await submit(fixture);
     expect(api.createUser).not.toHaveBeenCalled();
     expect(dialog().querySelector('#new-user-error')?.textContent).toContain(
-      'Marca al menos un servicio.',
+      'Marca al menos una sección.',
     );
     const group = dialog().querySelector('app-service-cards [role="group"]')!;
     expect(group.getAttribute('aria-invalid')).toBe('true');
@@ -90,32 +101,33 @@ describe('UsersPage new user services (tester)', () => {
     expect(checked()).toEqual(['personal', 'restaurant']);
 
     role('Administrador', fixture);
-    expect(checked()).toEqual(['personal', 'management', 'restaurant', 'appointments']);
-    expect([box('personal'), box('management'), box('restaurant')].every((b) => b.disabled)).toBe(
-      true,
-    );
+    expect(checked()).toEqual(['personal', 'restaurant']);
 
     role('Usuario', fixture);
     expect(checked()).toEqual(['personal', 'restaurant']);
-    expect(box('management').disabled).toBe(false);
 
     await submit(fixture);
     expect(api.createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ role: 'user', services: ['personal', 'restaurant'] }),
+      expect.objectContaining({
+        role: 'user',
+        sections: expandSections(['personal', 'restaurant']),
+      }),
     );
   });
 
-  it('an admin with no card chosen is allowed and gets every service', async () => {
+  it('an admin starts with everything, unless the cards were touched before', async () => {
     const { fixture, api } = await setup();
     typeIn('#new-user-username', 'jefa', fixture);
-    box('personal').click();
-    fixture.detectChanges();
     role('Administrador', fixture);
+    expect(checked()).toEqual(['personal', 'management', 'restaurant', 'appointments']);
+    // One off, for an admin too; with none at all they would keep the administration.
+    box('restaurant').click();
+    fixture.detectChanges();
     await submit(fixture);
     expect(api.createUser).toHaveBeenCalledWith(
       expect.objectContaining({
         role: 'admin',
-        services: ['personal', 'management', 'restaurant', 'appointments'],
+        sections: expandSections(['personal', 'management', 'appointments']),
       }),
     );
   });

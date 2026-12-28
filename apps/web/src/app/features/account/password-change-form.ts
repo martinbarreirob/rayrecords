@@ -23,6 +23,8 @@ export function passwordChangeError(error: unknown): string {
   selector: 'app-password-change-form',
   imports: [PasswordInput, PasswordChecklist],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
     form {
       display: flex;
       flex-direction: column;
@@ -40,14 +42,13 @@ export function passwordChangeError(error: unknown): string {
       gap: var(--space-2);
     }
 
-    @media (width <= 767px) {
+    @include bp.below(tablet) {
       form {
         max-width: none;
       }
 
       .actions .btn {
         flex: 1 1 auto;
-        min-height: var(--touch-target);
       }
     }
   `,

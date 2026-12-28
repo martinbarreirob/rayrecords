@@ -20,5 +20,6 @@ export const ADMIN_ROUTES: Routes = [
     path: 'actividad',
     title: 'Actividad · Administración · RayRecords',
     loadComponent: () => import('./audit-page').then((m) => m.AuditPage),
+    providers: [providePrimeNgTheme()],
   },
 ];

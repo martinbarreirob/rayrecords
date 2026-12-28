@@ -46,18 +46,7 @@ export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
       align-items: center;
       justify-content: space-between;
       gap: var(--space-2) var(--space-3);
-      margin: 0 0 var(--space-4);
-    }
-
-    .action-list .action-row small {
-      margin-left: auto;
-      color: var(--muted);
-      font-size: var(--text-xs);
-      font-weight: 400;
-    }
-
-    .danger-zone {
-      border-color: var(--danger);
+      margin: 0 0 var(--gap);
     }
 
     .danger-zone h2 {
@@ -77,17 +66,9 @@ export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
       gap: var(--space-2);
     }
 
-    @include bp.from(laptop) {
-      .action-row {
-        min-height: calc(var(--control-height) + var(--space-1));
-        font-size: var(--text-sm);
-      }
-    }
-
     @include bp.below(tablet) {
       .foot .btn {
         flex: 1 1 auto;
-        min-height: var(--touch-target);
       }
     }
   `,
@@ -178,15 +159,13 @@ export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
               Se cierran sus sesiones y tendrá que cambiarla al entrar. Cópiala antes de asignarla.
             </p>
             <div class="actions">
+              <button type="button" class="btn" (click)="passwordOpen.set(false)">Cancelar</button>
               <button
                 type="submit"
                 class="btn primary"
                 [disabled]="security.busy() || !passwordReady()"
               >
                 Asignar contraseña
-              </button>
-              <button type="button" class="btn ghost" (click)="passwordOpen.set(false)">
-                Cancelar
               </button>
             </div>
           </form>

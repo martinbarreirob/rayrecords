@@ -65,7 +65,7 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
       gap: var(--space-2) var(--space-4);
-      margin-bottom: var(--space-3);
+      margin-bottom: var(--gap);
     }
 
     .avatar {
@@ -73,9 +73,8 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
       place-items: center;
       width: 56px;
       height: 56px;
-      border: 1px solid var(--line);
       border-radius: 50%;
-      background: var(--surface-2);
+      background: var(--control);
       font-size: var(--text-lg);
       font-weight: 600;
     }
@@ -84,29 +83,26 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
       min-width: 0;
     }
 
-    .crumb {
+    .crumb,
+    .crumb a,
+    .handle {
       color: var(--muted);
     }
 
-    .crumb a {
-      color: var(--muted);
+    /* As in app-page-header. */
+    .crumb {
+      font-size: var(--text-lg);
     }
 
     .name-row {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: baseline;
       gap: var(--space-1) var(--space-3);
     }
 
     h1 {
-      font-size: var(--text-xl);
       overflow-wrap: anywhere;
-    }
-
-    .handle {
-      color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     .badges {
@@ -118,19 +114,13 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
     .meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0 var(--space-2);
+      gap: 0 var(--space-4);
       margin: var(--space-1) 0 0;
       color: var(--muted);
-      font-size: var(--text-sm);
     }
 
     .meta > span {
       overflow-wrap: anywhere;
-    }
-
-    .meta > span + span::before {
-      content: '·';
-      margin-right: var(--space-2);
     }
 
     .head-actions {
@@ -143,86 +133,8 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
       grid-column: 2 / -1;
     }
 
-    /* --- Tabs --- */
-
     .tabs {
-      display: flex;
-      gap: 2px;
-      margin-bottom: var(--space-3);
-      overflow-x: auto;
-      border-bottom: 1px solid var(--line);
-      scrollbar-width: none;
-    }
-
-    .tab {
-      position: relative;
-      flex: none;
-      min-height: 40px;
-      padding: 0 var(--space-3);
-      border: 0;
-      background: none;
-      color: var(--muted);
-      font: inherit;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: color 0.2s ease;
-
-      /* Inside a scrolling box an outer ring would be clipped. */
-      &:focus-visible {
-        outline-offset: -2px;
-      }
-
-      &:hover {
-        color: var(--text);
-      }
-
-      /* A hidden bold copy keeps the width when the tab turns bold. */
-      .tab-text {
-        display: inline-block;
-
-        &::after {
-          content: attr(data-text);
-          display: block;
-          height: 0;
-          overflow: hidden;
-          font-weight: 600;
-          visibility: hidden;
-        }
-      }
-
-      &::after {
-        content: '';
-        position: absolute;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        height: 2px;
-        background: var(--accent);
-        opacity: 0;
-        transform: scaleX(0.4);
-        transition:
-          opacity 0.2s ease,
-          transform 0.25s ease;
-      }
-
-      &[aria-selected='true'] {
-        color: var(--text);
-
-        .tab-text {
-          font-weight: 600;
-        }
-
-        &::after {
-          opacity: 1;
-          transform: scaleX(1);
-        }
-      }
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--text-xs);
+      margin-bottom: var(--gap);
     }
 
     .muted {
@@ -238,38 +150,45 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
       }
     }
 
-    @include bp.below(tablet) {
+    /* The name needs the row: the buttons go under it. */
+    @include bp.below(laptop) {
       .summary {
         grid-template-columns: auto minmax(0, 1fr);
-        gap: var(--space-2) var(--space-3);
-      }
-
-      .avatar {
-        width: 48px;
-        height: 48px;
-        font-size: var(--text-base);
+        gap: var(--space-3);
       }
 
       .head-actions,
       .head-reason {
         grid-column: 1 / -1;
       }
+    }
+
+    @include bp.below(tablet) {
+      .avatar {
+        width: 48px;
+        height: 48px;
+        font-size: var(--text-base);
+      }
+
+      h1 {
+        font-size: var(--text-xl);
+      }
 
       .meta {
         flex-direction: column;
       }
 
-      .meta > span + span::before {
-        content: none;
+      /* The four fit across the screen. */
+      .tabs {
+        display: flex;
       }
 
-      .tab {
-        min-height: var(--touch-target);
+      .tabs .tab {
+        padding: 0 var(--space-2);
       }
 
       .head-actions .btn {
         flex: 1 1 auto;
-        min-height: var(--touch-target);
       }
     }
   `,
@@ -323,7 +242,7 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
       </header>
 
       <div
-        class="tabs"
+        class="segmented tabs"
         role="tablist"
         aria-label="Secciones del usuario"
         (keydown)="onTabKey($event)"
@@ -333,13 +252,14 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
             type="button"
             role="tab"
             class="tab"
+            [class.active]="selectedTab() === tab.id"
             [id]="'user-tab-' + tab.id"
             [attr.aria-selected]="selectedTab() === tab.id"
             [attr.aria-controls]="selectedTab() === tab.id ? 'user-panel' : null"
             [attr.tabindex]="selectedTab() === tab.id ? 0 : -1"
             (click)="selectTab(tab.id)"
           >
-            <span class="tab-text" [attr.data-text]="tab.label">{{ tab.label }}</span>
+            {{ tab.label }}
           </button>
         }
       </div>
