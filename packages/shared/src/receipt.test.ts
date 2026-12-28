@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ticketDueCents } from './cash';
 import {
-  EMPTY_SHOP,
   buildReceipt,
   ticketRefs,
   deferredRefs,
@@ -13,6 +12,7 @@ import {
   expiryAfter,
   voidedLaterRefs,
 } from './receipt';
+import { EMPTY_SHOP } from './shop';
 import type { Ticket } from './schemas/sales';
 
 const ticket: Ticket = {

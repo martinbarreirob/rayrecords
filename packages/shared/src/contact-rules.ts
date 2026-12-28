@@ -20,6 +20,13 @@ export const PHONE_MAX_LENGTH = 32;
 /** Digits, spaces and + ( ) -. */
 export const PHONE_RE = /^[0-9 +()-]+$/;
 
+/** A phone as the API accepts it, already trimmed. */
+export const isPhone = (text: string): boolean =>
+  text.length >= PHONE_MIN_LENGTH && text.length <= PHONE_MAX_LENGTH && PHONE_RE.test(text);
+
+export const isEmail = (text: string): boolean =>
+  text.length <= EMAIL_MAX_LENGTH && EMAIL_RE.test(text);
+
 /** Maximum length of each address field. */
 export const ADDRESS_MAX_LENGTHS = {
   line1: 120,

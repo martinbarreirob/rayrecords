@@ -1,4 +1,4 @@
-import type { CreateList, ListKind } from '../schemas/list';
+import type { BoardColumn, CreateList, ListKind } from '../schemas/list';
 
 /** Accent colours of a board column (the `.hue-*` tones of the web), in the order they are offered. */
 export const BOARD_COLORS = ['blue', 'green', 'amber', 'rose', 'violet', 'teal'] as const;
@@ -35,6 +35,21 @@ export const COLUMN_ICONS = [
   'canceled',
 ] as const;
 export type ColumnIcon = (typeof COLUMN_ICONS)[number];
+
+/** The icon of a column that has none chosen: to do first, done last and in progress between. */
+export function defaultIcon(index: number, count: number): ColumnIcon {
+  if (count <= 1 || index <= 0) return 'todo';
+  return index >= count - 1 ? 'done' : 'progress';
+}
+
+/** The icon a column shows: the one chosen for it, else by position. */
+export function columnIcon(
+  column: Pick<BoardColumn, 'icon'> | undefined,
+  index: number,
+  count: number,
+): ColumnIcon {
+  return column?.icon ?? defaultIcon(index, count);
+}
 
 /**
  * Templates to create lists quickly. They are plain data: a list is created by copying the preset

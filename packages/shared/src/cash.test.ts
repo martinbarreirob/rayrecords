@@ -22,7 +22,8 @@ import {
   voidReasonText,
 } from './cash';
 import { csvAmount } from './csv';
-import { buildReceipt, EMPTY_SHOP, rectifyBlock } from './receipt';
+import { buildReceipt, rectifyBlock } from './receipt';
+import { EMPTY_SHOP } from './shop';
 import type { Ticket } from './schemas/sales';
 
 const line = (quantity: number, unitPriceCents: number, vatRate = 21) => ({
