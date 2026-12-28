@@ -11,6 +11,7 @@ export * from './event-constants';
 export * from './expense-constants';
 export * from './category-look';
 export * from './note-layout';
+export * from './note-text';
 export * from './schemas/account';
 export * from './schemas/transaction';
 export * from './schemas/category';

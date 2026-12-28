@@ -17,6 +17,7 @@ import type { ListDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
 import { isDuplicateKey } from '../../http/mongo';
 import { ORDER_STEP } from '../items/ordering';
+import { deleteItems } from '../items/service';
 import { toList } from './mapper';
 
 const IdParams = z.object({ id: ObjectIdString });
@@ -222,8 +223,7 @@ export const listsRoutes: FastifyPluginAsyncZod = async (app) => {
       const list = await c.lists.findOne({ _id }, { projection: { _id: 1 } });
       if (!list) throw new ApiError(404, 'not_found', 'La lista no existe');
       await Promise.all([
-        c.itemHistory.deleteMany({ listId: _id }),
-        c.items.deleteMany({ listId: _id }),
+        deleteItems(c, { listId: _id }),
         // Its tile leaves the arrangement of the lists screen too.
         app.db.collections.users.updateOne(
           { _id: new ObjectId(request.user!.id) },

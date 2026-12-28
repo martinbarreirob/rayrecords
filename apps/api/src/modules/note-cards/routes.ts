@@ -16,6 +16,7 @@ import {
   createCard,
   createGroup,
   deleteCard,
+  deleteGroup,
   dissolveGroup,
   listBoard,
   listDone,
@@ -86,10 +87,22 @@ export const noteCardsRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => toNoteGroup(await updateGroup(c, request.params.id, request.body)),
   );
 
-  /** Dissolves the group: its cards become loose and are returned already released. */
+  /**
+   * Dissolves the group: its cards become loose and are returned already released. With
+   * `notes=true` the ones on the canvas are deleted with it.
+   */
   app.delete(
     '/note-groups/:id',
-    { schema: { params: IdParams, response: { 200: z.array(NoteCardSchema) } } },
-    async (request) => (await dissolveGroup(c, request.params.id)).map(toNoteCard),
+    {
+      schema: {
+        params: IdParams,
+        querystring: z.object({ notes: z.enum(['true', 'false']).default('false') }),
+        response: { 200: z.array(NoteCardSchema) },
+      },
+    },
+    async (request) => {
+      const remove = request.query.notes === 'true' ? deleteGroup : dissolveGroup;
+      return (await remove(c, request.params.id)).map(toNoteCard);
+    },
   );
 };

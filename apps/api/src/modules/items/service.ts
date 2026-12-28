@@ -1,10 +1,11 @@
 import type { CreateItem, Extra } from '@rayrecords/shared';
-import { ObjectId } from 'mongodb';
+import { ObjectId, type Filter } from 'mongodb';
 import type { Collections } from '../../db/client';
 import type { ItemDoc, ListDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
+import { releaseNotes } from '../note-cards/linked';
 import { validateExtra } from './extra';
-import { recordHistory } from './history';
+import { diffItem, recordHistory } from './history';
 import { ORDER_STEP } from './ordering';
 
 /**
@@ -76,4 +77,35 @@ export async function createItem(
   await c.items.insertOne(doc);
   await Promise.all([recordHistory(c, doc, 'created', {}, now), touchList(c, list._id, now)]);
   return doc;
+}
+
+/** Writes changes already checked to an item, with its history and the date of its list. */
+export async function saveItem(
+  c: Collections,
+  item: ItemDoc,
+  { $set, $unset = {} }: { $set: Record<string, unknown>; $unset?: Record<string, ''> },
+  now = new Date(),
+): Promise<ItemDoc> {
+  const saved = await c.items.findOneAndUpdate(
+    { _id: item._id },
+    { $set: { ...$set, updatedAt: now }, ...(Object.keys($unset).length > 0 && { $unset }) },
+    { returnDocument: 'after' },
+  );
+  if (!saved) throw new ApiError(404, 'not_found', 'El elemento no existe');
+  const changes = diffItem(item, saved);
+  await Promise.all([
+    recordHistory(c, saved, 'column' in changes ? 'moved' : 'updated', changes, now),
+    touchList(c, saved.listId, now),
+  ]);
+  return saved;
+}
+
+/** Deletes items with their history. The notes they are in stay, as notes of their own. */
+export async function deleteItems(c: Collections, filter: Filter<ItemDoc>): Promise<void> {
+  const ids = await c.items.distinct('_id', filter);
+  await releaseNotes(c, ids);
+  await Promise.all([
+    c.itemHistory.deleteMany({ itemId: { $in: ids } }),
+    c.items.deleteMany(filter),
+  ]);
 }

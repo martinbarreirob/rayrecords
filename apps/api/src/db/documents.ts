@@ -71,9 +71,15 @@ export type EventDoc = Omit<CalendarEvent, 'id' | 'doneAt' | 'createdAt' | 'upda
 export type DailyNoteDoc = Omit<DailyNote, 'id' | 'createdAt' | 'updatedAt'> &
   Timestamps & { _id: ObjectId };
 
-/** `groupId` and `doneAt` are always stored (as `null`) so they can be filtered with an index. */
-export type NoteCardDoc = Omit<NoteCard, 'id' | 'groupId' | 'doneAt' | 'createdAt' | 'updatedAt'> &
-  Timestamps & { _id: ObjectId; groupId: ObjectId | null; doneAt: Date | null };
+/**
+ * `groupId` and `doneAt` are always stored (as `null`) so they can be filtered with an index. With
+ * `itemId` the note is an entry of a list, which holds its text and state (see `note-cards/entry.ts`).
+ */
+export type NoteCardDoc = Omit<
+  NoteCard,
+  'id' | 'groupId' | 'doneAt' | 'listId' | 'itemId' | 'createdAt' | 'updatedAt'
+> &
+  Timestamps & { _id: ObjectId; groupId: ObjectId | null; doneAt: Date | null; itemId?: ObjectId };
 
 export type NoteGroupDoc = Omit<NoteGroup, 'id' | 'createdAt' | 'updatedAt'> &
   Timestamps & { _id: ObjectId };

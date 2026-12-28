@@ -1,8 +1,14 @@
-import { DONE_VISIBLE_MS, type NoteBoard, type NoteCard, type NoteGroup } from '@rayrecords/shared';
+import {
+  DONE_VISIBLE_MS,
+  type Item,
+  type NoteBoard,
+  type NoteCard,
+  type NoteGroup,
+} from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../test/harness';
-import { listBoard, listDone } from './service';
+import { listBoard, listDone, updateCard } from './service';
 import { migrateDailyNotes } from './migrate';
 
 const h = await createHarness();
@@ -38,12 +44,13 @@ describe.skipIf(!h)('notes as cards (integration)', () => {
       expect([a.x, a.y]).not.toEqual([b.x, b.y]);
     });
 
-    it('moving updates the position and brings the card to the front', async () => {
+    it('moving updates the position, which is the order the cards come in', async () => {
       const first = (await call('POST', '/note-cards', { text: 'p', x: 10, y: 10 })).body;
       const second = (await call('POST', '/note-cards', { text: 'q', x: 500, y: 10 })).body;
       const moved = await call('PATCH', `/note-cards/${first.id}`, { x: 40, y: 60 });
       expect(moved.body).toMatchObject({ x: 40, y: 60 });
-      expect(moved.body.z).toBeGreaterThan(second.z);
+      const order = (await board()).cards.map((card) => card.id);
+      expect(order.indexOf(second.id)).toBeLessThan(order.indexOf(first.id));
     });
 
     it('rejects out-of-range coordinates and empty bodies', async () => {
@@ -60,6 +67,28 @@ describe.skipIf(!h)('notes as cards (integration)', () => {
       expect((await call('DELETE', `/note-cards/${card.id}`)).status).toBe(204);
       expect((await call('DELETE', `/note-cards/${card.id}`)).status).toBe(404);
       expect((await call('PATCH', `/note-cards/${card.id}`, { text: 'x' })).status).toBe(404);
+    });
+
+    it('a change writes nothing it does not say, so it does not undo one saved meanwhile', async () => {
+      const list = (await call('POST', '/lists', { name: 'Meanwhile', kind: 'free' })).body;
+      const card = (await call('POST', '/note-cards', { text: 'before', x: 1, y: 1 })).body;
+      const cards = collections!.noteCards;
+      // The other change is saved between the read of the card and its write.
+      const late = new Proxy(cards, {
+        get(target, key) {
+          if (key === 'findOne')
+            return async (filter: { _id: ObjectId }) => {
+              const read = await target.findOne(filter);
+              await call('PATCH', `/note-cards/${card.id}`, { text: 'after', listId: list.id });
+              return read;
+            };
+          const value: unknown = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      const moved = await updateCard({ ...collections!, noteCards: late }, card.id, { x: 90 });
+      expect(moved).toMatchObject({ text: 'after', x: 90 });
+      expect(moved.itemId).toBeDefined();
     });
 
     it('moves several at once, and changes nothing if one does not exist', async () => {
@@ -198,6 +227,170 @@ describe.skipIf(!h)('notes as cards (integration)', () => {
 
     it('validates the group size', async () => {
       expect((await call('POST', '/note-groups', { w: 10 })).status).toBe(400);
+    });
+  });
+
+  it('deletes a group with its notes when asked to', async () => {
+    const group = (await call('POST', '/note-groups', { x: 10, y: 10 })).body;
+    const card = (await call('POST', '/note-cards', { text: 'gone', groupId: group.id })).body;
+    const response = await call('DELETE', `/note-groups/${group.id}?notes=true`);
+    expect(response).toMatchObject({ status: 200, body: [] });
+    const after = await board();
+    expect(after.groups.some((g) => g.id === group.id)).toBe(false);
+    expect(after.cards.some((c) => c.id === card.id)).toBe(false);
+  });
+
+  describe('notes that belong to a list', () => {
+    const newList = async (extra: object = {}) =>
+      (await call('POST', '/lists', { name: `Lista ${Math.random()}`, kind: 'free', ...extra }))
+        .body as { id: string };
+    const newNote = async (body: object) =>
+      (await call('POST', '/note-cards', { text: 'The Bear\nLa recomienda Ana', ...body }))
+        .body as NoteCard;
+    const entries = async (listId: string) =>
+      (await call('GET', `/lists/${listId}/items`)).body as Item[];
+    const read = async (id: string) => (await board()).cards.find((c) => c.id === id);
+    const columns = [
+      { key: 'todo', label: 'Por hacer' },
+      { key: 'doing', label: 'En curso' },
+      { key: 'done', label: 'Hecho' },
+    ];
+
+    it('attaching a note adds an entry with its title, description and state', async () => {
+      const list = await newList();
+      const note = await newNote({});
+      await call('PATCH', `/note-cards/${note.id}`, { done: true });
+      const attached = await call('PATCH', `/note-cards/${note.id}`, { listId: list.id });
+
+      const [entry] = await entries(list.id);
+      expect(entry).toMatchObject({ title: 'The Bear', text: 'La recomienda Ana' });
+      expect(entry!.doneAt).toBeDefined();
+      expect(attached.body).toMatchObject({ listId: list.id, itemId: entry!.id, text: note.text });
+    });
+
+    it('a change refused for its group leaves the list as it was', async () => {
+      const list = await newList();
+      const note = await newNote({});
+      const body = { listId: list.id, groupId: new ObjectId().toHexString() };
+      expect((await call('PATCH', `/note-cards/${note.id}`, body)).status).toBe(404);
+      expect(await entries(list.id)).toEqual([]);
+    });
+
+    it('a change on either side is seen on the other', async () => {
+      const list = await newList();
+      const note = await newNote({ listId: list.id });
+
+      await call('PATCH', `/note-cards/${note.id}`, { text: 'The Bear T2', done: true });
+      const [entry] = await entries(list.id);
+      expect(entry).toMatchObject({ title: 'The Bear T2' });
+      expect(entry!.text).toBeUndefined();
+      expect(entry!.doneAt).toBeDefined();
+
+      await call('PATCH', `/items/${entry!.id}`, {
+        title: 'Severance',
+        text: 'Apple',
+        done: false,
+      });
+      expect(await read(note.id)).toMatchObject({ text: 'Severance\nApple', doneAt: null });
+    });
+
+    it('on a board, done is its done column', async () => {
+      const list = await newList({ kind: 'board', board: { columns } });
+      const note = await newNote({ listId: list.id });
+      expect((await entries(list.id))[0]!.column).toBe('todo');
+
+      await call('PATCH', `/note-cards/${note.id}`, { done: true });
+      const [entry] = await entries(list.id);
+      expect(entry!.column).toBe('done');
+      expect((await read(note.id))!.doneAt).not.toBeNull();
+
+      await call('POST', `/items/${entry!.id}/move`, { afterId: null, column: 'doing' });
+      expect((await read(note.id))!.doneAt).toBeNull();
+
+      await call('POST', `/items/${entry!.id}/move`, { afterId: null, column: 'done' });
+      await call('PATCH', `/note-cards/${note.id}`, { done: false });
+      expect((await entries(list.id))[0]!.column).toBe('todo');
+    });
+
+    it('changing the list takes the same entry to the other one, with what fits there', async () => {
+      const from = await newList({
+        fieldDefs: [{ key: 'precio', label: 'Precio', type: 'money' }],
+      });
+      const to = await newList({
+        kind: 'board',
+        board: { columns },
+        fieldDefs: [{ key: 'precio', label: 'Precio', type: 'text' }],
+      });
+      const note = await newNote({ listId: from.id });
+      await call('PATCH', `/items/${note.itemId}`, {
+        tags: ['tv'],
+        extra: { precio: 5 },
+        done: true,
+      });
+
+      const moved = await call('PATCH', `/note-cards/${note.id}`, { listId: to.id });
+      expect(moved.body).toMatchObject({ listId: to.id, itemId: note.itemId });
+      expect(moved.body.doneAt).not.toBeNull();
+      expect(await entries(from.id)).toEqual([]);
+      expect((await entries(to.id))[0]).toMatchObject({
+        id: note.itemId,
+        tags: ['tv'],
+        extra: {},
+        column: 'done',
+      });
+    });
+
+    it('untying leaves the note with its last text and the entry in the list, and can be undone', async () => {
+      const list = await newList();
+      const note = await newNote({ listId: list.id });
+      await call('PATCH', `/items/${note.itemId}`, { title: 'Otro título' });
+
+      const loose = await call('PATCH', `/note-cards/${note.id}`, { listId: null });
+      expect(loose.body.text).toBe('Otro título\nLa recomienda Ana');
+      expect(loose.body.itemId).toBeUndefined();
+      expect(await entries(list.id)).toHaveLength(1);
+
+      const tied = await call('PATCH', `/note-cards/${note.id}`, { itemId: note.itemId });
+      expect(tied.body).toMatchObject({ listId: list.id, itemId: note.itemId });
+      expect(await entries(list.id)).toHaveLength(1);
+    });
+
+    it('deleting the entry, or its list, leaves the note with the last text', async () => {
+      const list = await newList();
+      const a = await newNote({ listId: list.id });
+      const b = await newNote({ listId: list.id });
+      await call('PATCH', `/items/${a.itemId}`, { title: 'A final' });
+      await call('PATCH', `/items/${b.itemId}`, { title: 'B final', done: true });
+
+      await call('DELETE', `/items/${a.itemId}`);
+      expect((await read(a.id))!.text).toBe('A final\nLa recomienda Ana');
+      expect((await read(a.id))!.itemId).toBeUndefined();
+      expect((await read(b.id))!.itemId).toBe(b.itemId);
+
+      await call('DELETE', `/lists/${list.id}`);
+      expect((await read(b.id))!.text).toBe('B final\nLa recomienda Ana');
+      expect((await read(b.id))!.doneAt).not.toBeNull();
+    });
+
+    it('deleting the note leaves the entry, and a note can take it back', async () => {
+      const list = await newList();
+      const note = await newNote({ listId: list.id });
+      await call('DELETE', `/note-cards/${note.id}`);
+      expect(await entries(list.id)).toHaveLength(1);
+
+      const again = await newNote({ itemId: note.itemId });
+      expect(again).toMatchObject({ itemId: note.itemId, listId: list.id });
+      expect(await entries(list.id)).toHaveLength(1);
+    });
+
+    it('a first line longer than a title goes on in the description, and a blank note is refused', async () => {
+      const list = await newList();
+      const note = await newNote({ text: 'a'.repeat(320), listId: list.id });
+      const [entry] = await entries(list.id);
+      expect(entry!.title).toHaveLength(300);
+      expect(entry!.text).toBe('a'.repeat(20));
+      expect((await call('PATCH', `/note-cards/${note.id}`, { text: '  ' })).status).toBe(400);
+      expect((await call('POST', '/note-cards', { text: '', listId: list.id })).status).toBe(400);
     });
   });
 

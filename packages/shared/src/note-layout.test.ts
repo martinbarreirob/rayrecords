@@ -2,18 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   arrangeInGrid,
   boundingBox,
+  closer,
   formatDuration,
-  groupAtPoint,
+  freeMover,
   isVisible,
+  NOTE_EDGE,
+  NOTE_GAP,
   nextFreePosition,
   readingOrder,
   remainingMs,
+  settle,
   STACK_STEP,
   stackEndY,
   stackOrder,
   stackY,
   toAbsolute,
-  toRelative,
+  widthLimit,
 } from './note-layout';
 import { DONE_VISIBLE_MS, NOTE_COORD_MAX } from './note-constants';
 
@@ -53,6 +57,11 @@ describe('nextFreePosition', () => {
     expect(nextFreePosition([], undefined, 100)).toEqual({ x: 24, y: 24 });
   });
 
+  it('keeps the gap with what is already there', () => {
+    const pos = nextFreePosition([{ x: 0, y: 0, w: 318, h: 120 }]);
+    expect(pos).toEqual({ x: 616, y: 24 });
+  });
+
   it('never goes out of bounds', () => {
     const full = [{ x: 0, y: 0, w: 2_000, h: NOTE_COORD_MAX + 500 }];
     const pos = nextFreePosition(full);
@@ -61,53 +70,168 @@ describe('nextFreePosition', () => {
   });
 });
 
-describe('group coordinates', () => {
-  const group = { x: 100, y: 200 };
-
-  it('round trip between relative and absolute', () => {
-    const abs = toAbsolute({ x: 10, y: 20 }, group);
-    expect(abs).toEqual({ x: 110, y: 220 });
-    expect(toRelative(abs, group)).toEqual({ x: 10, y: 20 });
-  });
-
-  it('relative coordinates are never negative', () => {
-    expect(toRelative({ x: 50, y: 150 }, group)).toEqual({ x: 0, y: 0 });
-  });
+it('toAbsolute adds the corner of the group', () => {
+  expect(toAbsolute({ x: 10, y: 20 }, { x: 100, y: 200 })).toEqual({ x: 110, y: 220 });
 });
 
-describe('groupAtPoint', () => {
-  const groups = [
-    { id: 'a', x: 0, y: 0, w: 400, h: 400 },
-    { id: 'b', x: 100, y: 100, w: 100, h: 100 },
+it('boundingBox wraps the rectangles', () => {
+  const rects = [
+    { x: 10, y: 10, w: 100, h: 50 },
+    { x: 200, y: 100, w: 100, h: 50 },
   ];
+  expect(boundingBox(rects)).toEqual({ x: 10, y: 10, w: 290, h: 140 });
+  expect(boundingBox([])).toBeNull();
+});
 
-  it('returns the top group when they overlap', () => {
-    expect(groupAtPoint(groups, { x: 150, y: 150 })?.id).toBe('b');
-  });
+describe('closer', () => {
+  const a = { x: 0, y: 0, w: 100, h: 100 };
 
-  it('can exclude the group being dragged', () => {
-    expect(groupAtPoint(groups, { x: 150, y: 150 }, 'b')?.id).toBe('a');
-  });
-
-  it('returns null outside any group', () => {
-    expect(groupAtPoint(groups, { x: 900, y: 900 })).toBeNull();
+  it('tells apart overlap, touching at the edge and separate', () => {
+    expect(closer(a, { x: 50, y: 50, w: 100, h: 100 }, 0, 0)).toBe(true);
+    expect(closer(a, { x: 100, y: 0, w: 50, h: 50 }, 0, 0)).toBe(false);
+    expect(closer(a, { x: 200, y: 200, w: 10, h: 10 }, 0, 0)).toBe(false);
   });
 });
 
-describe('boundingBox', () => {
-  it('wraps the rectangles with padding', () => {
-    const box = boundingBox(
-      [
-        { x: 10, y: 10, w: 100, h: 50 },
-        { x: 200, y: 100, w: 100, h: 50 },
-      ],
-      8,
-    );
-    expect(box).toEqual({ x: 2, y: 2, w: 306, h: 156 });
+describe('settle', () => {
+  const at = (id: string, x: number, y: number, w = 280, h = 100) => ({ id, x, y, w, h });
+  const tops = (items: Parameters<typeof settle>[0]) =>
+    Object.fromEntries([...settle(items)].map(([id, r]) => [id, r.y]));
+
+  it('leaves alone what does not touch', () => {
+    expect(tops([at('a', 0, 0), at('b', 0, 116), at('c', 400, 20)])).toEqual({
+      a: 0,
+      b: 116,
+      c: 20,
+    });
   });
 
-  it('returns null without rectangles', () => {
-    expect(boundingBox([])).toBeNull();
+  it('pushes down what is under something that grew, and what that one reaches', () => {
+    const grown = [at('a', 0, 0, 280, 200), at('b', 0, 116), at('c', 0, 232), at('d', 400, 116)];
+    expect(tops(grown)).toEqual({ a: 0, b: 216, c: 332, d: 116 });
+  });
+
+  it('moves apart what is side by side and closer than the gap', () => {
+    const settled = settle([at('a', 300, 0), at('b', 582, 20), at('c', 18, 40)]);
+    expect([settled.get('b')?.x, settled.get('c')?.x]).toEqual([300 + 280 + NOTE_GAP, 4]);
+    expect([settled.get('b')?.y, settled.get('c')?.y]).toEqual([20, 40]);
+  });
+
+  it('keeps the gap below without moving down what is side by side', () => {
+    expect(tops([at('a', 0, 0), at('b', 0, 105), at('c', 282, 50)])).toEqual({
+      a: 0,
+      b: 116,
+      c: 50,
+    });
+  });
+
+  it('separates cards piled on the same place', () => {
+    expect(tops([at('a', 50, 50), at('b', 50, 50), at('c', 60, 50)])).toEqual({
+      a: 50,
+      b: 166,
+      c: 282,
+    });
+  });
+
+  it('settling twice changes nothing and nothing overlaps', () => {
+    const items = Array.from({ length: 60 }, (_, i) =>
+      at(`n${i}`, (i * 137) % 900, (i * 71) % 600, 280, 60 + ((i * 53) % 200)),
+    );
+    const once = settle(items);
+    const again = settle([...once].map(([id, r]) => ({ id, ...r })));
+    expect([...again].sort()).toEqual([...once].sort());
+    const rects = [...once.values()];
+    for (const a of rects) {
+      for (const b of rects) {
+        if (a === b || a.x >= b.x + b.w || b.x >= a.x + a.w) continue;
+        expect(a.y >= b.y + b.h + NOTE_GAP || b.y >= a.y + a.h + NOTE_GAP).toBe(true);
+      }
+    }
+  });
+});
+
+describe('freeMover', () => {
+  const canvas = { w: 1000, h: 800 };
+  const hand = { x: 100, y: 100, w: 100, h: 100 };
+  const wall = { x: 400, y: 100, w: 100, h: 100 };
+
+  it('with nothing in the way goes where the pointer says', () => {
+    expect(freeMover([hand], [], canvas)({ x: 123.4, y: -20 })).toEqual({ x: 123, y: -20 });
+  });
+
+  it('stops against what it meets, leaving the gap', () => {
+    // The right side stops at 400 - 16.
+    expect(freeMover([hand], [wall], canvas)({ x: 210, y: 0 })).toEqual({ x: 184, y: 0 });
+  });
+
+  it('slides along it', () => {
+    expect(freeMover([hand], [wall], canvas)({ x: 210, y: 40 })).toEqual({ x: 184, y: 40 });
+  });
+
+  it('jumps to the other side when the pointer is beyond it', () => {
+    expect(freeMover([hand], [wall], canvas)({ x: 390, y: 0 })).toEqual({ x: 416, y: 0 });
+  });
+
+  it('goes under it when that is nearer, or beside it when there is no room over it', () => {
+    expect(freeMover([hand], [wall], canvas)({ x: 260, y: -100 })).toEqual({ x: 184, y: -92 });
+    expect(freeMover([hand], [wall], canvas)({ x: 300, y: 100 })).toEqual({ x: 300, y: 116 });
+  });
+
+  it('does not enter a space too narrow for it', () => {
+    const other = { x: 600, y: 100, w: 100, h: 100 };
+    const { x, y } = freeMover([hand], [wall, other], canvas)({ x: 400, y: 0 });
+    expect(Math.abs(y) >= 100 || x <= 184 || x >= 616).toBe(true);
+  });
+
+  it('stays inside the canvas, with a little space at the border', () => {
+    const move = freeMover([hand], [], canvas);
+    expect(move({ x: -900, y: -900 })).toEqual({ x: NOTE_EDGE - 100, y: NOTE_EDGE - 100 });
+    expect(move({ x: 9000, y: 9000 })).toEqual({ x: 792, y: 592 });
+  });
+
+  it('moves a selection as one block', () => {
+    const second = { x: 100, y: 300, w: 100, h: 100 };
+    const obstacle = { x: 400, y: 300, w: 100, h: 100 };
+    expect(freeMover([hand, second], [obstacle], canvas)({ x: 210, y: 0 })).toEqual({
+      x: 184,
+      y: 0,
+    });
+  });
+
+  it('with no room at all, stays where it was', () => {
+    const full = { x: 0, y: 0, w: 1000, h: 800 };
+    expect(freeMover([hand], [full], canvas)({ x: 50, y: 50 })).toEqual({ x: 0, y: 0 });
+  });
+
+  it('is fast with a full canvas', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({
+      x: (i % 20) * 300,
+      y: Math.floor(i / 20) * 130,
+      w: 280,
+      h: 104,
+    }));
+    const move = freeMover([hand], many, { w: 6200, h: 2000 });
+    const start = performance.now();
+    for (let i = 0; i < 500; i++) move({ x: i * 10, y: i * 3 });
+    // Well under a millisecond each; the limit is loose for a busy machine.
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+});
+
+describe('widthLimit', () => {
+  const box = { x: 100, y: 100, w: 300, h: 200 };
+
+  it('reaches the border of the canvas or the neighbour in front of it', () => {
+    expect(widthLimit(box, [], 1000)).toBe(1000 - NOTE_EDGE - 100);
+    expect(widthLimit(box, [{ x: 600, y: 250, w: 100, h: 100 }], 1000)).toBe(600 - NOTE_GAP - 100);
+  });
+
+  it('ignores what is above, below or behind', () => {
+    const others = [
+      { x: 600, y: 316, w: 100, h: 100 },
+      { x: 0, y: 100, w: 80, h: 100 },
+    ];
+    expect(widthLimit(box, others, 1000)).toBe(892);
   });
 });
 

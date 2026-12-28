@@ -5,6 +5,7 @@ import {
   NOTE_GROUP_HEIGHT,
   NOTE_GROUP_WIDTH,
   clampCoord,
+  isVisible,
   nextFreePosition,
   toAbsolute,
   type CreateNoteCard,
@@ -14,44 +15,48 @@ import {
   type UpdateNoteCard,
   type UpdateNoteGroup,
 } from '@rayrecords/shared';
-import { ObjectId, type Filter } from 'mongodb';
+import { ObjectId } from 'mongodb';
 import type { Collections } from '../../db/client';
 import type { NoteCardDoc, NoteGroupDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
+import { createEntry, moveEntry, updateEntry } from './entry';
+import { withEntries, type NoteCardView } from './linked';
 
 /** Default position inside a group (below its title). */
 const IN_GROUP_DEFAULT = { x: 16, y: 56 };
 
-/**
- * Cards that are shown: pending ones and those done less than 24 h ago. Filtered on read, with no
- * background job deleting or hiding anything; a done card stays in the database.
- */
-function visibleFilter(now: Date): Filter<NoteCardDoc> {
-  return {
-    $or: [{ doneAt: null }, { doneAt: { $gt: new Date(now.getTime() - DONE_VISIBLE_MS) } }],
-  };
-}
+const shown = (card: NoteCardView, now: Date) =>
+  isVisible(card.doneAt?.toISOString() ?? null, now.getTime());
 
+/**
+ * What is drawn: pending cards and those done less than 24 h ago. Filtered on read, with no
+ * background job deleting or hiding anything; a done card stays in the database. A card with an
+ * entry in a list is always read, because its state is in the entry.
+ */
 export async function listBoard(c: Collections, now = new Date()) {
+  const recent = new Date(now.getTime() - DONE_VISIBLE_MS);
   const [cards, groups] = await Promise.all([
-    c.noteCards.find(visibleFilter(now)).sort({ z: 1, _id: 1 }).toArray(),
+    c.noteCards
+      .find({
+        $or: [{ doneAt: null }, { doneAt: { $gt: recent } }, { itemId: { $exists: true } }],
+      })
+      .sort({ y: 1, x: 1, _id: 1 })
+      .toArray(),
     c.noteGroups.find().sort({ _id: 1 }).toArray(),
   ]);
-  return { cards, groups };
+  return { cards: (await withEntries(c, cards)).filter((card) => shown(card, now)), groups };
 }
 
 /** Done more than 24 h ago: no longer on the canvas, but still listable and recoverable. */
-export async function listDone(c: Collections, now = new Date()): Promise<NoteCardDoc[]> {
-  return c.noteCards
-    .find({ doneAt: { $lte: new Date(now.getTime() - DONE_VISIBLE_MS) } })
-    .sort({ doneAt: -1 })
-    .limit(200)
+export async function listDone(c: Collections, now = new Date()): Promise<NoteCardView[]> {
+  const limit = new Date(now.getTime() - DONE_VISIBLE_MS);
+  const cards = await c.noteCards
+    .find({ $or: [{ doneAt: { $lte: limit } }, { itemId: { $exists: true } }] })
     .toArray();
-}
-
-async function nextZ(c: Collections): Promise<number> {
-  const top = await c.noteCards.findOne({}, { sort: { z: -1 }, projection: { z: 1 } });
-  return (top?.z ?? -1) + 1;
+  return (await withEntries(c, cards))
+    .filter((card) => !shown(card, now))
+    .sort((a, b) => b.doneAt!.getTime() - a.doneAt!.getTime())
+    .slice(0, 200);
 }
 
 /** Occupied canvas rectangles (visible loose cards and groups), used to find a free spot. */
@@ -65,6 +70,9 @@ async function occupiedRects(c: Collections, now: Date): Promise<Rect[]> {
   ];
 }
 
+const findEntry = (c: Collections, id: string | undefined) =>
+  id === undefined ? null : c.items.findOne({ _id: new ObjectId(id) });
+
 async function requireGroup(c: Collections, id: string): Promise<NoteGroupDoc> {
   const group = await c.noteGroups.findOne({ _id: new ObjectId(id) });
   if (!group) throw new ApiError(404, 'not_found', 'El grupo no existe');
@@ -75,7 +83,7 @@ export async function createCard(
   c: Collections,
   input: CreateNoteCard,
   now = new Date(),
-): Promise<NoteCardDoc> {
+): Promise<NoteCardView> {
   const groupId = input.groupId ? (await requireGroup(c, input.groupId))._id : null;
 
   let position: { x: number; y: number };
@@ -83,19 +91,25 @@ export async function createCard(
   else if (groupId) position = IN_GROUP_DEFAULT;
   else position = nextFreePosition(await occupiedRects(c, now));
 
+  const text = input.text ?? '';
+  // An entry that no longer exists (undoing late) leaves the note on its own.
+  const itemId = input.listId
+    ? await createEntry(c, input.listId, { text, doneAt: null }, now)
+    : (await findEntry(c, input.itemId))?._id;
+
   const doc: NoteCardDoc = {
     _id: new ObjectId(),
-    text: input.text ?? '',
+    text,
     ...position,
     w: NOTE_CARD_WIDTH,
-    z: await nextZ(c),
     groupId,
+    ...(itemId && { itemId }),
     doneAt: null,
     createdAt: now,
     updatedAt: now,
   };
   await c.noteCards.insertOne(doc);
-  return doc;
+  return (await withEntries(c, [doc]))[0]!;
 }
 
 export async function updateCard(
@@ -103,31 +117,50 @@ export async function updateCard(
   id: string,
   patch: UpdateNoteCard,
   now = new Date(),
-): Promise<NoteCardDoc> {
-  const current = await c.noteCards.findOne({ _id: new ObjectId(id) });
+): Promise<NoteCardView> {
+  const _id = new ObjectId(id);
+  const stored = await c.noteCards.findOne({ _id });
+  const [current] = await withEntries(c, stored ? [stored] : []);
   if (!current) throw new ApiError(404, 'not_found', 'La nota no existe');
 
+  // Before the entry is touched: a change that is refused leaves the list as it was.
+  const group = patch.groupId ? await requireGroup(c, patch.groupId) : null;
+
+  const text = patch.text ?? current.text;
+  // Marking it done again keeps the date: the 24 h window counts from the first time.
+  let doneAt = current.doneAt;
+  if (patch.done !== undefined) doneAt = patch.done ? (doneAt ?? now) : null;
+
+  let itemId = current.itemId;
+  if (patch.listId === null) {
+    itemId = undefined;
+  } else {
+    if (itemId) await updateEntry(c, itemId, patch, now);
+    if (patch.itemId) itemId = (await findEntry(c, patch.itemId))?._id ?? itemId;
+    else if (patch.listId && itemId) await moveEntry(c, itemId, patch.listId, now);
+    else if (patch.listId) itemId = await createEntry(c, patch.listId, { text, doneAt }, now);
+  }
+
+  // Only what changes is written: another change may have been saved since the card was read. Untied,
+  // the card keeps what its entry said last.
+  const untied = patch.listId === null;
   const $set: Partial<NoteCardDoc> = { updatedAt: now };
-  if (patch.text !== undefined) $set.text = patch.text;
+  if (untied || patch.text !== undefined) $set.text = text;
+  if (untied || patch.done !== undefined) $set.doneAt = doneAt;
+  if (itemId && itemId !== current.itemId) $set.itemId = itemId;
   if (patch.w !== undefined) $set.w = patch.w;
   if (patch.x !== undefined) $set.x = patch.x;
   if (patch.y !== undefined) $set.y = patch.y;
-  // Moving a card brings it to the front.
-  if (patch.x !== undefined || patch.y !== undefined) $set.z = await nextZ(c);
-  if (patch.groupId !== undefined) {
-    $set.groupId = patch.groupId === null ? null : (await requireGroup(c, patch.groupId))._id;
-  }
-  // Marking it done again keeps the date: the 24 h window counts from the first time.
-  if (patch.done === true) $set.doneAt = current.doneAt ?? now;
-  if (patch.done === false) $set.doneAt = null;
+  if (patch.groupId !== undefined) $set.groupId = group?._id ?? null;
 
   const updated = await c.noteCards.findOneAndUpdate(
-    { _id: current._id },
-    { $set },
+    { _id },
+    { $set, ...(untied && { $unset: { itemId: '' } }) },
     { returnDocument: 'after' },
   );
-  if (!updated) throw new ApiError(404, 'not_found', 'La nota no existe');
-  return updated;
+  const [card] = await withEntries(c, updated ? [updated] : []);
+  if (!card) throw new ApiError(404, 'not_found', 'La nota no existe');
+  return card;
 }
 
 /** Moves several cards at once (all or none if one does not exist). */
@@ -135,7 +168,7 @@ export async function moveCards(
   c: Collections,
   { moves }: MoveNoteCards,
   now = new Date(),
-): Promise<NoteCardDoc[]> {
+): Promise<NoteCardView[]> {
   const ids = moves.map((m) => new ObjectId(m.id));
   const found = await c.noteCards.countDocuments({ _id: { $in: ids } });
   if (found !== new Set(moves.map((m) => m.id)).size) {
@@ -147,16 +180,14 @@ export async function moveCards(
     groupIds.set(id, (await requireGroup(c, id))._id);
   }
 
-  const baseZ = await nextZ(c);
   await c.noteCards.bulkWrite(
-    moves.map((move, index) => ({
+    moves.map((move) => ({
       updateOne: {
         filter: { _id: new ObjectId(move.id) },
         update: {
           $set: {
             x: move.x,
             y: move.y,
-            z: baseZ + index,
             updatedAt: now,
             ...(move.groupId !== undefined && {
               groupId: move.groupId === null ? null : groupIds.get(move.groupId)!,
@@ -166,7 +197,7 @@ export async function moveCards(
       },
     })),
   );
-  return c.noteCards.find({ _id: { $in: ids } }).toArray();
+  return withEntries(c, await c.noteCards.find({ _id: { $in: ids } }).toArray());
 }
 
 export async function deleteCard(c: Collections, id: string): Promise<void> {
@@ -215,6 +246,22 @@ export async function updateGroup(
 }
 
 /**
+ * Deletes a group and the notes seen in it; the entries they have in a list stay there. Those done
+ * long ago, no longer on the canvas, are only released, so they can still be recovered.
+ */
+export async function deleteGroup(
+  c: Collections,
+  id: string,
+  now = new Date(),
+): Promise<NoteCardView[]> {
+  const group = await requireGroup(c, id);
+  const cards = await withEntries(c, await c.noteCards.find({ groupId: group._id }).toArray());
+  const seen = cards.filter((card) => shown(card, now)).map((card) => card._id);
+  await c.noteCards.deleteMany({ _id: { $in: seen } });
+  return dissolveGroup(c, id, now);
+}
+
+/**
  * Dissolves a group: its cards are kept and stay at the same place on the canvas (coordinates go
  * from relative to absolute). Returns the released cards.
  */
@@ -222,7 +269,7 @@ export async function dissolveGroup(
   c: Collections,
   id: string,
   now = new Date(),
-): Promise<NoteCardDoc[]> {
+): Promise<NoteCardView[]> {
   const group = await requireGroup(c, id);
   const children = await c.noteCards.find({ groupId: group._id }).toArray();
 
@@ -242,5 +289,6 @@ export async function dissolveGroup(
     );
   }
   await c.noteGroups.deleteOne({ _id: group._id });
-  return c.noteCards.find({ _id: { $in: children.map((card) => card._id) } }).toArray();
+  const released = { _id: { $in: children.map((card) => card._id) } };
+  return withEntries(c, await c.noteCards.find(released).toArray());
 }

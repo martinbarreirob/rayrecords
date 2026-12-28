@@ -10,15 +10,16 @@ import { ObjectId, type Filter } from 'mongodb';
 import { z } from 'zod';
 import type { ItemDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
-import { diffItem, recordHistory } from './history';
 import { toItem } from './mapper';
 import { orderBetween, renumber } from './ordering';
 import {
   assertValidExtra,
   createItem,
+  deleteItems,
   groupFilter,
   nextOrder,
   resolveColumn,
+  saveItem,
   touchList,
 } from './service';
 
@@ -80,7 +81,7 @@ export const itemsRoutes: FastifyPluginAsyncZod = async (app) => {
       const { item, list } = await loadItem(request.params.id);
       const { done, extra, column, tags, text, dueDate, time, url, title } = request.body;
 
-      const $set: Record<string, unknown> = { updatedAt: new Date() };
+      const $set: Record<string, unknown> = {};
       const $unset: Record<string, ''> = {};
       const apply = (key: string, value: unknown) => {
         if (value === null) $unset[key] = '';
@@ -109,22 +110,7 @@ export const itemsRoutes: FastifyPluginAsyncZod = async (app) => {
         $set.order = await nextOrder(c, item.listId, target);
       }
 
-      const doc = await c.items.findOneAndUpdate(
-        { _id: item._id },
-        { $set, ...(Object.keys($unset).length > 0 && { $unset }) },
-        { returnDocument: 'after' },
-      );
-      const changes = diffItem(item, doc!);
-      await Promise.all([
-        recordHistory(
-          c,
-          doc!,
-          column !== undefined && 'column' in changes ? 'moved' : 'updated',
-          changes,
-        ),
-        touchList(c, item.listId, doc!.updatedAt),
-      ]);
-      return toItem(doc!);
+      return toItem(await saveItem(c, item, { $set, $unset }));
     },
   );
 
@@ -172,17 +158,8 @@ export const itemsRoutes: FastifyPluginAsyncZod = async (app) => {
         order = orderBetween(prev, next)!;
       }
 
-      const doc = await c.items.findOneAndUpdate(
-        { _id: item._id },
-        { $set: { order, updatedAt: new Date(), ...(column !== undefined && { column }) } },
-        { returnDocument: 'after' },
-      );
-      // Only a change of column is recorded: reordering inside a column is not worth a line.
-      await Promise.all([
-        recordHistory(c, doc!, 'moved', diffItem(item, doc!)),
-        touchList(c, item.listId, doc!.updatedAt),
-      ]);
-      return toItem(doc!);
+      const $set = { order, ...(column !== undefined && { column }) };
+      return toItem(await saveItem(c, item, { $set }));
     },
   );
 
@@ -191,9 +168,10 @@ export const itemsRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { params: IdParams, response: { 204: z.null() } } },
     async (request, reply) => {
       const _id = new ObjectId(request.params.id);
-      const removed = await c.items.findOneAndDelete({ _id });
-      if (!removed) throw new ApiError(404, 'not_found', 'El elemento no existe');
-      await Promise.all([c.itemHistory.deleteMany({ itemId: _id }), touchList(c, removed.listId)]);
+      const item = await c.items.findOne({ _id });
+      if (!item) throw new ApiError(404, 'not_found', 'El elemento no existe');
+      await deleteItems(c, { _id });
+      await touchList(c, item.listId);
       return reply.status(204).send(null);
     },
   );

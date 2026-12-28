@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ITEM_TEXT_MAX, ITEM_TITLE_MAX } from '../item-constants';
 import { NOTE_COORD_MAX, NOTE_GROUP_HEIGHT, NOTE_GROUP_WIDTH } from '../note-constants';
 import { IsoDateTime, ObjectIdString } from './common';
 
@@ -7,7 +8,8 @@ import { IsoDateTime, ObjectIdString } from './common';
 const Coord = z.number().int().min(0).max(NOTE_COORD_MAX);
 const CardWidth = z.number().int().min(160).max(1_000);
 const GroupSize = z.number().int().min(160).max(4_000);
-const CardText = z.string().max(5_000);
+/** A title and a description, as long as those of a list entry: a note can be one. */
+const CardText = z.string().max(ITEM_TITLE_MAX + 1 + ITEM_TEXT_MAX);
 
 export const NoteCardSchema = z.object({
   id: ObjectIdString,
@@ -16,10 +18,14 @@ export const NoteCardSchema = z.object({
   x: Coord,
   y: Coord,
   w: CardWidth,
-  /** Stacking order: the last card moved is on top. */
-  z: z.number().int().min(0),
   groupId: ObjectIdString.nullable(),
   doneAt: IsoDateTime.nullable(),
+  /**
+   * The list the note belongs to and the entry it is there; missing on a note of its own. The text
+   * and `doneAt` of the note are then those of the entry.
+   */
+  listId: ObjectIdString.optional(),
+  itemId: ObjectIdString.optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
@@ -44,9 +50,16 @@ export const NoteBoardSchema = z.object({
 });
 export type NoteBoard = z.infer<typeof NoteBoardSchema>;
 
+/**
+ * How a note joins a list: `listId` adds an entry to that list (or takes the entry it already has
+ * there), `itemId` ties the note back to an entry that exists (undoing).
+ */
+const ListLink = { listId: ObjectIdString.optional(), itemId: ObjectIdString.optional() };
+
 /** Without `x`/`y` the server picks the first free spot (quick capture, mobile). */
 export const CreateNoteCardSchema = z.object({
   text: CardText.default(''),
+  ...ListLink,
   x: Coord.optional(),
   y: Coord.optional(),
   groupId: ObjectIdString.nullable().optional(),
@@ -62,6 +75,9 @@ export const UpdateNoteCardSchema = z
     groupId: ObjectIdString.nullable(),
     /** `true` sets `doneAt` (once); `false` clears it. */
     done: z.boolean(),
+    ...ListLink,
+    /** `null` unties the note from its entry, which stays in the list. */
+    listId: ObjectIdString.nullable(),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');

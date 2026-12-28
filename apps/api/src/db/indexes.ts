@@ -49,6 +49,7 @@ export async function ensureIndexes(c: Collections): Promise<void> {
     c.noteCards.createIndexes([
       { key: { groupId: 1 }, name: 'group' }, // cards of a group; releasing them when it is deleted
       { key: { doneAt: 1 }, name: 'doneAt' }, // 24 h filter and done view
+      { key: { itemId: 1 }, sparse: true, name: 'item' }, // the notes of an entry about to go
     ]),
 
     c.accounts.createIndexes([{ key: { archived: 1, name: 1 }, name: 'archived_name' }]),
