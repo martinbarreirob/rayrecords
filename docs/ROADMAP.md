@@ -292,7 +292,9 @@ Full contract in [DESIGN.md](DESIGN.md).
 - [ ] `deploy/.env` on the server, the existing Mongo's network and `docker login ghcr.io`.
 - [ ] Open the public URL through the tunnel and check HTTPS, the `Secure` cookie and the `X-Forwarded-Proto` header.
 - [ ] **(decision)** Apply `wiredTigerCacheSizeGB 0.5` to the shared Mongo: it also affects the other project.
-- [ ] Backups: scheduled `mongodump` of the `rayrecords` database, with retention and a test restore.
+- [x] Backups: a daily `mongodump` of the `rayrecords` database, with retention and a test restore of each copy (`deploy/backup.sh`, see [deploy/README.md](../deploy/README.md#backups)).
+- [ ] Backups in Cloudflare R2: the script sends them; the bucket and its keys are still to be set up on the server.
+- [ ] A notice when a backup fails.
 - [ ] Docker log rotation (`json-file` with `max-size` and `max-file`) so the disk does not fill up.
 - [ ] Measure real memory use with real data and adjust `mem_limit`.
 - [ ] Documented and tested update and rollback procedure (`TAG=<sha>`).
