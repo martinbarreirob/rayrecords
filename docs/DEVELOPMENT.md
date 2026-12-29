@@ -24,7 +24,7 @@ pnpm dev:db      # MongoDB in Docker
 pnpm seed        # sample data in rayrecords_dev and a development user (see seed/user.ts)
 pnpm --filter @rayrecords/api create-user <username> [--prefix <prefix_>] [--services personal,restaurant]   # create a user or change its password (prompts); a prefix gives it collections of its own, like demo_; --services limits what it may use: whole services (personal, management, restaurant, appointments) or single sections (management.sales); default: all
 pnpm --filter @rayrecords/api set-role <username> <admin|user> [--services personal,management]   # change the role of an existing user (password and sessions untouched); --services replaces what it may use in the same step, for an admin too; demoting to user is refused if it would be left with none
-pnpm --filter @rayrecords/api create-demo             # the public demo user (demo / demo) with sample data in demo_* collections only
+pnpm --filter @rayrecords/api create-demo [username...]   # the demo accounts (one with everything and one per service), each with sample data in collections of its own; resets what they had
 pnpm --filter @rayrecords/api migrate-notes           # old daily notes -> cards (does not repeat if cards already exist; --force skips the check)
 pnpm dev:api     # http://localhost:3000
 pnpm dev:web     # http://localhost:4300
@@ -200,7 +200,21 @@ It also creates sample users to try services and the administration, each with c
 
 Accounts have a creation date and a last sign-in spread over the last weeks, and the audit log gets two weeks of history about them (`seed/activity.ts`): invitations, sign-ins, a lockout after failed logins and its unlock, a role and services change, the disabled account and the temporary password.
 
+`create-demo` creates or resets the **demo accounts**, the ones to show the app with (`seed/demo-accounts.ts`), and is safe in production: it touches only their users and collections, and skips a username that belongs to somebody else (in development `demo` is the seeder's own user).
+
+| User                | Services                               | Prefix              | Password                                       |
+| ------------------- | -------------------------------------- | ------------------- | ---------------------------------------------- |
+| `demo`              | All of them, with the agenda of a team | `demo_`             | `demo`                                         |
+| `demo-personal`     | Personal                               | `demopersonal_`     | A random one nobody knows: an admin opens them |
+| `demo-gestion`      | Personal and Gestión                   | `demogestion_`      | The same                                       |
+| `demo-restauracion` | Personal and Restauración              | `demorestauracion_` | The same                                       |
+| `demo-citas`        | Personal and Citas, for one person     | `democitas_`        | The same                                       |
+
+They carry `demo: true`: strangers use them, so they never send an email, and neither their public page nor the account itself (name, password, sessions, business) can be changed: the API answers 403 `demo_locked`.
+
 **Sample reservations follow the calendar.** Each one the seeder (or `create-demo`) writes carries `sampleAnchor`, the day it was laid out for. When the API starts it moves every reservation with an anchor, in every user's collections, so that day becomes today (`modules/restaurant/sample-dates.ts`): what was today stays today and tomorrow stays tomorrow, with any status, tables or edits made since. Real reservations have no anchor and are never touched. Restart the API on a new day to see them move (the log says how many moved).
+
+**Sample appointments follow the calendar too**, by whole weeks (`modules/appointments/sample-dates.ts`): the seeder lays out two weeks behind and four ahead of the current one, and when the API starts on another week they all move to it, so each stays on a day of the week the business opens. What is over at the time it starts is marked as attended. `pnpm --filter @rayrecords/api seed-appointments [username] [--team]` puts them in the agenda of a user (`demo` by default) **without wiping anything**: it replaces earlier sample ones and keeps the real ones, the services and the hours.
 
 Guards: it refuses to run with `NODE_ENV=production` or if `MONGO_DB` does not end in `_dev` or `_demo`.
 
