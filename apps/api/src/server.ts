@@ -4,6 +4,7 @@ import { connectDatabase } from './db/client';
 import { createMailer } from './mail/mailer';
 import { ensureIndexes } from './db/indexes';
 import { startDuties } from './modules/appointments/duties';
+import { shiftSampleAppointments } from './modules/appointments/sample-dates';
 import { shiftSampleReservations } from './modules/restaurant/sample-dates';
 
 const config = loadConfig();
@@ -12,12 +13,18 @@ await ensureIndexes(database.collections);
 
 const app = await buildApp({ config, database, mailer: createMailer(config) });
 
-// Sample reservations (seeder, demo user) follow the calendar, so there is always a service to see.
+// The samples (seeder, demo user) follow the calendar, so there is always a service and a week to see.
 try {
   const { moved, days } = await shiftSampleReservations(database.db);
   if (moved > 0) app.log.info(`Moved ${moved} sample reservations by ${days} days to today`);
 } catch (error) {
   app.log.error({ err: error }, 'Could not move the sample reservations to today');
+}
+try {
+  const moved = await shiftSampleAppointments(database.db);
+  if (moved > 0) app.log.info(`Moved ${moved} sample appointments to this week`);
+} catch (error) {
+  app.log.error({ err: error }, 'Could not move the sample appointments to this week');
 }
 
 const stopDuties = startDuties(app);

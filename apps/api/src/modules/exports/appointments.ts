@@ -21,6 +21,7 @@ type Row = Pick<
   | 'phone'
   | 'email'
   | 'serviceName'
+  | 'staffName'
   | 'priceCents'
   | 'status'
   | 'source'
@@ -58,7 +59,9 @@ const table = (
   footer: rows.length > 0 ? footer : [],
 });
 
+/** Who each was with is told only in a team. */
 function listTable(rows: readonly Row[]): BlockTable {
+  const team = rows.some((row) => row.staffName);
   return table(
     'appointments.list',
     [
@@ -69,6 +72,7 @@ function listTable(rows: readonly Row[]): BlockTable {
       text('Teléfono'),
       text('Email', true),
       text('Servicio', true),
+      ...(team ? [text('Con')] : []),
       money('Precio'),
       text('Estado'),
       text('Reservada'),
@@ -81,11 +85,12 @@ function listTable(rows: readonly Row[]): BlockTable {
       row.phone ?? '',
       row.email ?? '',
       row.serviceName ?? '',
+      ...(team ? [row.staffName ?? ''] : []),
       row.priceCents ?? null,
       APPOINTMENT_STATUS_LABELS[row.status],
       row.source === 'online' ? 'Online' : 'A mano',
     ]),
-    [['Atendidas', '', null, '', '', '', '', incomeOf(rows), '', '']],
+    [['Atendidas', '', null, '', '', '', '', ...(team ? [''] : []), incomeOf(rows), '', '']],
   );
 }
 

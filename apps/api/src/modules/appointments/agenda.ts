@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto';
 import {
   APPOINTMENT_COLORS,
   DEFAULT_APPOINTMENT_SETTINGS,
-  DEFAULT_STAFF_ID,
   DEFAULT_TIME_ZONE,
   MAX_RANGE_DAYS,
+  TEAM_SECTION,
   addDays,
   holdKeys,
   overlaps,
@@ -14,15 +14,19 @@ import {
   type Appointment,
   type AppointmentSettings,
   type AppointmentSettingsState,
+  type AppointmentStaff,
   type AppointmentStatus,
   type Now,
-  type Stay,
+  type ScheduleException,
+  type SectionId,
+  type StaffStay,
 } from '@rayrecords/shared';
 import type { ObjectId } from 'mongodb';
 import type { Collections } from '../../db/client';
 import type { AppointmentDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
 import { RETRY_ATTEMPTS, isDuplicateKey } from '../../http/mongo';
+import { hasSection } from '../auth/access';
 
 /** What the private and the public routes share. `c` is always the data of one business. */
 
@@ -40,7 +44,7 @@ export function assertRange(from: string, to: string): void {
 /** The settings as saved, over the suggested ones for what the business has not touched yet. */
 export async function loadSettings(c: Collections): Promise<AppointmentSettingsState> {
   const doc = await c.appointmentSettings.findOne({ _id: 'settings' });
-  const { services, week, exceptions } = {
+  const { services, staff, week, exceptions } = {
     ...structuredClone(DEFAULT_APPOINTMENT_SETTINGS),
     ...doc,
   };
@@ -50,6 +54,7 @@ export async function loadSettings(c: Collections): Promise<AppointmentSettingsS
       ...s,
       color: s.color ?? APPOINTMENT_COLORS[i % APPOINTMENT_COLORS.length]!,
     })),
+    staff,
     week,
     exceptions,
     // One by one: a rule added later is missing from the saved ones.
@@ -57,6 +62,21 @@ export async function loadSettings(c: Collections): Promise<AppointmentSettingsS
     scheduled: doc?.week !== undefined,
     version: doc?.version ?? 0,
   };
+}
+
+/** The people of the team; none in the agenda of one person, whatever the settings still keep. */
+export function peopleOf(
+  settings: Pick<AppointmentSettings, 'staff'>,
+  account: { sections: readonly SectionId[] } | null,
+): readonly AppointmentStaff[] {
+  return hasSection(account, TEAM_SECTION) ? settings.staff : [];
+}
+
+/** The settings of an account and the people of its team, if it is one. */
+export async function loadAgenda(c: Collections, account: Parameters<typeof peopleOf>[1]) {
+  const settings = await loadSettings(c);
+  const people = peopleOf(settings, account);
+  return { settings, people, team: people.length > 0 };
 }
 
 /** How long the days that were different are kept; the agenda still shows them meanwhile. */
@@ -76,9 +96,11 @@ export async function saveSettings(
     const { version } = current;
     if (known !== undefined && known !== version) throw settingsChanged();
     const parts = change(current);
-    if (parts.exceptions) {
-      const oldest = addDays(nowThere().date, -KEPT_EXCEPTION_DAYS);
-      parts.exceptions = parts.exceptions.filter((e) => e.to >= oldest);
+    const oldest = addDays(nowThere().date, -KEPT_EXCEPTION_DAYS);
+    const recent = (e: ScheduleException) => e.to >= oldest;
+    if (parts.exceptions) parts.exceptions = parts.exceptions.filter(recent);
+    if (parts.staff) {
+      parts.staff = parts.staff.map((p) => ({ ...p, exceptions: p.exceptions.filter(recent) }));
     }
     const problems = scheduleProblems({ ...current, ...parts });
     if (problems.length > 0) {
@@ -103,18 +125,7 @@ const settingsChanged = () =>
   new ApiError(409, 'settings_changed', 'Los ajustes han cambiado mientras tanto');
 
 export function toAppointment(doc: AppointmentDoc): Appointment {
-  const {
-    _id,
-    staffId,
-    holds,
-    phoneKey,
-    token,
-    remindedFor,
-    ticketId,
-    createdAt,
-    updatedAt,
-    ...rest
-  } = doc;
+  const { _id, holds, phoneKey, token, remindedFor, ticketId, createdAt, updatedAt, ...rest } = doc;
   return {
     ...rest,
     id: _id.toHexString(),
@@ -124,19 +135,24 @@ export function toAppointment(doc: AppointmentDoc): Appointment {
   };
 }
 
-/** What is taken on each day of a range. */
+/** What is taken on each day of a range, and with whom. */
 export async function busyByDay(
   c: Collections,
   from: string,
   to: string,
-): Promise<Map<string, Stay[]>> {
+): Promise<Map<string, StaffStay[]>> {
   const docs = await c.appointments
     .find({ date: { $gte: from, $lte: to }, status: { $ne: 'cancelled' } })
-    .project<Pick<AppointmentDoc, 'date' | 'time' | 'minutes'>>({ date: 1, time: 1, minutes: 1 })
+    .project<Pick<AppointmentDoc, 'staffId' | 'date' | 'time' | 'minutes'>>({
+      staffId: 1,
+      date: 1,
+      time: 1,
+      minutes: 1,
+    })
     .toArray();
-  const days = new Map<string, Stay[]>();
+  const days = new Map<string, StaffStay[]>();
   for (const doc of docs) {
-    const stay = stayAt(doc.time, doc.minutes);
+    const stay = { ...stayAt(doc.time, doc.minutes), staffId: doc.staffId };
     const day = days.get(doc.date);
     if (day) day.push(stay);
     else days.set(doc.date, [stay]);
@@ -156,24 +172,26 @@ const slotBusy = (other?: AppointmentDoc) =>
 /**
  * Stores something that takes time, through `write`, with the steps it holds. The unique index on
  * `holds` decides between two requests at once. By default an overlap answers 409 `slot_busy`;
- * with `force` (only the business, never a client) it is stored holding the steps still free.
+ * with `force` (only the business, never a client) it is stored holding the steps still free. In a
+ * `team` each person has their own time; otherwise anything there is in the way.
  */
 export async function takeTime<T>(
   c: Collections,
-  at: { date: string; time: string; minutes: number },
-  options: { force?: boolean; exclude?: ObjectId },
+  at: { staffId: string; date: string; time: string; minutes: number },
+  options: { team: boolean; force?: boolean; exclude?: ObjectId },
   write: (holds: string[] | undefined) => Promise<T>,
 ): Promise<T> {
   const stay = stayAt(at.time, at.minutes);
   if (stay.end > 1440) {
     throw new ApiError(400, 'past_midnight', 'Tiene que terminar antes de medianoche');
   }
-  const keys = holdKeys(DEFAULT_STAFF_ID, at.date, stay);
+  const keys = holdKeys(at.staffId, at.date, stay);
   for (let attempt = 1; ; attempt++) {
     const others = await c.appointments
       .find({
         date: at.date,
         status: { $ne: 'cancelled' },
+        ...(options.team && { staffId: at.staffId }),
         ...(options.exclude && { _id: { $ne: options.exclude } }),
       })
       .toArray();
@@ -199,7 +217,7 @@ export async function changeStatus(
   c: Collections,
   doc: AppointmentDoc,
   status: AppointmentStatus,
-  by: 'client' | 'business' = 'business',
+  { by = 'business', team = false }: { by?: 'client' | 'business'; team?: boolean } = {},
 ): Promise<AppointmentDoc> {
   const cancels = status === 'cancelled';
   const write = (holds?: string[]) =>
@@ -218,7 +236,7 @@ export async function changeStatus(
     );
   const saved =
     doc.status === 'cancelled'
-      ? await takeTime(c, doc, { exclude: doc._id }, write)
+      ? await takeTime(c, doc, { team, exclude: doc._id }, write)
       : await write();
   if (!saved) throw changedMeanwhile();
   return saved;

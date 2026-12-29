@@ -40,8 +40,10 @@ describe.skipIf(!h)('appointments (integration)', () => {
   let salon: TestUser;
   const day = addDays(todayIn(DEFAULT_TIME_ZONE), 7);
   /** Open every day, so the tests do not depend on today's weekday. */
-  const settings = (rules: Partial<AppointmentSettings['rules']> = {}): AppointmentSettings => ({
-    ...structuredClone(DEFAULT_APPOINTMENT_SETTINGS),
+  const settings = (
+    rules: Partial<AppointmentSettings['rules']> = {},
+  ): Omit<AppointmentSettings, 'staff'> => ({
+    exceptions: [],
     services: [
       ...structuredClone(SAMPLE_SALON_SERVICES),
       {
@@ -174,6 +176,8 @@ describe.skipIf(!h)('appointments (integration)', () => {
 
     it('keeps the demo account from publishing or emailing anything', async () => {
       const demo = await harness.createUser('muestra', 'demo_');
+      const { users } = harness.database.collections;
+      await users.updateOne({ username: 'muestra' }, { $set: { demo: true } });
       expect((await demo.call('PUT', '/appointments/page', PAGE)).body.error.code).toBe(
         'demo_locked',
       );

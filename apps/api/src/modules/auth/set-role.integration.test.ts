@@ -1,4 +1,4 @@
-import { SECTION_IDS, sectionsOf, type SectionId } from '@rayrecords/shared';
+import { BASE_SECTIONS, sectionsOf, type SectionId } from '@rayrecords/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../test/harness';
 import { setUserRole } from './users';
@@ -20,11 +20,11 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
     const before = await find('rolf');
     const sessions = await database.collections.sessions.countDocuments({ userId: before!._id });
 
-    expect(await setUserRole(database.collections, 'rolf', 'admin')).toEqual(SECTION_IDS);
+    expect(await setUserRole(database.collections, 'rolf', 'admin')).toEqual(BASE_SECTIONS);
     expect((await find('rolf'))?.role).toBe('admin');
 
     // No stored list means every service, so a plain user keeps them all.
-    expect(await setUserRole(database.collections, 'rolf', 'user')).toEqual(SECTION_IDS);
+    expect(await setUserRole(database.collections, 'rolf', 'user')).toEqual(BASE_SECTIONS);
     const after = await find('rolf');
     expect(after).toMatchObject({ role: 'user', passwordHash: before!.passwordHash });
     expect(after?.services).toBeUndefined();
@@ -61,7 +61,9 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
     );
 
     // Staying an admin is fine: the services an old account carries never applied to admins.
-    await expect(setUserRole(database.collections, 'empty', 'admin')).resolves.toEqual(SECTION_IDS);
+    await expect(setUserRole(database.collections, 'empty', 'admin')).resolves.toEqual(
+      BASE_SECTIONS,
+    );
   });
 
   it('sets the services in the same step, stored as the API stores them', async () => {
@@ -95,7 +97,7 @@ describe.skipIf(!h)('setUserRole (set-role CLI, integration)', () => {
     expect(await set(['personal.notes'])).toEqual(['personal.notes']);
     expect(await find('tester')).toMatchObject({ role: 'admin', sections: ['personal.notes'] });
     expect(await set([])).toEqual([]);
-    expect(await set(SECTION_IDS)).toEqual(SECTION_IDS);
+    expect(await set(BASE_SECTIONS)).toEqual(BASE_SECTIONS);
     const doc = await find('tester');
     expect(doc?.sections).toBeUndefined();
     expect(doc?.services).toBeUndefined();

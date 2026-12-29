@@ -1,7 +1,8 @@
 import {
   PASSWORD_RULE_LABELS,
-  SECTION_IDS,
   effectiveSections,
+  hasEverything,
+  isExtraSection,
   passwordProblems,
   sectionsProblem,
   servicesOf,
@@ -40,7 +41,9 @@ export function storedAccess(
   role: UserRole,
   sections: readonly SectionId[],
 ): Required<Pick<UserDoc, 'sections' | 'services'>> | null {
-  if (role === 'admin' && sections.length === SECTION_IDS.length) return null;
+  if (role === 'admin' && hasEverything(sections) && !sections.some(isExtraSection)) {
+    return null;
+  }
   return { sections: [...sections], services: servicesOf(sections) };
 }
 

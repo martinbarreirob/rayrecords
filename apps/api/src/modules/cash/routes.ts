@@ -5,7 +5,6 @@ import {
   CreateCashCloseSchema,
   CreateCashMovementSchema,
   CurrentCashSchema,
-  DEFAULT_TIME_ZONE,
   ObjectIdString,
   RecountCashCloseSchema,
   ReopenCashCloseSchema,

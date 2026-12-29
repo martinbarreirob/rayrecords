@@ -1,6 +1,5 @@
 import {
   BookingPrivacySchema,
-  DEFAULT_STAFF_ID,
   FreeDaySchema,
   FreeTimesQuerySchema,
   LIVE_APPOINTMENT_STATUSES,
@@ -9,17 +8,21 @@ import {
   PublicBookingResultSchema,
   PublicBookingSchema,
   addDays,
+  bookingOffer,
   bookingWindow,
   cancelDeadline,
-  freeTimes,
+  doesService,
+  freeTimesByStaff,
   isAhead,
   openingHours,
   phoneKey,
   type AppointmentRules,
   type AppointmentService,
   type AppointmentSettings,
+  type AppointmentStaff,
   type FreeDay,
   type PublicAppointment,
+  type StaffStay,
 } from '@rayrecords/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { ObjectId } from 'mongodb';
@@ -32,7 +35,7 @@ import {
   assertRange,
   busyByDay,
   changeStatus,
-  loadSettings,
+  loadAgenda,
   newToken,
   nowThere,
   takeTime,
@@ -66,6 +69,7 @@ function toPublicAppointment(
     time: doc.time,
     minutes: doc.minutes,
     serviceName: doc.serviceName ?? '',
+    ...(doc.staffName && { staffName: doc.staffName }),
     ...(doc.priceCents !== undefined && { priceCents: doc.priceCents }),
     name: doc.name,
     status: doc.status,
@@ -92,33 +96,55 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
    */
   async function open(slug: string) {
     const found = await openPage(app.db, slug);
-    const settings = await loadSettings(found.data);
-    return { ...found, settings, accepting: found.page.enabled && settings.scheduled };
+    const { settings, people } = await loadAgenda(found.data, found);
+    const accepting = found.page.enabled && settings.scheduled;
+    return { ...found, settings, people, accepting };
+  }
+
+  /** Whether a client may book a service with somebody of the team. */
+  const does = (service: AppointmentService) => (person: AppointmentStaff) =>
+    person.online && doesService(person, service.id);
+
+  /** The free times of a service on a day, each with the people free at it. */
+  function timesOf(
+    business: { settings: AppointmentSettings; people: readonly AppointmentStaff[] },
+    service: AppointmentService,
+    date: string,
+    busy: readonly StaffStay[] = [],
+    now = new Date(),
+    offer = bookingOffer(business.settings, now),
+  ): Map<string, string[]> {
+    const { minutes } = service;
+    return freeTimesByStaff({ ...business, can: does(service), date, minutes, busy, now, offer });
   }
 
   /** The services as a client sees them, each with its first free time. */
   async function withNext(
     data: Collections,
-    settings: AppointmentSettings,
+    business: { settings: AppointmentSettings; people: readonly AppointmentStaff[] },
     services: readonly AppointmentService[],
   ) {
+    const { settings, people } = business;
     const now = new Date();
     const { from, to } = bookingWindow(settings, now);
+    const offer = bookingOffer(settings, now);
     const last = [to, addDays(from, NEXT_DAYS)].sort()[0]!;
     const busy = services.length > 0 ? await busyByDay(data, from, last) : new Map();
-    const nextFor = (minutes: number) => {
+    const nextFor = (service: AppointmentService) => {
       for (let date = from; date <= last; date = addDays(date, 1)) {
-        const [time] = freeTimes({ settings, date, minutes, busy: busy.get(date) ?? [], now });
+        const [time] = timesOf(business, service, date, busy.get(date), now, offer).keys();
         if (time) return { date, time };
       }
       return null;
     };
-    // Services share few lengths, and those of the same length share their first free time.
-    const next = new Map([...new Set(services.map((s) => s.minutes))].map((m) => [m, nextFor(m)]));
-    return services.map(({ online, color, productId, ...service }) => ({
-      ...service,
-      next: next.get(service.minutes)!,
-    }));
+    // Few differ in their length and in who does them: the rest share their first free time.
+    const next = new Map<string, ReturnType<typeof nextFor>>();
+    return services.map((service) => {
+      const key = [service.minutes, ...people.filter(does(service)).map((p) => p.id)].join();
+      if (!next.has(key)) next.set(key, nextFor(service));
+      const { online, color, productId, ...shown } = service;
+      return { ...shown, next: next.get(key)! };
+    });
   }
 
   async function findByToken(data: Collections, token: string): Promise<AppointmentDoc> {
@@ -131,9 +157,13 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
     '/book/:slug',
     { config: read, schema: { params: SlugParams, response: { 200: PublicBookingPageSchema } } },
     async (request) => {
-      const { page, user, data, demo, settings, accepting } = await open(request.params.slug);
+      const { page, user, data, demo, settings, people, accepting } = await open(
+        request.params.slug,
+      );
       const window = bookingWindow(settings, new Date());
-      const online = accepting ? settings.services.filter((s) => s.online) : [];
+      const online = accepting
+        ? settings.services.filter((s) => s.online && (people.length === 0 || people.some(does(s))))
+        : [];
       return {
         slug: page.slugs![0]!,
         name: page.name,
@@ -141,7 +171,7 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
         address: page.address,
         phone: page.phone,
         logo: toBusiness(user.business).logo,
-        services: await withNext(data, settings, online),
+        services: await withNext(data, { settings, people }, online),
         today: settings.scheduled ? [...openingHours(settings, window.from)] : null,
         ...window,
         autoConfirm: settings.rules.autoConfirm,
@@ -181,18 +211,19 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => {
       const { from, to, serviceId } = request.query;
       assertRange(from, to);
-      const { data, settings, accepting } = await open(request.params.slug);
+      const { data, settings, people, accepting } = await open(request.params.slug);
       if (!accepting) return [];
-      const { minutes } = onlineService(settings, serviceId);
+      const service = onlineService(settings, serviceId);
       const now = new Date();
       const window = bookingWindow(settings, now);
+      const offer = bookingOffer(settings, now);
       const first = from > window.from ? from : window.from;
       const last = to < window.to ? to : window.to;
       const busy = await busyByDay(data, first, last);
       const days: FreeDay[] = [];
       for (let date = first; date <= last; date = addDays(date, 1)) {
-        const times = freeTimes({ settings, date, minutes, busy: busy.get(date) ?? [], now });
-        if (times.length > 0) days.push({ date, times });
+        const times = timesOf({ settings, people }, service, date, busy.get(date), now, offer);
+        if (times.size > 0) days.push({ date, times: [...times.keys()] });
       }
       return days;
     },
@@ -211,7 +242,7 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       const { serviceId, date, time, name, phone, email, website } = request.body;
       if (website) throw new ApiError(400, 'rejected', 'No se ha podido reservar');
-      const { page, data, demo, settings, accepting } = await open(request.params.slug);
+      const { page, data, demo, settings, people, accepting } = await open(request.params.slug);
       if (!accepting) {
         throw new ApiError(409, 'not_accepting', 'Ahora mismo no se admiten reservas online');
       }
@@ -221,9 +252,11 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
         new ApiError(409, 'time_taken', 'Esa hora ya no está libre: elige otra, por favor');
 
       const busy = (await busyByDay(data, date, date)).get(date) ?? [];
-      if (!freeTimes({ settings, date, minutes: service.minutes, busy, now }).includes(time)) {
-        throw taken();
-      }
+      const free = timesOf({ settings, people }, service, date, busy, now).get(time);
+      if (!free) throw taken();
+      // Whoever has the least that day first.
+      const load = (id: string) => busy.filter((stay) => stay.staffId === id).length;
+      free.sort((a, b) => load(a) - load(b));
       const key = phoneKey(phone);
       const theirs = await data.appointments
         .find({
@@ -242,10 +275,9 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
         );
       }
 
-      const doc: AppointmentDoc = {
+      const base = {
         _id: new ObjectId(),
-        staffId: DEFAULT_STAFF_ID,
-        kind: 'appointment',
+        kind: 'appointment' as const,
         date,
         time,
         minutes: service.minutes,
@@ -256,21 +288,28 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
         phone,
         phoneKey: key,
         email,
-        status: settings.rules.autoConfirm ? 'confirmed' : 'pending',
-        source: 'online',
+        status: settings.rules.autoConfirm ? ('confirmed' as const) : ('pending' as const),
+        source: 'online' as const,
         token: newToken(),
         createdAt: now,
         updatedAt: now,
       };
-      try {
-        await takeTime(data, doc, {}, (holds) =>
-          data.appointments.insertOne({ ...doc, ...(holds && { holds }) }),
-        );
-      } catch (error) {
-        // The private message names the other client: here it is only taken.
-        if (error instanceof ApiError && error.code === 'slot_busy') throw taken();
-        throw error;
+      let doc: AppointmentDoc | undefined;
+      for (const staffId of free) {
+        const staffName = people.find((p) => p.id === staffId)?.name;
+        const at: AppointmentDoc = { ...base, staffId, ...(staffName && { staffName }) };
+        try {
+          await takeTime(data, at, { team: people.length > 0 }, (holds) =>
+            data.appointments.insertOne({ ...at, ...(holds && { holds }) }),
+          );
+          doc = at;
+          break;
+        } catch (error) {
+          // Taken meanwhile: the next one free. The private message names the other client.
+          if (!(error instanceof ApiError && error.code === 'slot_busy')) throw error;
+        }
       }
+      if (!doc) throw taken();
       const event = doc.status === 'pending' ? 'received' : 'confirmed';
       app.appointmentMails.toClient(event, doc, { ...page, demo }, data);
       app.appointmentMails.toBusiness('booked', doc, { ...page, demo });
@@ -321,7 +360,7 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
           'Ya no se puede cancelar online: llama al negocio, por favor',
         );
       }
-      const saved = await changeStatus(data, doc, 'cancelled', 'client');
+      const saved = await changeStatus(data, doc, 'cancelled', { by: 'client' });
       app.appointmentMails.toClient('cancelled', saved, { ...page, demo }, data);
       app.appointmentMails.toBusiness('cancelled', saved, { ...page, demo });
       return toPublicAppointment(saved, page, rules);

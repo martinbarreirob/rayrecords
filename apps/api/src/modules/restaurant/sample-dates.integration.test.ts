@@ -3,23 +3,24 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { ReservationDoc } from '../../db/documents';
 import { buildRestaurant } from '../../seed/restaurant';
 import { createHarness, type Harness } from '../../test/harness';
-import { daysBetween, isReservationsCollection, shiftSampleReservations } from './sample-dates';
+import { daysFrom, isDataCollection } from '../../db/sample-dates';
+import { shiftSampleReservations } from './sample-dates';
 
 describe('sample dates helpers', () => {
   it('counts whole days across months and years, both ways', () => {
-    expect(daysBetween('2026-12-09', '2026-12-10')).toBe(1);
-    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
-    expect(daysBetween('2026-03-01', '2026-02-27')).toBe(-2);
-    expect(daysBetween('2026-10-24', '2026-10-26')).toBe(2);
+    expect(daysFrom('2026-12-09', '2026-12-10')).toBe(1);
+    expect(daysFrom('2026-12-30', '2027-01-02')).toBe(3);
+    expect(daysFrom('2026-03-01', '2026-02-27')).toBe(-2);
+    expect(daysFrom('2026-10-24', '2026-10-26')).toBe(2);
   });
 
   it('knows the reservations collections of every data prefix and nothing else', () => {
-    expect(isReservationsCollection('reservations')).toBe(true);
-    expect(isReservationsCollection('demo_reservations')).toBe(true);
-    expect(isReservationsCollection('luis_reservations')).toBe(true);
-    expect(isReservationsCollection('Bad_reservations')).toBe(false);
-    expect(isReservationsCollection('reservations_old')).toBe(false);
-    expect(isReservationsCollection('_reservations')).toBe(false);
+    expect(isDataCollection('reservations', 'reservations')).toBe(true);
+    expect(isDataCollection('demo_reservations', 'reservations')).toBe(true);
+    expect(isDataCollection('luis_reservations', 'reservations')).toBe(true);
+    expect(isDataCollection('Bad_reservations', 'reservations')).toBe(false);
+    expect(isDataCollection('reservations_old', 'reservations')).toBe(false);
+    expect(isDataCollection('_reservations', 'reservations')).toBe(false);
   });
 });
 

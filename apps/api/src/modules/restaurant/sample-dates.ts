@@ -1,20 +1,7 @@
-import { DEFAULT_TIME_ZONE, addDays, todayIn, type DateOnly } from '@rayrecords/shared';
+import { DEFAULT_TIME_ZONE, addDays, todayIn } from '@rayrecords/shared';
 import type { AnyBulkWriteOperation, Db } from 'mongodb';
-import { DATA_PREFIX } from '../../db/client';
 import type { ReservationDoc } from '../../db/documents';
-
-/** Whole days from `from` to `to` (negative when `to` is earlier). */
-export function daysBetween(from: DateOnly, to: DateOnly): number {
-  const utc = (date: DateOnly) => Date.parse(`${date}T00:00:00Z`);
-  return Math.round((utc(to) - utc(from)) / 86_400_000);
-}
-
-/** `reservations` and every `<prefix>reservations` of a valid data prefix. */
-export function isReservationsCollection(name: string): boolean {
-  if (name === 'reservations') return true;
-  if (!name.endsWith('_reservations')) return false;
-  return DATA_PREFIX.test(name.slice(0, -'reservations'.length));
-}
+import { dataCollections, daysFrom } from '../../db/sample-dates';
 
 export interface ShiftResult {
   /** Reservations moved, over every user's collection. */
@@ -33,9 +20,7 @@ export interface ShiftResult {
 export async function shiftSampleReservations(db: Db, now = new Date()): Promise<ShiftResult> {
   const today = todayIn(DEFAULT_TIME_ZONE, now);
   const result: ShiftResult = { moved: 0, days: 0 };
-  const names = await db.listCollections({}, { nameOnly: true }).toArray();
-  for (const { name } of names) {
-    if (!isReservationsCollection(name)) continue;
+  for (const name of await dataCollections(db, 'reservations')) {
     const collection = db.collection<ReservationDoc>(name);
     const stale = await collection
       .find(
@@ -44,7 +29,7 @@ export async function shiftSampleReservations(db: Db, now = new Date()): Promise
       )
       .toArray();
     const operations: AnyBulkWriteOperation<ReservationDoc>[] = stale.map((doc) => {
-      const days = daysBetween(doc.sampleAnchor!, today);
+      const days = daysFrom(doc.sampleAnchor!, today);
       if (Math.abs(days) > Math.abs(result.days)) result.days = days;
       return {
         updateOne: {

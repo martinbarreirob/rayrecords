@@ -9,3 +9,11 @@ export function slugify(text: string): string {
     .slice(0, 60)
     .replace(/-+$/g, '');
 }
+
+/** An id out of a name that is not `taken`: with a number when it is, and `fallback` without letters. */
+export function freeSlug(name: string, fallback: string, taken: (id: string) => boolean): string {
+  const base = slugify(name).slice(0, 50) || fallback;
+  let id = base;
+  for (let n = 2; taken(id); n++) id = `${base}-${n}`;
+  return id;
+}

@@ -1,4 +1,4 @@
-import { SECTION_IDS, compactSections, sectionsOf, type SectionId } from '@rayrecords/shared';
+import { BASE_SECTIONS, compactSections, sectionsOf, type SectionId } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { UserDoc } from '../../db/documents';
@@ -101,7 +101,7 @@ describe.skipIf(!h)('services, adversarial checks (integration)', { timeout: 60_
       const sneaky = {
         role: 'admin',
         services: ['personal', 'management', 'restaurant'],
-        sections: SECTION_IDS,
+        sections: BASE_SECTIONS,
       };
       expect((await user.call('PATCH', '/auth/me', { theme: 'dark', ...sneaky })).status).toBe(200);
       expect(

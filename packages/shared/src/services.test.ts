@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BASE_SECTIONS,
   DEFAULT_NEW_USER_SECTIONS,
   SECTION_IDS,
   SECTION_LABELS,
   SERVICE_DESCRIPTIONS,
   SERVICE_IDS,
   SERVICE_LABELS,
+  TEAM_SECTION,
   compactSections,
   effectiveSections,
   expandSections,
+  hasEverything,
   isSectionId,
   isServiceId,
   sectionsOf,
@@ -62,8 +65,21 @@ describe('expandSections and compactSections', () => {
     const sections = expandSections(['personal', 'management.sales', 'management.cash']);
     expect(compactSections(sections)).toEqual(['personal', 'management.sales', 'management.cash']);
     expect(expandSections(compactSections(sections))).toEqual(sections);
-    expect(compactSections(SECTION_IDS)).toEqual([...SERVICE_IDS]);
+    expect(compactSections(BASE_SECTIONS)).toEqual([...SERVICE_IDS]);
     expect(compactSections([])).toEqual([]);
+  });
+
+  it('leaves the sections of a team out of a whole service, unless they are named', () => {
+    const one = expandSections(['appointments']);
+    expect(one).toContain('appointments.agenda');
+    expect(one).not.toContain(TEAM_SECTION);
+    const team = expandSections(['appointments', TEAM_SECTION]);
+    expect(team).toEqual(sectionsOf('appointments'));
+    expect(compactSections(team)).toEqual(['appointments', TEAM_SECTION]);
+    expect(sectionsSummary(one)).toEqual(['Citas']);
+    expect(sectionsSummary(team)).toEqual(['Citas (con equipo)']);
+    expect(hasEverything(BASE_SECTIONS)).toBe(true);
+    expect(hasEverything(one)).toBe(false);
   });
 
   it('puts them in words', () => {
@@ -101,14 +117,14 @@ describe('effectiveSections', () => {
   });
 
   it('without anything stored, an account has it all', () => {
-    expect(effectiveSections({})).toEqual(SECTION_IDS);
-    expect(effectiveSections({ role: 'user' })).toEqual(SECTION_IDS);
+    expect(effectiveSections({})).toEqual(BASE_SECTIONS);
+    expect(effectiveSections({ role: 'user' })).toEqual(BASE_SECTIONS);
   });
 
   it('without a list, an admin has it all whatever services are stored', () => {
-    expect(effectiveSections({ role: 'admin' })).toEqual(SECTION_IDS);
-    expect(effectiveSections({ role: 'admin', services: ['personal'] })).toEqual(SECTION_IDS);
-    expect(effectiveSections({ role: 'admin', services: [] })).toEqual(SECTION_IDS);
+    expect(effectiveSections({ role: 'admin' })).toEqual(BASE_SECTIONS);
+    expect(effectiveSections({ role: 'admin', services: ['personal'] })).toEqual(BASE_SECTIONS);
+    expect(effectiveSections({ role: 'admin', services: [] })).toEqual(BASE_SECTIONS);
   });
 });
 

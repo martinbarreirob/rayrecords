@@ -14,6 +14,7 @@ import {
   LIVE_APPOINTMENT_STATUSES,
   MAX_APPOINTMENT_MINUTES,
   ObjectIdString,
+  TEAM_SECTION,
   UpdateAppointmentSchema,
   bookingSlugProblem,
   isAhead,
@@ -22,6 +23,8 @@ import {
   setDays,
   type Appointment,
   type AppointmentService,
+  type AppointmentSettings,
+  type AppointmentStaff,
 } from '@rayrecords/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -36,6 +39,7 @@ import {
   assertRange,
   changeStatus,
   changedMeanwhile,
+  loadAgenda,
   loadSettings,
   newToken,
   nowThere,
@@ -65,10 +69,41 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
     return doc;
   }
 
-  async function serviceOf(id: string): Promise<AppointmentService> {
-    const service = (await loadSettings(c)).services.find((s) => s.id === id);
+  function serviceOf(settings: AppointmentSettings, id: string): AppointmentService {
+    const service = settings.services.find((s) => s.id === id);
     if (!service) throw new ApiError(400, 'unknown_service', 'No existe ese servicio');
     return service;
+  }
+
+  /** Who an appointment is with: in a team, somebody in it. */
+  function staffFields(people: readonly AppointmentStaff[], id: string | undefined) {
+    if (people.length === 0) return { staffId: DEFAULT_STAFF_ID };
+    const person = people.find((p) => p.id === id);
+    if (!person) throw new ApiError(400, 'unknown_staff', 'Elige con quién es la cita');
+    return { staffId: person.id, staffName: person.name };
+  }
+
+  /** Nobody leaves the team with appointments to come: they would be in the agenda of no one. */
+  async function assertFree(gone: readonly AppointmentStaff[]): Promise<void> {
+    if (gone.length === 0) return;
+    const now = nowThere();
+    const docs = await c.appointments
+      .find({
+        staffId: { $in: gone.map((p) => p.id) },
+        date: { $gte: now.date },
+        kind: 'appointment',
+        status: { $in: [...LIVE_APPOINTMENT_STATUSES] },
+      })
+      .toArray();
+    const ahead = docs.filter((doc) => isAhead(doc, now));
+    if (ahead.length === 0) return;
+    const { name } = gone.find((p) => p.id === ahead[0]!.staffId)!;
+    const count = ahead.length === 1 ? 'una cita' : `${ahead.length} citas`;
+    throw new ApiError(
+      409,
+      'staff_busy',
+      `${name} tiene ${count} por venir: dáselas a otra persona o cancélalas antes de borrar`,
+    );
   }
 
   /**
@@ -76,14 +111,12 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
    * the emails say of the business is read once, when the first is needed.
    */
   function notifier(request: FastifyRequest) {
-    const user = request.user!;
-    const load = async () => {
-      return {
-        page: await mailPageOf(shared, { ...user, _id: new ObjectId(user.id) }),
-        // The email is written after the request ends: the real collections, not the scope.
-        data: await app.db.forUser(user.dataPrefix),
-      };
-    };
+    const user = request.userDoc!;
+    const load = async () => ({
+      page: await mailPageOf(shared, user),
+      // The email is written after the request ends: the real collections, not the scope.
+      data: await app.db.forUser(user.dataPrefix),
+    });
     let business: ReturnType<typeof load> | undefined;
     return async (event: ClientEvent, doc: AppointmentDoc) => {
       if (!doc.email || !isToCome(doc, nowThere())) return;
@@ -113,9 +146,15 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       const { version, ...patch } = request.body;
       const allowed =
         (!patch.services || hasSection(request.user, 'appointments.services')) &&
+        (!patch.staff || hasSection(request.user, TEAM_SECTION)) &&
         (!(patch.week || patch.exceptions) || hasSection(request.user, 'appointments.agenda')) &&
         (!patch.rules || hasSection(request.user, 'appointments.page'));
       if (!allowed) throw serviceForbidden();
+      const { staff } = patch;
+      if (staff) {
+        const before = (await loadSettings(c)).staff;
+        await assertFree(before.filter((p) => !staff.some((other) => other.id === p.id)));
+      }
       return saveSettings(c, () => patch, version);
     },
   );
@@ -190,7 +229,7 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { body: BookingPageSchema, response: { 200: BookingPageSchema } } },
     async (request) => {
       const user = request.user!;
-      if (isDemo(user)) {
+      if (isDemo(request.userDoc!)) {
         throw new ApiError(
           403,
           'demo_locked',
@@ -262,9 +301,10 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       const body = request.body;
       const now = new Date();
+      const { settings, people, team } = await loadAgenda(c, request.user);
       const base = {
         _id: new ObjectId(),
-        staffId: DEFAULT_STAFF_ID,
+        ...staffFields(people, body.staffId),
         date: body.date,
         time: body.time,
         status: 'confirmed' as const,
@@ -276,7 +316,7 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       if (body.kind === 'block') {
         doc = { ...base, kind: 'block', minutes: body.minutes, name: body.name ?? '' };
       } else {
-        const service = await serviceOf(body.serviceId);
+        const service = serviceOf(settings, body.serviceId);
         doc = {
           ...base,
           kind: 'appointment',
@@ -289,7 +329,8 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
           token: newToken(),
         };
       }
-      await takeTime(c, doc, { force: body.force ?? false }, (holds) =>
+      const options = { team, force: body.force ?? false };
+      await takeTime(c, doc, options, (holds) =>
         c.appointments.insertOne({ ...doc, ...(holds && { holds }) }),
       );
       await notifier(request)('confirmed', doc);
@@ -311,9 +352,22 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       if (doc.status === 'cancelled') {
         throw new ApiError(409, 'cancelled', 'La cita está cancelada: recupérala primero');
       }
-      const { force = false, serviceId, phone, email, notes, name, ...when } = request.body;
+      const {
+        force = false,
+        serviceId,
+        staffId,
+        phone,
+        email,
+        notes,
+        name,
+        ...when
+      } = request.body;
+      const { settings, people, team } = await loadAgenda(c, request.user);
+      const moves = team && staffId !== undefined && staffId !== doc.staffId;
       const isBlock = doc.kind === 'block';
       const at = {
+        staffId: doc.staffId,
+        ...(moves && staffFields(people, staffId)),
         date: when.date ?? doc.date,
         time: when.time ?? doc.time,
         minutes: when.minutes ?? doc.minutes,
@@ -323,7 +377,7 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const service =
         !isBlock && serviceId !== undefined && serviceId !== doc.serviceId
-          ? await serviceOf(serviceId)
+          ? serviceOf(settings, serviceId)
           : null;
       const set: Partial<AppointmentDoc> = {
         ...at,
@@ -351,10 +405,12 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
           },
           { returnDocument: 'after' },
         );
-      const sameTime = at.date === doc.date && at.time === doc.time && at.minutes === doc.minutes;
+      const sameTime =
+        !moves && at.date === doc.date && at.time === doc.time && at.minutes === doc.minutes;
+      const options = { team, force, exclude: doc._id };
       const saved = sameTime
         ? await write(null)
-        : await takeTime(c, at, { force, exclude: doc._id }, (holds) => write({ holds }));
+        : await takeTime(c, at, options, (holds) => write({ holds }));
       if (!saved) throw changedMeanwhile();
       if (saved.kind === 'appointment' && (saved.date !== doc.date || saved.time !== doc.time)) {
         await notifier(request)('moved', saved);
@@ -379,7 +435,9 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new ApiError(400, 'is_block', 'Un bloqueo no tiene estados: bórralo');
       }
       if (doc.status === status) return toAppointment(doc);
-      const saved = await changeStatus(c, doc, status);
+      // Only one that comes back takes its time again.
+      const team = doc.status === 'cancelled' && (await loadAgenda(c, request.user)).team;
+      const saved = await changeStatus(c, doc, status, { team });
       const tell = notifier(request);
       if (status === 'cancelled') await tell('cancelled', saved);
       else if (status === 'confirmed' && ['pending', 'cancelled'].includes(doc.status)) {

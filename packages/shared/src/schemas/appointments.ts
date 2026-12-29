@@ -11,6 +11,7 @@ import {
   MAX_RANGE_DAYS,
   MAX_SERVICES,
   MAX_SERVICE_CENTS,
+  MAX_STAFF,
   SLOT_MINUTES_OPTIONS,
 } from '../appointments/constants';
 import { isStepTime } from '../appointments/availability';
@@ -65,6 +66,28 @@ export const ScheduleExceptionSchema = z.object({
 });
 export type ScheduleException = z.infer<typeof ScheduleExceptionSchema>;
 
+/** Seven days, Monday first; no stretches is a closed day. */
+const Week = z.array(DayRanges).length(7);
+
+/** Someone who gives appointments: each has their own agenda. */
+export const AppointmentStaffSchema = z.object({
+  /** Never changes once created: the appointments remember it. */
+  id: z.string().regex(/^[a-z0-9-]{1,60}$/),
+  name: Text(60),
+  /** What they do («Higiene»), empty for nothing in particular. Several people may share it. */
+  position: z.string().trim().max(40),
+  color: z.enum(APPOINTMENT_COLORS),
+  /** The services they do; `null`: all, those added later too. */
+  serviceIds: z.array(z.string().max(60)).max(MAX_SERVICES).nullable(),
+  /** Their usual week; `null`: that of the business. */
+  week: Week.nullable(),
+  /** Days with other hours than their usual ones, or none: holidays, a change of shift. */
+  exceptions: z.array(ScheduleExceptionSchema).max(MAX_EXCEPTIONS),
+  /** Clients may book with them online; otherwise only the business does. */
+  online: z.boolean(),
+});
+export type AppointmentStaff = z.infer<typeof AppointmentStaffSchema>;
+
 export const AppointmentRulesSchema = z.object({
   /** How often a start is offered. */
   slotMinutes: z.union(SLOT_MINUTES_OPTIONS.map((n) => z.literal(n))),
@@ -83,8 +106,9 @@ export const AppointmentRulesSchema = z.object({
 
 export const AppointmentSettingsSchema = z.object({
   services: z.array(AppointmentServiceSchema).max(MAX_SERVICES),
-  /** Seven days, Monday first; no stretches is a closed day. */
-  week: z.array(DayRanges).length(7),
+  /** The people of a team, in the order of their columns; empty while the agenda is of one. */
+  staff: z.array(AppointmentStaffSchema).max(MAX_STAFF),
+  week: Week,
   exceptions: z.array(ScheduleExceptionSchema).max(MAX_EXCEPTIONS),
   rules: AppointmentRulesSchema,
 });
@@ -127,6 +151,10 @@ export type AppointmentStatus = z.infer<typeof AppointmentStatusSchema>;
 
 export const AppointmentSchema = z.object({
   id: ObjectIdString,
+  /** Whose agenda it is in: one of `staff`, or someone no longer there. */
+  staffId: z.string(),
+  /** Their name when it was given, in a team. */
+  staffName: z.string().optional(),
   /** A `block` is time taken by no client: a walk-in, a break, an errand. */
   kind: z.enum(['appointment', 'block']),
   date: DateOnlySchema,
@@ -157,10 +185,13 @@ export const AppointmentsQuerySchema = z.object({ from: DateOnlySchema, to: Date
 export type AppointmentsQuery = z.infer<typeof AppointmentsQuerySchema>;
 
 const Notes = z.string().trim().max(500);
+/** Of the person it is with; needed in a team, and of no use in the agenda of one. */
+const StaffId = z.string().max(60);
 
 export const CreateAppointmentSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('appointment'),
+    staffId: StaffId.optional(),
     date: DateOnlySchema,
     time: StepTime,
     serviceId: z.string().max(60),
@@ -175,6 +206,7 @@ export const CreateAppointmentSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('block'),
+    staffId: StaffId.optional(),
     date: DateOnlySchema,
     time: StepTime,
     minutes: Minutes(MAX_BLOCK_MINUTES),
@@ -190,6 +222,7 @@ export const UpdateAppointmentSchema = z
     date: DateOnlySchema,
     time: StepTime,
     minutes: Minutes(MAX_BLOCK_MINUTES),
+    staffId: StaffId,
     serviceId: z.string().max(60),
     name: Text(80),
     phone: Phone.nullable(),
@@ -328,6 +361,8 @@ export const PublicAppointmentSchema = z.object({
   time: TimeSchema,
   minutes: z.number().int(),
   serviceName: z.string(),
+  /** Who with, in a team. */
+  staffName: z.string().optional(),
   priceCents: z.number().int().optional(),
   name: z.string(),
   status: AppointmentStatusSchema,

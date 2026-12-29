@@ -1,6 +1,7 @@
 import type {
   Appointment,
   AppointmentSettings,
+  AppointmentStaff,
   ScheduleException,
   TimeRange,
 } from '../schemas/appointments';
@@ -61,6 +62,9 @@ export function weekdayIndex(date: DateOnly): number {
   return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
 }
 
+/** The Monday of the week of a day. */
+export const mondayOf = (date: DateOnly): DateOnly => addDays(date, -weekdayIndex(date));
+
 /** The exception covering a day, if any (two never cover the same day, see `scheduleProblems`). */
 export function exceptionOn(
   settings: Pick<AppointmentSettings, 'exceptions'>,
@@ -77,6 +81,42 @@ export function openingHours(
   return exceptionOn(settings, date)?.ranges ?? settings.week[weekdayIndex(date)] ?? [];
 }
 
+/** When a person works, over the hours of the business. */
+export type PersonHours = Pick<AppointmentStaff, 'week' | 'exceptions'>;
+
+/**
+ * The hours a person works on a day. When the business is closed nobody does; otherwise what they
+ * have of their own for that day comes first, and then their usual week or that of the business. On
+ * a day the business opens at other hours, whoever has their own week works what falls inside them.
+ */
+export function workingHours(
+  settings: Pick<AppointmentSettings, 'exceptions' | 'week'>,
+  date: DateOnly,
+  person?: PersonHours,
+): readonly TimeRange[] {
+  const business = openingHours(settings, date);
+  if (!person) return business;
+  const special = exceptionOn(settings, date);
+  if (special?.ranges.length === 0) return [];
+  const own = exceptionOn(person, date);
+  if (own) return own.ranges;
+  if (!person.week) return business;
+  const usual = person.week[weekdayIndex(date)] ?? [];
+  return special ? commonRanges(usual, special.ranges) : usual;
+}
+
+/** What two lists of stretches share. */
+function commonRanges(a: readonly TimeRange[], b: readonly TimeRange[]): TimeRange[] {
+  return a
+    .flatMap((x) =>
+      b.map((y) => ({
+        start: x.start > y.start ? x.start : y.start,
+        end: x.end < y.end ? x.end : y.end,
+      })),
+    )
+    .filter((range) => range.start < range.end);
+}
+
 /** The first and last day a client may book online on `now`. */
 export function bookingWindow(
   settings: Pick<AppointmentSettings, 'rules'>,
@@ -87,28 +127,44 @@ export function bookingWindow(
   return { from: today, to: addDays(today, settings.rules.maxDaysAhead) };
 }
 
+/** What a client may book on `now`: the days, and from what minute on the first of them. */
+export function bookingOffer(
+  settings: Pick<AppointmentSettings, 'rules'>,
+  now: Date,
+  timeZone = DEFAULT_TIME_ZONE,
+): { from: DateOnly; to: DateOnly; minutes: number } {
+  const notice = new Date(now.getTime() + settings.rules.minNoticeMinutes * 60_000);
+  const earliest = wallTimeIn(timeZone, notice);
+  return {
+    from: earliest.date,
+    to: bookingWindow(settings, now, timeZone).to,
+    minutes: earliest.minutes,
+  };
+}
+
 /**
  * The times a client may start a service of `minutes` on `date`: on the grid of each opening
  * stretch, ending inside it, free of everything in `busy`, not before the minimum notice nor after
- * the furthest day.
+ * the furthest day (`bookingOffer`, worked out once by whoever asks for many days). With a `person`,
+ * inside the hours they work.
  */
 export function freeTimes(input: {
   settings: Pick<AppointmentSettings, 'exceptions' | 'week' | 'rules'>;
+  person?: PersonHours | undefined;
   date: DateOnly;
   minutes: number;
   busy: readonly Stay[];
   now: Date;
   timeZone?: string;
+  offer?: ReturnType<typeof bookingOffer>;
 }): string[] {
-  const { settings, date, minutes, busy, now, timeZone = DEFAULT_TIME_ZONE } = input;
-  const window = bookingWindow(settings, now, timeZone);
-  if (date < window.from || date > window.to) return [];
-  const { slotMinutes, minNoticeMinutes } = settings.rules;
-  const earliest = wallTimeIn(timeZone, new Date(now.getTime() + minNoticeMinutes * 60_000));
-  if (date < earliest.date) return [];
-  const notBefore = date === earliest.date ? earliest.minutes : 0;
+  const { settings, person, date, minutes, busy, now, timeZone } = input;
+  const offer = input.offer ?? bookingOffer(settings, now, timeZone);
+  if (date < offer.from || date > offer.to) return [];
+  const { slotMinutes } = settings.rules;
+  const notBefore = date === offer.from ? offer.minutes : 0;
   const times: string[] = [];
-  for (const range of openingHours(settings, date)) {
+  for (const range of workingHours(settings, date, person)) {
     const end = toMinutes(range.end);
     for (let t = toMinutes(range.start); t + minutes <= end; t += slotMinutes) {
       if (t < notBefore) continue;
@@ -160,30 +216,41 @@ export function rangesProblem(ranges: readonly TimeRange[]): string | null {
 
 /** What is wrong with the settings as a whole; the API refuses them and the form shows it. */
 export function scheduleProblems(
-  settings: Pick<AppointmentSettings, 'week' | 'exceptions' | 'services'>,
+  settings: Pick<AppointmentSettings, 'week' | 'exceptions' | 'services' | 'staff'>,
 ): ScheduleProblem[] {
+  return [
+    ...hoursProblems(settings),
+    ...repeated(settings.services, 'services', 'Servicio repetido'),
+    ...repeated(settings.staff, 'staff', 'Persona repetida'),
+    ...settings.staff.flatMap((person, i) => hoursProblems(person, `staff.${i}.`)),
+  ];
+}
+
+function repeated(items: readonly { id: string }[], list: string, message: string) {
+  return items.flatMap(({ id }, i): ScheduleProblem[] =>
+    items.findIndex((other) => other.id === id) < i ? [{ path: `${list}.${i}.id`, message }] : [],
+  );
+}
+
+/** What is wrong with a week and the days that differ from it, of the business or of a person. */
+function hoursProblems({ week, exceptions }: PersonHours, at = ''): ScheduleProblem[] {
   const problems: ScheduleProblem[] = [];
-  settings.week.forEach((ranges, i) => {
+  week?.forEach((ranges, i) => {
     const message = rangesProblem(ranges);
-    if (message) problems.push({ path: `week.${i}`, message });
+    if (message) problems.push({ path: `${at}week.${i}`, message });
   });
-  if (settings.exceptions.length > MAX_EXCEPTIONS) {
+  if (exceptions.length > MAX_EXCEPTIONS) {
     const message = `Como mucho, ${MAX_EXCEPTIONS} días distintos`;
-    problems.push({ path: 'exceptions', message });
+    problems.push({ path: `${at}exceptions`, message });
   }
-  settings.exceptions.forEach((e, i) => {
+  exceptions.forEach((e, i) => {
     const message =
       e.to < e.from
         ? 'El último día no puede ser anterior al primero'
-        : settings.exceptions.some((o, j) => j < i && o.from <= e.to && e.from <= o.to)
+        : exceptions.some((o, j) => j < i && o.from <= e.to && e.from <= o.to)
           ? 'Coincide con otra excepción'
           : rangesProblem(e.ranges);
-    if (message) problems.push({ path: `exceptions.${i}`, message });
-  });
-  const ids = new Set<string>();
-  settings.services.forEach((s, i) => {
-    if (ids.has(s.id)) problems.push({ path: `services.${i}.id`, message: 'Servicio repetido' });
-    ids.add(s.id);
+    if (message) problems.push({ path: `${at}exceptions.${i}`, message });
   });
   return problems;
 }

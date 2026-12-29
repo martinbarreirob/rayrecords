@@ -20,7 +20,13 @@ export const MAX_DAY_RANGES = 6;
 
 export const SLOT_MINUTES_OPTIONS = [5, 10, 15, 20, 30, 60] as const;
 
-/** The agenda has one professional for now; the data already say whose each appointment is. */
+/** People who give appointments, at most. */
+export const MAX_STAFF = 30;
+
+/**
+ * Whose appointments are while the agenda is of one person. The first person of a team takes this
+ * id, so the appointments there were are theirs.
+ */
 export const DEFAULT_STAFF_ID = 'main';
 
 /** What an appointment says instead of its client once their data are erased. */
@@ -92,6 +98,7 @@ const WORKDAY: TimeRange[] = [MORNING, { start: '16:00', end: '20:00' }];
 
 export const DEFAULT_APPOINTMENT_SETTINGS: AppointmentSettings = {
   services: [],
+  staff: [],
   week: [WORKDAY, WORKDAY, WORKDAY, WORKDAY, WORKDAY, [MORNING], []],
   exceptions: [],
   rules: {

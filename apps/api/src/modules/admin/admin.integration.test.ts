@@ -1,4 +1,4 @@
-import { SECTION_IDS, sectionsOf } from '@rayrecords/shared';
+import { BASE_SECTIONS, sectionsOf } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, createHarness, type Harness, type TestUser } from '../../test/harness';
@@ -182,8 +182,8 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
       const none = await create({ username: 'solo-admin', role: 'admin', sections: [] });
       expect(none.status).toBe(201);
       expect(none.body.user.sections).toEqual([]);
-      const all = await create({ username: 'todo-admin', role: 'admin', sections: SECTION_IDS });
-      expect(all.body.user.sections).toEqual(SECTION_IDS);
+      const all = await create({ username: 'todo-admin', role: 'admin', sections: BASE_SECTIONS });
+      expect(all.body.user.sections).toEqual(BASE_SECTIONS);
       expect(await c().users.findOne({ username: 'todo-admin' })).not.toHaveProperty('sections');
       await c().users.deleteMany({ username: { $in: ['solo-admin', 'todo-admin'] } });
     });
@@ -320,8 +320,8 @@ describe.skipIf(!h)('user administration (integration)', { timeout: 30_000 }, ()
       expect(changed.body.sections).toEqual(['personal.lists']);
 
       // Everything again is no list at all, so later sections are theirs too.
-      const all = await root.call('PATCH', own, { sections: SECTION_IDS });
-      expect(all.body.sections).toEqual(SECTION_IDS);
+      const all = await root.call('PATCH', own, { sections: BASE_SECTIONS });
+      expect(all.body.sections).toEqual(BASE_SECTIONS);
       const doc = await c().users.findOne({ username: 'root' });
       expect(doc).not.toHaveProperty('sections');
       expect(doc).not.toHaveProperty('services');

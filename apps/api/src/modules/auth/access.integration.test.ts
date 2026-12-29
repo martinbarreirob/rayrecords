@@ -381,6 +381,11 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
         'GET /appointments/settings',
         'PATCH /appointments/settings',
       ],
+      'appointments.staff': [
+        'GET /appointments/settings',
+        'PATCH /appointments/settings',
+        'GET /appointments?from=2027-01-11&to=2027-01-17',
+      ],
       'appointments.clients': [
         'GET /appointments/clients',
         'GET /appointments/clients/:id',
@@ -441,6 +446,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
       'restaurant.plan': ['GET /restaurant/reservations', 'PUT /restaurant/settings'],
       'restaurant.settings': ['GET /restaurant/plans', 'GET /restaurant/reservations'],
       'appointments.agenda': ['GET /appointments/page', 'GET /appointments/clients'],
+      'appointments.staff': ['POST /appointments', 'GET /appointments/page'],
       'appointments.clients': ['GET /appointments', 'GET /appointments/settings'],
       'appointments.exports': [
         'GET /appointments',
@@ -468,12 +474,13 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
 
   it('lets each screen of the appointments change only its part of the settings', async () => {
     const salon = await harness.createUser('salon', 'salon_', { services: ['appointments'] });
-    const { services, week, exceptions, rules } = (
+    const { services, staff, week, exceptions, rules } = (
       await salon.call('GET', '/appointments/settings')
     ).body;
     const parts: [SectionId, object[]][] = [
       ['appointments.agenda', [{ week }, { exceptions }]],
       ['appointments.services', [{ services }]],
+      ['appointments.staff', [{ staff }]],
       ['appointments.page', [{ rules }]],
     ];
     const { users } = harness.database.collections;

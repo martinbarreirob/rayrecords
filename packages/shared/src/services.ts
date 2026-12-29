@@ -33,6 +33,7 @@ const CATALOGUE = {
   appointments: {
     'appointments.agenda': 'Agenda',
     'appointments.clients': 'Clientes',
+    'appointments.staff': 'Personal',
     'appointments.services': 'Servicios',
     'appointments.page': 'Página pública',
     'appointments.exports': 'Exportación',
@@ -70,6 +71,39 @@ export function sectionsOf(service: ServiceId): SectionId[] {
 /** Every section, in canonical order. */
 export const SECTION_IDS: readonly SectionId[] = SERVICE_IDS.flatMap(sectionsOf);
 
+/**
+ * The section that makes the appointments those of a team: with it each person has their own hours
+ * and column, and without it the agenda is of one person.
+ */
+export const TEAM_SECTION: SectionId = 'appointments.staff';
+
+/**
+ * Sections that change how their service works, with what a summary says of them. They are never part
+ * of «the whole service»: an account has one only when it is granted by its name.
+ */
+const EXTRA_SECTIONS: Partial<Record<SectionId, string>> = { [TEAM_SECTION]: 'con equipo' };
+
+export const isExtraSection = (section: SectionId): boolean => section in EXTRA_SECTIONS;
+
+/** «(con equipo)»: what the extra ones among `sections` add to a summary, with its space before. */
+export function extrasNote(sections: readonly SectionId[]): string {
+  const notes = sections.flatMap((section) => EXTRA_SECTIONS[section] ?? []);
+  return notes.length > 0 ? ` (${notes.join(', ')})` : '';
+}
+
+/** The sections a service is whole with: all of them but the extra ones. */
+export function baseSectionsOf(service: ServiceId): SectionId[] {
+  return sectionsOf(service).filter((section) => !isExtraSection(section));
+}
+
+/** Everything an account has when nothing says less. */
+export const BASE_SECTIONS: readonly SectionId[] = SERVICE_IDS.flatMap(baseSectionsOf);
+
+/** Whether `sections` have every section but the extra ones. */
+export function hasEverything(sections: readonly SectionId[]): boolean {
+  return BASE_SECTIONS.every((section) => sections.includes(section));
+}
+
 export const SECTION_LABELS = Object.fromEntries(
   SERVICE_IDS.flatMap((service) => Object.entries(CATALOGUE[service])),
 ) as Readonly<Record<SectionId, string>>;
@@ -87,11 +121,13 @@ export function isSectionId(value: unknown): value is SectionId {
 
 /**
  * The sections that `ids` name, in canonical order and without repeats: a section names itself and
- * a service all of its own. Anything unknown is dropped.
+ * a service all of its own but the extra ones. Anything unknown is dropped.
  */
 export function expandSections(ids: readonly string[]): SectionId[] {
   return SERVICE_IDS.flatMap((service) =>
-    sectionsOf(service).filter((section) => ids.includes(service) || ids.includes(section)),
+    sectionsOf(service).filter(
+      (section) => ids.includes(section) || (ids.includes(service) && !isExtraSection(section)),
+    ),
   );
 }
 
@@ -104,7 +140,8 @@ export function servicesOf(sections: readonly SectionId[]): ServiceId[] {
 export function compactSections(sections: readonly SectionId[]): (ServiceId | SectionId)[] {
   return SERVICE_IDS.flatMap((service) => {
     const chosen = sectionsOf(service).filter((id) => sections.includes(id));
-    return chosen.length === sectionsOf(service).length ? [service] : chosen;
+    if (!baseSectionsOf(service).every((id) => chosen.includes(id))) return chosen;
+    return [service, ...chosen.filter(isExtraSection)];
   });
 }
 
@@ -112,7 +149,9 @@ export function compactSections(sections: readonly SectionId[]): (ServiceId | Se
 export function sectionsSummary(sections: readonly SectionId[]): string[] {
   return servicesOf(sections).map((service) => {
     const chosen = sectionsOf(service).filter((id) => sections.includes(id));
-    if (chosen.length === sectionsOf(service).length) return SERVICE_LABELS[service];
+    if (baseSectionsOf(service).every((id) => chosen.includes(id))) {
+      return `${SERVICE_LABELS[service]}${extrasNote(chosen)}`;
+    }
     return `${SERVICE_LABELS[service]} (${chosen.map((id) => SECTION_LABELS[id]).join(', ')})`;
   });
 }
@@ -131,13 +170,13 @@ export interface StoredAccess {
 
 /**
  * The sections an account really has. Its list, when it has one, also for an admin. Without it, a
- * `user` has every section of its services, and everything when it has no services either. An admin
+ * `user` has the whole of its services, and everything when it has no services either. An admin
  * without a list has everything: the services stored in one were never applied to admins, so what an
  * old account happens to carry must not take anything away from it.
  */
 export function effectiveSections(account: StoredAccess): SectionId[] {
   if (account.sections !== undefined) return expandSections(account.sections);
-  if (account.role === 'admin' || account.services === undefined) return [...SECTION_IDS];
+  if (account.role === 'admin' || account.services === undefined) return [...BASE_SECTIONS];
   return expandSections(account.services.filter(isServiceId));
 }
 

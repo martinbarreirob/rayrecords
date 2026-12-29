@@ -7,7 +7,6 @@ import type {
   AuditAction,
   AuditDetails,
   PasswordTokenPurpose,
-  ServiceId,
   UserStatus,
   CalendarEvent,
   CashClose,
@@ -299,6 +298,11 @@ export interface UserDoc {
    * users and sessions are shared and never prefixed.
    */
   dataPrefix?: string;
+  /**
+   * An account to show the app with (see `seed/demo-accounts.ts`), which strangers use: it never
+   * sends an email, and neither the account nor its public page can be changed.
+   */
+  demo?: boolean;
   /** Missing until the user picks one: the light theme is used. */
   theme?: ThemePreference;
   /** High contrast; missing means off. */
@@ -449,8 +453,6 @@ export type AppointmentSettingsDoc = Partial<AppointmentSettings> & {
  */
 export type AppointmentDoc = Omit<Appointment, 'id' | 'ticketId' | 'createdAt' | 'updatedAt'> & {
   _id: ObjectId;
-  /** Whose agenda it is in; one professional for now (`DEFAULT_STAFF_ID`). */
-  staffId: string;
   /**
    * The steps of the agenda it takes (`holdKeys`), under a unique index: two overlapping bookings
    * can never both be stored. Missing (never empty) when it takes none: cancelled, or put by hand
@@ -467,6 +469,11 @@ export type AppointmentDoc = Omit<Appointment, 'id' | 'ticketId' | 'createdAt' |
   /** The day it was reminded for: moved to another one, it is reminded again. */
   remindedFor?: DateOnly;
   ticketId?: ObjectId;
+  /**
+   * Only on the sample ones: the Monday of the week they were laid out for. The API moves them on
+   * start, by whole weeks, so there are always some around today (see `shiftSampleAppointments`).
+   */
+  sampleAnchor?: DateOnly;
   createdAt: Date;
   updatedAt: Date;
 };

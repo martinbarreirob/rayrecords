@@ -1,4 +1,4 @@
-import { SECTION_IDS, sectionsOf } from '@rayrecords/shared';
+import { BASE_SECTIONS, sectionsOf } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, createHarness, type Harness, type TestUser } from '../../test/harness';
@@ -60,7 +60,7 @@ describe.skipIf(!h)(
           theme: 'dark',
           role: 'admin',
           services: ['personal', 'management', 'restaurant'],
-          sections: SECTION_IDS,
+          sections: BASE_SECTIONS,
           status: 'active',
           mustChangePassword: false,
           notes: 'x',

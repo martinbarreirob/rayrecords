@@ -16,7 +16,7 @@ describe('changing the hours from a day', () => {
       ['2027-01-13', '2027-01-13', ''],
       ['2027-01-14', '2027-01-17', 'Vacaciones'],
     ]);
-    expect(scheduleProblems({ week, exceptions, services: [] })).toEqual([]);
+    expect(scheduleProblems({ week, exceptions, services: [], staff: [] })).toEqual([]);
     expect(openingHours({ week, exceptions }, '2027-01-13')).toEqual(morning);
     expect(openingHours({ week, exceptions }, '2027-01-14')).toEqual([]);
   });

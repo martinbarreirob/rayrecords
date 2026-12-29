@@ -63,8 +63,9 @@ export async function runDuties(
   const now = wallTimeIn(DEFAULT_TIME_ZONE, at);
   const users = await db.collections.users
     .find({ status: { $ne: 'disabled' } })
-    .project<Parameters<typeof accessOf>[0] & { _id: never; dataPrefix?: string }>({
+    .project<Parameters<typeof accessOf>[0] & { _id: never; dataPrefix?: string; demo?: boolean }>({
       dataPrefix: 1,
+      demo: 1,
       role: 1,
       sections: 1,
       services: 1,

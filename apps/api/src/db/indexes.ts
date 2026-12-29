@@ -160,6 +160,12 @@ export async function ensureIndexes(c: Collections): Promise<void> {
         partialFilterExpression: { email: { $exists: true } },
         name: 'email',
       },
+      // The ones that follow the calendar: every start asks each agenda for them.
+      {
+        key: { sampleAnchor: 1 },
+        partialFilterExpression: { sampleAnchor: { $exists: true } },
+        name: 'sample_anchor',
+      },
     ]),
 
     c.bookingPages.createIndexes([
