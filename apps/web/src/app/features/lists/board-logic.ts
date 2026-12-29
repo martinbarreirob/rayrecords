@@ -7,6 +7,7 @@ import {
   type Item,
   type MoveItem,
 } from '@rayrecords/shared';
+import { formatDate, formatDateTime } from '../../core/format';
 import { normalizeText } from '../../core/text';
 
 /**
@@ -166,6 +167,29 @@ export function shortDate(iso: string): string {
   const [year, month, day] = iso.slice(0, 10).split('-').map(Number);
   if (!year || !month || !day || month > 12) return iso;
   return `${day} ${MONTHS[month - 1]}`;
+}
+
+/** The day of an instant, «29 dic», with the year when it is not the one of `today`. */
+function dayOf(iso: string, today: string): string {
+  return formatDate(iso).replace(` ${today.slice(0, 4)}`, '');
+}
+
+/**
+ * When a card was last touched (created, if it was never edited), short and whole for its tooltip,
+ * and when it was done if that was another day. A card not saved yet has none.
+ */
+export function touchedOn(
+  { createdAt, updatedAt, doneAt }: Pick<Item, 'createdAt' | 'updatedAt' | 'doneAt'>,
+  today: string,
+): { date: string; tip: string; done: string | null } | null {
+  if (!updatedAt) return null;
+  const date = dayOf(updatedAt, today);
+  const done = doneAt ? dayOf(doneAt, today) : null;
+  return {
+    date,
+    tip: `${updatedAt === createdAt ? 'Creada' : 'Editada'} el ${formatDateTime(updatedAt)}`,
+    done: done === date ? null : done,
+  };
 }
 
 /** Today as `YYYY-MM-DD` in the user's time zone. */

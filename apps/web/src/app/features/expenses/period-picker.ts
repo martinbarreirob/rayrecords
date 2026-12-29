@@ -172,12 +172,17 @@ export class PeriodPicker {
     });
   }
 
-  /** Under the button, or lined up with its right edge where the panel would leave the gutter. */
+  /** Under the button, or lined up with its right edge where the panel would leave the page. */
   private measureShift(pop: HTMLElement): number {
     const root = document.documentElement;
     const gutter = parseFloat(getComputedStyle(root).getPropertyValue('--page-gutter')) || 0;
     const trigger = this.host.nativeElement.getBoundingClientRect();
-    if (trigger.left + pop.offsetWidth <= root.clientWidth - gutter) return 0;
+    // On a big screen the column of the page ends well before the window.
+    const page = this.host.nativeElement.closest('.page');
+    const end = page
+      ? page.getBoundingClientRect().right - parseFloat(getComputedStyle(page).paddingRight)
+      : root.clientWidth - gutter;
+    if (trigger.left + pop.offsetWidth <= end) return 0;
     return Math.max(gutter - trigger.left, trigger.width - pop.offsetWidth);
   }
 

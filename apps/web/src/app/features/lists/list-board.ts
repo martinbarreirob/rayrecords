@@ -37,6 +37,7 @@ import {
   shortDate,
   stepRequest,
   todayLocal,
+  touchedOn,
 } from './board-logic';
 import { formatField } from './field-format';
 import { labelDot } from './label-logic';
@@ -48,8 +49,12 @@ import { PriorityIcon } from './priority-icon';
 import { StatusIcon } from './status-icon';
 import { LEGACY_PRIORITY_KEY, priorityOf, type Priority } from './priority-logic';
 
-/** The second line of a card: priority, a badge, up to two labels (and the rest), and extra fields. */
+/**
+ * The second line of a card: when it was last touched, priority, a badge, up to two labels (and the
+ * rest), and extra fields.
+ */
 interface CardMeta {
+  touched: ReturnType<typeof touchedOn>;
   priority: Priority | null;
   badge: string | null;
   tags: string[];
@@ -197,6 +202,7 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
 
     .kbody {
       display: flex;
+      flex: 1;
       flex-direction: column;
       gap: var(--space-2);
       width: 100%;
@@ -226,6 +232,8 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-2);
+      /* At the foot, however short the title is. */
+      margin-top: auto;
       color: var(--muted);
       font-size: var(--text-xs);
     }
@@ -450,6 +458,9 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
                     </span>
                     @if (metaOf(item.id); as meta) {
                       <span class="kmeta">
+                        @if (meta.touched; as touched) {
+                          <span class="touched" [title]="touched.tip">{{ touched.date }}</span>
+                        }
                         @if (meta.priority; as priority) {
                           <app-priority-icon [priority]="priority" />
                         }
@@ -471,9 +482,9 @@ function extras(defs: readonly FieldDef[], extra: Extra): string {
                             </span>
                           </span>
                         }
-                        @if (item.doneAt) {
-                          <span>{{ date(item.doneAt) }}</span>
-                        } @else if (item.dueDate) {
+                        @if (meta.touched?.done; as done) {
+                          <span>hecha {{ done }}</span>
+                        } @else if (item.dueDate && !item.doneAt) {
                           <span [class.overdue]="overdue(item)"
                             >vence {{ date(item.dueDate) }}</span
                           >
@@ -606,8 +617,8 @@ export class ListBoard {
   );
 
   /**
-   * The second line of each card (priority, badge, labels, extras), worked out once per change and
-   * not once per card on every pass; cards with nothing to show have no entry.
+   * The second line of each card (dates, priority, badge, labels, extras), worked out once per change
+   * and not once per card on every pass.
    */
   private readonly metas = computed(() => {
     const defs = this.fieldDefs().filter((def) => def.key !== LEGACY_PRIORITY_KEY);
@@ -617,15 +628,14 @@ export class ListBoard {
     const metas = new Map<string, CardMeta>();
     for (const item of this.items()) {
       const value = badge ? item.extra[badge.key] : undefined;
-      const meta: CardMeta = {
+      metas.set(item.id, {
+        touched: touchedOn(item, this.today),
         priority: priorityOf(item),
         badge: typeof value === 'string' && value !== '' ? value : null,
         tags: item.tags.slice(0, 2),
         more: item.tags.slice(2),
         extras: extras(rest, item.extra),
-      };
-      const empty = !meta.priority && !meta.badge && !item.tags.length && !meta.extras;
-      if (!empty || item.dueDate || item.doneAt) metas.set(item.id, meta);
+      });
     }
     return metas;
   });

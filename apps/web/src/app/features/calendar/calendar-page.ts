@@ -107,8 +107,8 @@ const NARROW_QUERY = '(max-width: 767px)';
         <p class="alert" role="alert">{{ message }}</p>
       }
 
-      @if (view() === 'month') {
-        <div class="month-layout">
+      <div class="month-layout" [class.agenda-mode]="view() === 'agenda'">
+        @if (view() === 'month') {
           <section
             #gridCard
             class="grid-card"
@@ -217,55 +217,7 @@ const NARROW_QUERY = '(max-width: 767px)';
               }
             </table>
           </section>
-
-          <div class="side">
-            <ng-container *ngTemplateOutlet="viewSwitch" />
-            <!--
-              One card per selected day: it is created again when the day changes, which plays the
-              slide-in over the whole card (see slideDirection): later date down, earlier date up.
-            -->
-            @for (day of [selectedSlide()]; track day.date) {
-              <aside
-                class="card day-panel"
-                aria-label="Detalle del día"
-                [class.slide]="day.direction"
-                [style.--from-y]="day.direction === 'down' ? '-48px' : '48px'"
-                [class.is-refreshing]="refreshing()"
-                [attr.aria-busy]="loading()"
-              >
-                <div class="day-head">
-                  <h2>{{ selectedLabel() }}</h2>
-                  @if (selected() === today) {
-                    <span class="badge">Hoy</span>
-                  }
-                </div>
-                <div class="day-body">
-                  @if (loading()) {
-                    <ul class="rows skel-in" aria-hidden="true">
-                      @for (n of ghostRows; track n) {
-                        <ng-container *ngTemplateOutlet="ghostRow" />
-                      }
-                    </ul>
-                  } @else if (selectedEntries().length) {
-                    <ul class="rows">
-                      @for (entry of selectedEntries(); track entry.id) {
-                        <ng-container *ngTemplateOutlet="row; context: { $implicit: entry }" />
-                      }
-                    </ul>
-                  } @else {
-                    <p class="empty">No hay nada este día.</p>
-                  }
-                </div>
-                <button type="button" class="btn add-here" (click)="openEvent(null)">
-                  <app-icon name="plus" />
-                  Añadir evento
-                </button>
-              </aside>
-            }
-          </div>
-        </div>
-      } @else {
-        <div class="month-layout agenda-mode">
+        } @else {
           <section
             class="agenda"
             appScrollFade
@@ -313,23 +265,71 @@ const NARROW_QUERY = '(max-width: 767px)';
               }
             }
           </section>
-          <div class="side">
-            <ng-container *ngTemplateOutlet="viewSwitch" />
+        }
+        <div class="side">
+          <div class="segmented fill view-switch" role="group" aria-label="Vista">
+            <button
+              type="button"
+              [attr.aria-pressed]="view() === 'month'"
+              (click)="setView('month')"
+            >
+              Mes
+            </button>
+            <button
+              type="button"
+              [attr.aria-pressed]="view() === 'agenda'"
+              (click)="setView('agenda')"
+            >
+              Agenda
+            </button>
           </div>
+          @if (view() === 'month') {
+            <!--
+              One card per selected day: it is created again when the day changes, which plays the
+              slide-in over the whole card (see slideDirection): later date down, earlier date up.
+            -->
+            @for (day of [selectedSlide()]; track day.date) {
+              <aside
+                class="card day-panel"
+                aria-label="Detalle del día"
+                [class.slide]="day.direction"
+                [style.--from-y]="day.direction === 'down' ? '-48px' : '48px'"
+                [class.is-refreshing]="refreshing()"
+                [attr.aria-busy]="loading()"
+              >
+                <div class="day-head">
+                  <h2>{{ selectedLabel() }}</h2>
+                  @if (selected() === today) {
+                    <span class="badge">Hoy</span>
+                  }
+                </div>
+                <div class="day-body">
+                  @if (loading()) {
+                    <ul class="rows skel-in" aria-hidden="true">
+                      @for (n of ghostRows; track n) {
+                        <ng-container *ngTemplateOutlet="ghostRow" />
+                      }
+                    </ul>
+                  } @else if (selectedEntries().length) {
+                    <ul class="rows">
+                      @for (entry of selectedEntries(); track entry.id) {
+                        <ng-container *ngTemplateOutlet="row; context: { $implicit: entry }" />
+                      }
+                    </ul>
+                  } @else {
+                    <p class="empty">No hay nada este día.</p>
+                  }
+                </div>
+                <button type="button" class="btn add-here" (click)="openEvent(null)">
+                  <app-icon name="plus" />
+                  Añadir evento
+                </button>
+              </aside>
+            }
+          }
         </div>
-      }
-    </div>
-
-    <ng-template #viewSwitch>
-      <div class="segmented fill view-switch" role="group" aria-label="Vista">
-        <button type="button" [attr.aria-pressed]="view() === 'month'" (click)="setView('month')">
-          Mes
-        </button>
-        <button type="button" [attr.aria-pressed]="view() === 'agenda'" (click)="setView('agenda')">
-          Agenda
-        </button>
       </div>
-    </ng-template>
+    </div>
 
     <ng-template #ghostRow>
       <li class="row-entry">

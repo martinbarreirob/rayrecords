@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import type { Extra, FieldDef, Item, List } from '@rayrecords/shared';
 import { labelDot } from './label-logic';
 import { FormsModule } from '@angular/forms';

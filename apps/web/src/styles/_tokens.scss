@@ -14,6 +14,7 @@
   --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 15px;
+  --text-md: 16px; // the text of a note
   --text-lg: 17px; // the title of a card
   --text-xl: 22px; // the title of a detail or a dialog
   --text-2xl: 28px;
@@ -45,7 +46,8 @@
   // Room the page keeps under its content; a screen that fits the window takes it back.
   --page-pad-bottom: var(--space-6);
 
-  --page-max: 1840px;
+  // What the column measures in a laptop of 1536 px. A bigger screen gets margins, not wider content.
+  --page-max: 1456px;
   // From the side bar, or the edge of the window, to the content.
   --page-gutter: 24px;
   --control-height: 44px;
@@ -75,6 +77,9 @@
   --motion: 0.2s;
   --motion-slow: 0.3s;
   --ease: cubic-bezier(0.4, 0, 0.1, 1);
+  /* What glides from one place to another: leaves at once and takes its time to settle. */
+  --motion-glide: 0.45s;
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
 
   --z-nav: 40;
   // Floating panels of a screen (the period picker, a sheet): over the side bar.

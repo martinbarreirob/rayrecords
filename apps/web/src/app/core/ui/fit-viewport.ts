@@ -24,7 +24,8 @@ export class FitViewport {
       this.measure();
       const parent = this.host.parentElement;
       if (!parent || typeof ResizeObserver !== 'function') return;
-      const observer = new ResizeObserver(() => this.measure());
+      // In the next frame: measuring changes the height of the parent, which is what is being watched.
+      const observer = new ResizeObserver(() => requestAnimationFrame(() => this.measure()));
       observer.observe(parent);
       destroyRef.onDestroy(() => observer.disconnect());
     });

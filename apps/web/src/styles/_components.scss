@@ -336,7 +336,7 @@ select:is(.input, .select) {
   position: absolute;
   top: 4px;
   left: 3.6px;
-  width: 11px;
+  width: 10px;
   height: 6px;
   border: solid var(--on-accent);
   border-width: 0 0 2.2px 2.2px;
@@ -367,7 +367,7 @@ select:is(.input, .select) {
   border-radius: var(--radius-pill);
   background: var(--surface-4);
   cursor: pointer;
-  transition: background-color var(--motion-fast);
+  transition: background-color var(--motion-slow);
 }
 
 :where(input[type='checkbox'][role='switch']:not(.p-toggleswitch-input))::after {
@@ -379,7 +379,7 @@ select:is(.input, .select) {
   height: 24px;
   border-radius: var(--radius-pill);
   background: var(--knob);
-  transition: transform var(--motion) var(--ease);
+  transition: transform var(--motion-glide) var(--ease-glide);
 }
 
 :where(input[type='checkbox'][role='switch']:not(.p-toggleswitch-input):checked) {
@@ -809,6 +809,7 @@ select:is(.input, .select) {
     white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
+    transition: color var(--motion);
 
     &:hover {
       color: var(--text);
@@ -824,7 +825,9 @@ select:is(.input, .select) {
 
 /*
  * The thumb of a switch slides from one choice to the next: it is a single box anchored to the
- * pressed one, so no screen has to measure anything. Without anchors each choice fills itself.
+ * pressed one, so no screen has to measure anything. The edge in front goes ahead of the one behind,
+ * so it stretches on its way and gathers when it arrives. Keep the switch itself in place, the same
+ * element and as wide, in every view it changes. Without anchors each choice fills itself.
  */
 @supports (anchor-scope: all) {
   .segmented {
@@ -845,7 +848,19 @@ select:is(.input, .select) {
         anchor(--segment left);
       border-radius: var(--radius-pill);
       background: var(--thumb);
-      transition: inset var(--motion-slow) var(--ease);
+      transition: inset var(--motion-glide) var(--ease-glide);
+    }
+
+    &:has(> :is([aria-pressed='true'], .active):first-child)::before {
+      transition-duration:
+        var(--motion-glide), var(--motion-glide), var(--motion-glide), var(--motion-slow);
+      transition-property: top, right, bottom, left;
+    }
+
+    &:has(> :is([aria-pressed='true'], .active):last-child)::before {
+      transition-duration:
+        var(--motion-glide), var(--motion-slow), var(--motion-glide), var(--motion-glide);
+      transition-property: top, right, bottom, left;
     }
   }
 }
@@ -1381,7 +1396,7 @@ select:is(.input, .select) {
 .tag-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 20px;
   padding: 0 8px;
   border-radius: var(--radius-pill);
@@ -1396,8 +1411,8 @@ select:is(.input, .select) {
 /* The colour of a label: `class="label-dot label-red"`; without one it is grey. */
 .label-dot {
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--label, var(--label-grey));
 }

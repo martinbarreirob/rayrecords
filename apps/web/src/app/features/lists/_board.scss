@@ -31,13 +31,15 @@
   }
 }
 
-/// A card of a lane takes the tone of a note: one step over the card the lanes are in.
+/// A card of a lane takes the tone of a note: one step over the card the lanes are in. Every card is at
+/// least as tall as one with a title of two lines and its line of details, so a lane reads evenly.
 @mixin lane-card {
   @include surface.on-card;
 
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-height: 96px;
   padding: 12px;
   border-radius: var(--radius-sm);
   background: var(--note);

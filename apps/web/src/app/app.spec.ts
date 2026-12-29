@@ -138,6 +138,27 @@ describe('App', () => {
     expect(updateMe.mock.calls.map(([input]) => input.theme)).toEqual(['dark', 'light']);
   });
 
+  it('fades the page when the user picks a theme, and not when it comes with the account', async () => {
+    const start = vi.fn((change: () => void) => {
+      change();
+      return { ready: Promise.resolve(), finished: Promise.resolve() };
+    });
+    Object.assign(document, { startViewTransition: start });
+    try {
+      const el = await render(true);
+      expect(start).not.toHaveBeenCalled();
+      const dark = [
+        ...el.querySelectorAll<HTMLButtonElement>('app-side-bar .theme-choice button'),
+      ].find((node) => node.textContent?.trim() === 'Oscuro')!;
+      dark.click();
+      expect(start).toHaveBeenCalledOnce();
+      // Already changed when the browser takes the picture of the new look.
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    } finally {
+      Reflect.deleteProperty(document, 'startViewTransition');
+    }
+  });
+
   it('the high contrast switch works with either theme and is saved in the account', async () => {
     TestBed.inject(AuthStore).user.set({
       id: 'a'.repeat(24),

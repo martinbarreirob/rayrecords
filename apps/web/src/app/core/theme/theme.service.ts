@@ -3,6 +3,7 @@ import type { ThemePreference, UpdateUser } from '@rayrecords/shared';
 import { ApiClient } from '../api/api-client';
 import { AuthStore } from '../auth/auth.store';
 import { readStored, writeStored } from '../storage';
+import { viewTransition } from '../ui/view-transition';
 
 export type Theme = 'light' | 'dark';
 
@@ -63,11 +64,7 @@ export class ThemeService {
         });
     });
 
-    effect(() => document.documentElement.setAttribute('data-theme', this.resolved()));
-    effect(() => {
-      if (this.contrast()) document.documentElement.setAttribute('data-contrast', 'high');
-      else document.documentElement.removeAttribute('data-contrast');
-    });
+    effect(() => this.paint());
   }
 
   /** Light becomes dark and dark becomes light; the choice is saved. */
@@ -77,13 +74,13 @@ export class ThemeService {
 
   /** Picks a theme (or "system") and saves it in the account when there is a session. */
   set(preference: ThemePreference): void {
-    this.apply(preference);
+    this.crossfade(() => this.apply(preference));
     if (this.auth.user()?.theme !== preference) this.save({ theme: preference });
   }
 
   /** Turns high contrast on or off and saves it in the account when there is a session. */
   setContrast(on: boolean): void {
-    this.applyContrast(on);
+    this.crossfade(() => this.applyContrast(on));
     if (this.auth.user()?.contrast !== on) this.save({ contrast: on });
   }
 
@@ -99,6 +96,25 @@ export class ThemeService {
         next: (saved) => this.auth.user.set(saved),
         error: () => undefined,
       });
+  }
+
+  /** Writes the theme and the contrast on <html>. */
+  private paint(): void {
+    const html = document.documentElement;
+    html.setAttribute('data-theme', this.resolved());
+    if (this.contrast()) html.setAttribute('data-contrast', 'high');
+    else html.removeAttribute('data-contrast');
+  }
+
+  /**
+   * A change the user makes fades from one look to the other. The theme that comes with the account
+   * changes at once.
+   */
+  private crossfade(change: () => void): void {
+    viewTransition(() => {
+      change();
+      this.paint();
+    });
   }
 
   private apply(preference: ThemePreference): void {

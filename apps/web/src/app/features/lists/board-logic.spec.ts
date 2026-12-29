@@ -16,6 +16,7 @@ import {
   stepRequest,
   summaryText,
   todayLocal,
+  touchedOn,
 } from './board-logic';
 
 const columns: BoardColumn[] = [
@@ -175,6 +176,26 @@ describe('board-logic: dates and summary', () => {
     expect(shortDate('2026-11-12')).toBe('12 nov');
     expect(shortDate('2026-01-03T23:30:00.000Z')).toBe('3 ene');
     expect(shortDate('basura')).toBe('basura');
+  });
+
+  it('says when a card was last touched, and when it was done only if that was another day', () => {
+    const today = '2026-12-29';
+    const createdAt = '2026-12-10T15:05:00.000Z';
+    expect(touchedOn({ createdAt, updatedAt: createdAt }, today)).toEqual({
+      date: '10 dic',
+      tip: 'Creada el 10 dic 2026, 16:05',
+      done: null,
+    });
+    // Past midnight in Spain, still the day before in UTC.
+    const updatedAt = '2026-12-28T23:30:00.000Z';
+    expect(touchedOn({ createdAt, updatedAt }, today)).toMatchObject({
+      date: '29 dic',
+      tip: 'Editada el 29 dic 2026, 00:30',
+    });
+    expect(touchedOn({ createdAt, updatedAt, doneAt: updatedAt }, today)?.done).toBeNull();
+    expect(touchedOn({ createdAt, updatedAt, doneAt: createdAt }, today)?.done).toBe('10 dic');
+    expect(touchedOn({ createdAt, updatedAt }, '2027-01-02')?.date).toBe('29 dic 2026');
+    expect(touchedOn(draftCard('l1'), today)).toBeNull();
   });
 
   it('gives today in local time', () => {

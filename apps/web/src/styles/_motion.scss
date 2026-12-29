@@ -39,6 +39,108 @@
   }
 }
 
+/* A press during one still reaches the page under it. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* The whole page, when the theme changes (`ThemeService`). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease);
+}
+
+/*
+ * The agenda of the appointments, alone: the rest of the page stays live. A day opens from its column
+ * of the week and folds back into it (the page sets the edges of that column); another day or week
+ * comes in from the side it is on.
+ */
+@keyframes agenda-open {
+  from {
+    clip-path: inset(0 var(--column-right, 0) 0 var(--column-left, 0) round var(--radius-lg));
+    opacity: 0.4;
+  }
+
+  to {
+    clip-path: inset(0 0 0 0 round var(--radius-lg));
+  }
+}
+
+@keyframes agenda-leave {
+  to {
+    opacity: 0;
+    transform: translateX(var(--to-x));
+  }
+}
+
+[data-moves^='agenda'] {
+  .agenda {
+    view-transition-name: agenda;
+  }
+
+  &::view-transition-old(root) {
+    display: none;
+  }
+
+  &::view-transition-new(root) {
+    animation: none;
+  }
+
+  &::view-transition-old(agenda),
+  &::view-transition-new(agenda) {
+    animation: var(--motion-glide) var(--ease-glide) both;
+    mix-blend-mode: normal;
+  }
+}
+
+[data-moves='agenda-day'] {
+  /* The week stays whole under the day that covers it: the hours at the side never blink. */
+  &::view-transition-old(agenda) {
+    animation-name: none;
+  }
+
+  &::view-transition-new(agenda) {
+    animation-name: agenda-open;
+  }
+}
+
+[data-moves='agenda-week'] {
+  &::view-transition-old(agenda) {
+    z-index: 1;
+    animation-name: agenda-open, fade-out;
+    animation-direction: reverse, normal;
+    /* Backwards, so the curve too. */
+    animation-timing-function: cubic-bezier(1, 0, 0.68, 0.28), ease-in;
+  }
+
+  &::view-transition-new(agenda) {
+    animation-name: none;
+  }
+}
+
+[data-moves='agenda-next'],
+[data-moves='agenda-previous'] {
+  &::view-transition-old(agenda) {
+    animation-name: agenda-leave;
+  }
+
+  &::view-transition-new(agenda) {
+    animation-name: rise-in;
+    --from-y: 0;
+  }
+}
+
+[data-moves='agenda-next'] {
+  --from-x: 32px;
+  --to-x: -32px;
+}
+
+[data-moves='agenda-previous'] {
+  --from-x: -32px;
+  --to-x: 32px;
+}
+
 /* What is waiting for its data. */
 @keyframes pulse {
   to {

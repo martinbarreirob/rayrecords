@@ -329,13 +329,6 @@ $lane-gap: 6px;
   .count {
     margin-inline-start: auto;
   }
-
-  // A narrow lane: the name is what tells it apart.
-  @container (width < 130px) {
-    app-status-icon {
-      display: none;
-    }
-  }
 }
 
 // A card in a sunken lane: the tone of a note, one step over the card the lanes are in.

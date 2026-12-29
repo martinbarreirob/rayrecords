@@ -191,3 +191,8 @@ legend {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A screen with a bar floating at its foot (the agenda on a phone): the notices go over it. */
+:root:has(.float-bar) {
+  --float-bar: 68px;
+}

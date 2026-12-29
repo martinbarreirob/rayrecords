@@ -35,6 +35,11 @@
  */
 .grid-card {
   --week-head: 32px;
+  /* The plate of the selected day in its cell, and the entries in the plate: one curve in the other. */
+  --plate-inset: 4px;
+  --plate-radius: 18px;
+  --chip-inset: calc(2 * var(--plate-inset));
+  --chip-radius: calc(var(--plate-radius) - var(--plate-inset));
 
   position: relative;
   isolation: isolate;
@@ -101,8 +106,7 @@
  * selected cell), under what they hold. It only animates after its first placement.
  */
 .cursor {
-  --inset: 4px;
-  --corner: calc(var(--radius-container) - var(--inset));
+  --corner: calc(var(--radius-container) - var(--plate-inset));
 
   position: absolute;
   top: 0;
@@ -113,8 +117,8 @@
   &::before {
     content: '';
     position: absolute;
-    inset: var(--inset);
-    border-radius: 18px;
+    inset: var(--plate-inset);
+    border-radius: var(--plate-radius);
     background: var(--accent-soft);
   }
 
@@ -161,8 +165,8 @@
 }
 
 .day:focus-visible::after {
-  inset: 4px;
-  border-radius: 18px;
+  inset: var(--plate-inset);
+  border-radius: var(--plate-radius);
   outline: 2px solid var(--accent-text);
   outline-offset: -2px;
 }
@@ -225,15 +229,16 @@ td.today .num {
 
 /*
  * The first entry of the day in a pill at the foot of the cell and, next to it, how many more there
- * are. They sit over the cell, so they do not count for its height: a short window shrinks the weeks
+ * are. They keep the same distance to the three sides of the plate of the selected day and their
+ * corners follow its curve. They sit over the cell, so they do not count for its height: a short window shrinks the weeks
  * instead of pushing the page down, and the day panel lists everything. The cell is the click
  * target: they let clicks through to it, and keep their tooltips.
  */
 .chips {
   position: absolute;
-  right: 6px;
-  bottom: 6px;
-  left: 6px;
+  right: var(--chip-inset);
+  bottom: var(--chip-inset);
+  left: var(--chip-inset);
   z-index: 1;
   display: flex;
   gap: var(--space-1);
@@ -249,8 +254,8 @@ td.today .num {
   flex: none;
   align-items: center;
   height: 28px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  border-radius: var(--chip-radius);
   background: var(--surface-2);
   font-size: var(--text-xs);
   pointer-events: auto;

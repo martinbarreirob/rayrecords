@@ -14,7 +14,8 @@ import { NoteBoardStore } from './note-board.store';
     :host {
       display: grid;
       gap: var(--space-1);
-      line-height: 22px;
+      font-size: var(--text-md);
+      line-height: 24px;
     }
 
     .title,
@@ -26,8 +27,8 @@ import { NoteBoardStore } from './note-board.store';
     .list,
     .caption {
       color: var(--muted);
-      font-size: var(--text-sm);
-      line-height: 18px;
+      font-size: 14px;
+      line-height: 20px;
     }
 
     .rest {
