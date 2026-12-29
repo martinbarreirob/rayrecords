@@ -142,8 +142,17 @@ export const ROUTE_ACCESS: Readonly<Record<string, AccessRule>> = {
 
   // Appointments. Each screen keeps its part of the settings: the handler checks which one is
   // changed.
-  '/appointments': ['appointments.agenda'],
-  '/appointments/settings': ['appointments.agenda', 'appointments.services', 'appointments.page'],
+  '/appointments': {
+    // «Personal» looks at who has appointments on the days somebody is away.
+    read: ['appointments.agenda', 'appointments.staff'],
+    write: ['appointments.agenda'],
+  },
+  '/appointments/settings': [
+    'appointments.agenda',
+    'appointments.staff',
+    'appointments.services',
+    'appointments.page',
+  ],
   '/appointments/clients': ['appointments.clients'],
   '/appointments/close-days': ['appointments.agenda'],
   '/appointments/page': ['appointments.page'],
@@ -249,4 +258,20 @@ export function assertAccess(
     return;
   }
   if (!hasSection(user, ...access)) throw serviceForbidden();
+}
+
+/** What says who an account is and how to enter it: its details, its sessions and its business. */
+const DEMO_LOCKED = new Set(['account', 'business']);
+
+/**
+ * Strangers use a demo account, and the next one has to find it as it was: its data can be changed,
+ * the account itself cannot.
+ */
+export function assertDemoAllows(method: string, routeUrl: string): void {
+  if (READ_METHODS.has(method.toUpperCase()) || !DEMO_LOCKED.has(routeSegment(routeUrl))) return;
+  throw new ApiError(
+    403,
+    'demo_locked',
+    'En una cuenta de demostración no se pueden cambiar los datos de la cuenta',
+  );
 }

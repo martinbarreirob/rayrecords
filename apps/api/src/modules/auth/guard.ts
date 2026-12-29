@@ -5,7 +5,7 @@ import { ApiError } from '../../http/errors';
 import { isOriginAllowed } from '../../http/origin';
 import { runWithData } from '../../db/scope';
 import { auditParty, recordAudit } from '../audit/audit';
-import { READ_METHODS, assertAccess } from './access';
+import { READ_METHODS, assertAccess, assertDemoAllows } from './access';
 import {
   assertImpersonationAllows,
   endImpersonation,
@@ -179,6 +179,9 @@ export function registerAuthGuard(
         request.routeOptions.url ?? request.url,
         request.impersonation,
       );
+    }
+    if (request.userDoc!.demo) {
+      assertDemoAllows(request.method, request.routeOptions.url ?? request.url);
     }
     if (config.access !== undefined) assertAccess(user, config.access);
   });
