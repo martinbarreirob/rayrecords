@@ -128,7 +128,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
     }
   });
 
-  it('marks only health, login, the password links and the booking pages as public', async () => {
+  it('marks only health, login, the links and the booking pages as public', async () => {
     const publicRoutes: string[] = [];
     for (const route of harness.app.routeAccess) {
       if (route.method === 'HEAD') continue;
@@ -146,6 +146,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
       'GET /api/book/:slug/privacy',
       'GET /api/book/:slug/times',
       'GET /api/health',
+      'POST /api/auth/demo-link/:token',
       'POST /api/auth/login',
       'POST /api/auth/password-reset-request',
       'POST /api/auth/password-token/:token',

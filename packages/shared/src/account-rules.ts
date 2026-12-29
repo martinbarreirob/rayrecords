@@ -76,3 +76,7 @@ export const SESSION_VIEW_HEADER = 'x-session-view';
 export function sessionView(user: { id: string; impersonation?: { by: { id: string } } }): string {
   return user.impersonation ? `${user.id} as-viewed-by ${user.impersonation.by.id}` : user.id;
 }
+
+/** A demo link: how many days it waits to be opened, and the minutes it gives from then on. */
+export const DEMO_LINK_DAYS = 7;
+export const DEMO_SESSION_MINUTES = 20;

@@ -22,6 +22,7 @@ import type {
   ManufacturerDoc,
   NoteCardDoc,
   NoteGroupDoc,
+  DemoLinkDoc,
   PasswordTokenDoc,
   ProductDoc,
   PurchaseDoc,
@@ -71,6 +72,8 @@ export function getCollections(db: Db, prefix = '') {
     sessions: db.collection<SessionDoc>('sessions'),
     credentials: db.collection<CredentialDoc>('credentials'),
     passwordTokens: db.collection<PasswordTokenDoc>('password_tokens'),
+    // Not `demo_*`, which is the data of the demo account.
+    demoLinks: db.collection<DemoLinkDoc>('access_links'),
     bookingPages: db.collection<BookingPageDoc>('booking_pages'),
     auditEvents: db.collection<AuditEventDoc>('audit_events'),
   };

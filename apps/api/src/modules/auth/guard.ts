@@ -14,6 +14,7 @@ import {
   viewedUser,
   type ActiveImpersonation,
 } from './impersonation';
+import { opensWithLink } from './demo-links';
 import { SESSION_COOKIE, resolveSession } from './sessions';
 import { toUser } from './users';
 
@@ -110,7 +111,15 @@ export function registerAuthGuard(
       : [null, null];
     // Disabling an account closes its sessions; checking the status too covers a session that
     // raced with it.
-    if (!resolved || !own || !token || own.status === 'disabled') {
+    // A session of a demo link is only for a demo account.
+    const guest = resolved?.session.guest ? resolved.session : null;
+    if (
+      !resolved ||
+      !own ||
+      !token ||
+      own.status === 'disabled' ||
+      (guest && !opensWithLink(own))
+    ) {
       throw new ApiError(401, 'unauthorized', 'Sesión no válida o caducada');
     }
 
@@ -151,6 +160,7 @@ export function registerAuthGuard(
       ...(impersonation ? viewedUser(impersonation) : toUser(user)),
       sessionId: resolved.session._id,
       ...(user.dataPrefix !== undefined && { dataPrefix: user.dataPrefix }),
+      ...(guest && { demoEndsAt: guest.expiresAt.toISOString() }),
     };
     // Whose app this answer belongs to, so a page showing another one opens again (see the header).
     reply.header(SESSION_VIEW_HEADER, sessionView(request.user));

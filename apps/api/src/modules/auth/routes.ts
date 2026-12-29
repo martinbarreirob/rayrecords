@@ -14,6 +14,7 @@ import { ApiError } from '../../http/errors';
 import { auditParty, recordAudit } from '../audit/audit';
 import { setSessionCookie } from './guard';
 import { endImpersonation } from './impersonation';
+import { openDemoLink, opensWithLink } from './demo-links';
 import { DUMMY_HASH, verifyPassword } from './password';
 import { registerFailedPassword } from './lockout';
 import { lookUpPasswordToken, type PasswordTokenLookup } from './password-tokens';
@@ -199,7 +200,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         { returnDocument: 'after' },
       );
       if (!doc) throw new ApiError(401, 'unauthorized', 'Sesión no válida o caducada');
-      return toUser(doc);
+      return { ...toUser(doc), ...(user.demoEndsAt && { demoEndsAt: user.demoEndsAt }) };
     },
   );
 
@@ -238,6 +239,38 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         request.log.error({ err: error }, 'Could not store the password reset request');
       }
       return reply;
+    },
+  );
+
+  /**
+   * Opens a demo account with a link of an admin, without a password. The session closes 20 minutes
+   * after the link was first opened, whatever is done in it; opened again meanwhile (another device),
+   * the link enters until that same moment. Public.
+   */
+  app.post(
+    '/auth/demo-link/:token',
+    {
+      config: { public: true, rateLimit: PASSWORD_TOKEN_RATE_LIMIT },
+      schema: { params: TokenParams, response: { 200: UserSchema } },
+    },
+    async (request, reply) => {
+      const now = new Date();
+      const link = await openDemoLink(c, request.params.token, now);
+      const user = link && (await c.users.findOne({ _id: link.userId }));
+      if (!user || !opensWithLink(user)) {
+        throw new ApiError(410, 'demo_ended', 'Este enlace ya no sirve: pide otro, por favor');
+      }
+      // The browser keeps one session: the one it had would be left open with nobody in it.
+      const previous = request.cookies[SESSION_COOKIE];
+      const [{ token, expiresAt }] = await Promise.all([
+        createSession(c, user._id, request.headers['user-agent'], now, link.expiresAt),
+        c.users.updateOne({ _id: user._id }, { $set: { lastLoginAt: now } }),
+        previous && deleteSession(c, previous),
+      ]);
+      setSessionCookie(reply, token, expiresAt, request.protocol === 'https');
+      // No actor: whoever has the link opens it.
+      await recordAudit(c, { action: 'demo.link_opened', target: auditParty(user) }, request);
+      return { ...toUser(user), demoEndsAt: expiresAt.toISOString() };
     },
   );
 

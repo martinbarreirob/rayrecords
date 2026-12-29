@@ -22,6 +22,7 @@ export const SUMMARY_PROJECTION = {
   lockedUntil: 1,
   mustChangePassword: 1,
   passwordResetRequestedAt: 1,
+  demo: 1,
 } as const;
 
 export function accountState(doc: Pick<UserDoc, 'role' | 'status'>): AccountState {
@@ -57,6 +58,7 @@ export function toAdminSummary(
       statusOf(doc) === 'active' && {
         passwordResetRequestedAt: doc.passwordResetRequestedAt.toISOString(),
       }),
+    ...(doc.demo && { demo: true }),
   };
 }
 

@@ -162,6 +162,8 @@ export const AdminUserSummarySchema = z.object({
   mustChangePassword: z.boolean(),
   /** The user asked for a reset from the login and no admin or new password has resolved it yet. */
   passwordResetRequestedAt: IsoDateTime.optional(),
+  /** An account to show the app with: an admin can make links that open it without a password. */
+  demo: z.boolean().optional(),
 });
 export type AdminUserSummary = z.infer<typeof AdminUserSummarySchema>;
 

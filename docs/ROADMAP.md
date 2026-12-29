@@ -286,6 +286,7 @@ Full contract in [DESIGN.md](DESIGN.md).
 - [x] Lighter: dialogs load when they are needed, Ventas draws the cards in steps, one set of motion times and keyframes for the whole app.
 - [x] Citas, second version: each day of the agenda carries its hours (the screen Horario is gone), services as cards with a colour, and the public page with its rules and a live preview. See [APPOINTMENTS.md](APPOINTMENTS.md).
 - [x] Citas for one person or for a team, chosen in «Usuarios»: people with their hours and services, the agenda by columns and by hours, and a phone version around the day. See [One person or a team](APPOINTMENTS.md#one-person-or-a-team).
+- [x] A demo account per service, and links an admin gives to try one for 20 minutes without a password. See [Demo links](ADMIN.md#demo-links).
 
 ## Phase 7 — Production rollout and operations
 

@@ -49,9 +49,9 @@ export async function createPasswordToken(
  * The link to send: on the origin the admin is using (already checked against the host by the
  * guard), so it opens the same installation whatever its address.
  */
-export function passwordLinkUrl(request: FastifyRequest, token: string): string {
+export function linkUrl(request: FastifyRequest, token: string, path = PASSWORD_LINK_PATH): string {
   const origin = request.headers.origin ?? `${request.protocol}://${request.host}`;
-  return `${origin}${PASSWORD_LINK_PATH}?token=${encodeURIComponent(token)}`;
+  return `${origin}${path}?token=${encodeURIComponent(token)}`;
 }
 
 export type PasswordTokenLookup =

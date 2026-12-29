@@ -23,6 +23,7 @@ import { Icon } from '../../core/ui/icon';
 
     .row {
       display: flex;
+      flex-wrap: nowrap;
       gap: var(--space-2);
     }
 

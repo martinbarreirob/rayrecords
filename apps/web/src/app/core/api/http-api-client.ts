@@ -90,6 +90,7 @@ import type {
   AuditPage,
   ChangePasswordInput,
   PasswordResetRequestInfo,
+  PasswordLink,
   PasswordTokenInfo,
   SessionInfo,
   SessionsClosed,
@@ -641,6 +642,10 @@ export class HttpApiClient extends ApiClient {
       .pipe(map(() => undefined));
   }
 
+  override openDemoLink(token: string): Observable<User> {
+    return this.http.post<User>(`/api/auth/demo-link/${encodeURIComponent(token)}`, {});
+  }
+
   override requestPasswordReset(username: string): Observable<void> {
     return this.http
       .post<null>('/api/auth/password-reset-request', { username })
@@ -679,6 +684,10 @@ export class HttpApiClient extends ApiClient {
 
   override resetLink(id: string): Observable<AdminResetLinkResponse> {
     return this.http.post<AdminResetLinkResponse>(`/api/admin/users/${id}/reset-link`, {});
+  }
+
+  override createDemoLink(id: string): Observable<PasswordLink> {
+    return this.http.post<PasswordLink>(`/api/admin/users/${id}/demo-link`, {});
   }
 
   override setTemporaryPassword(id: string, password: string): Observable<AdminUserDetail> {

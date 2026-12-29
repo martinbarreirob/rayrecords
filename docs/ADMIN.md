@@ -152,6 +152,25 @@ use it), closes every session of the user and does **not** sign in: the user log
 with the new password. Unknown tokens answer 404, used or expired ones 410 with their own code, so
 the page can say which. The link's host comes from the request's `Origin` (or protocol and host).
 
+### Demo links
+
+An admin can give somebody a way into a demo account (`demo: true`, see
+[DEVELOPMENT.md](DEVELOPMENT.md)) without a password: «Crear enlace de acceso», in the header of its
+user page. `/demostracion?token=…` signs in by itself; only somebody with an account open in that
+browser is asked first.
+
+- **20 minutes, counted once.** They start when the link is first opened. Opened again meanwhile, on
+  another device or after leaving, it enters until that same moment; later it answers 410. The session
+  (`guest`) ends at that date and is never renewed, whatever is done in it.
+- Unopened, a link waits 7 days. Each one is for somebody, so a new one does not void the others;
+  «Cerrar todas sus sesiones» in Seguridad voids them all.
+- A visitor can change the data, which everybody who enters that account shares, but not the account
+  (403 `demo_locked`). `create-demo` puts the data back.
+- A strip on top says how long is left. When the time is up the page is the same one, without a link:
+  it says goodbye.
+- Only the sha256 of the token is stored (`access_links`), and the audit log keeps who made each link
+  and when it was opened.
+
 ### Forgotten passwords
 
 There is no mail delivery, so the login's «¿Has olvidado la contraseña?» asks an admin instead:

@@ -1,6 +1,12 @@
 @if (shellUser()?.impersonation) {
   <app-impersonation-bar />
 }
+@if (shellUser()?.demoEndsAt) {
+  <!-- Loaded apart: only a visitor needs it. -->
+  @defer {
+    <app-demo-bar />
+  }
+}
 
 <div class="shell">
   @if (shellUser()) {

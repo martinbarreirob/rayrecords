@@ -4,6 +4,7 @@ import { NavigationEnd, RoutesRecognized, Router, RouterLink, RouterOutlet } fro
 import { filter, map } from 'rxjs';
 import { ApiClient } from './core/api/api-client';
 import { AuthStore } from './core/auth/auth.store';
+import { DemoBar } from './core/auth/demo-bar';
 import { ImpersonationBar } from './core/auth/impersonation-bar';
 import { SessionSync } from './core/auth/session-sync';
 import { BusinessStore } from './core/business/business.store';
@@ -61,6 +62,7 @@ export function resetRequestsNotice(
 @Component({
   selector: 'app-root',
   imports: [
+    DemoBar,
     ImpersonationBar,
     RouterOutlet,
     RouterLink,

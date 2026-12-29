@@ -13,68 +13,9 @@ import { AuthStore } from './auth.store';
   selector: 'app-impersonation-bar',
   imports: [Icon],
   styles: `
-    @use '../ui/breakpoints' as bp;
+    @use './strip';
 
-    :host {
-      display: block;
-      flex: none;
-      background: var(--warning-soft);
-      color: var(--text);
-    }
-
-    .inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1) var(--space-3);
-      padding: 6px 20px;
-      font-size: var(--text-sm);
-    }
-
-    .text {
-      display: inline-flex;
-      flex: 1 1 auto;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1) var(--space-2);
-      min-width: 0;
-    }
-
-    .text app-icon {
-      color: var(--warning);
-    }
-
-    strong {
-      overflow-wrap: anywhere;
-    }
-
-    .muted {
-      color: var(--muted);
-    }
-
-    /* The template drops the space between elements. */
-    .handle {
-      margin-left: var(--space-1);
-    }
-
-    .badge {
-      white-space: nowrap;
-    }
-
-    .back {
-      flex: none;
-    }
-
-    @include bp.below(tablet) {
-      .inner {
-        padding: var(--space-2) var(--space-3);
-      }
-
-      .back {
-        flex: 1 1 auto;
-        min-height: var(--touch-target);
-      }
-    }
+    @include strip.strip;
   `,
   template: `
     @if (auth.impersonation(); as view) {

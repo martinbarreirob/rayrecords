@@ -18,9 +18,11 @@ export async function createSession(
   userId: ObjectId,
   userAgent: string | undefined,
   now = new Date(),
+  /** When a session of a demo link ends; without it, it is a normal one, which slides. */
+  guestUntil?: Date,
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = randomBytes(32).toString('base64url');
-  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+  const expiresAt = guestUntil ?? new Date(now.getTime() + SESSION_TTL_MS);
   await c.sessions.insertOne({
     _id: hashToken(token),
     userId,
@@ -28,6 +30,7 @@ export async function createSession(
     lastSeenAt: now,
     expiresAt,
     ...(userAgent ? { userAgent: userAgent.slice(0, 200) } : {}),
+    ...(guestUntil && { guest: true }),
   });
   return { token, expiresAt };
 }
@@ -47,7 +50,9 @@ export async function resolveSession(
   const session = await c.sessions.findOne({ _id: hashToken(token) });
   if (!session || session.expiresAt <= now) return null;
 
-  if (now.getTime() - session.lastSeenAt.getTime() < RENEW_AFTER_MS) return { session };
+  if (session.guest || now.getTime() - session.lastSeenAt.getTime() < RENEW_AFTER_MS) {
+    return { session };
+  }
   const renewedUntil = new Date(now.getTime() + SESSION_TTL_MS);
   await c.sessions.updateOne(
     { _id: session._id },

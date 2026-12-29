@@ -45,13 +45,13 @@ export interface StatusBadge {
 
 type UserState = Pick<
   AdminUserSummary,
-  'status' | 'locked' | 'mustChangePassword' | 'passwordResetRequestedAt'
+  'status' | 'locked' | 'mustChangePassword' | 'passwordResetRequestedAt' | 'demo'
 >;
 
 /**
  * The badges of a user's state, the most important first: disabled, locked by failed logins,
  * waiting for a password change; «Activo» when none applies. A pending «forgot password» request
- * from the login is added after them.
+ * from the login is added after them, and whether it is a demo account.
  */
 export function statusBadges(user: UserState): StatusBadge[] {
   const badges: StatusBadge[] = [];
@@ -60,6 +60,7 @@ export function statusBadges(user: UserState): StatusBadge[] {
   if (user.mustChangePassword) badges.push({ label: 'Debe cambiar contraseña', tone: 'neutral' });
   if (!badges.length) badges.push({ label: 'Activo', tone: 'success' });
   if (user.passwordResetRequestedAt) badges.push({ label: 'Pide contraseña', tone: 'warning' });
+  if (user.demo) badges.push({ label: 'Demostración', tone: 'neutral' });
   return badges;
 }
 

@@ -26,6 +26,7 @@ const RESERVED: ReadonlySet<string> = new Set([
   'calendario',
   'citas',
   'cuenta',
+  'demostracion',
   'gastos',
   'gestion',
   'icons',

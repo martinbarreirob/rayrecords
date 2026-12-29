@@ -77,6 +77,12 @@ describe('UserPage', () => {
           user: { ...user, passwordResetRequestedAt: undefined },
         }),
       ),
+      createDemoLink: vi.fn(() =>
+        of({
+          url: 'https://rr.local/demostracion?token=abc',
+          expiresAt: '2026-12-17T10:00:00.000Z',
+        }),
+      ),
       setTemporaryPassword: vi.fn(() =>
         of({ ...user, mustChangePassword: true, activeSessions: 0 }),
       ),
@@ -450,6 +456,18 @@ describe('UserPage', () => {
     expect(el(fixture).querySelector<HTMLInputElement>('#user-reset-link')?.value).toBe(
       'https://rr.local/restablecer?token=xyz',
     );
+  });
+
+  it('a demo account gives a link to enter without a password instead', async () => {
+    const { fixture, api } = await setup(detail({ demo: true }));
+    expect(el(fixture).querySelector('.head-reset')).toBeNull();
+    expect(el(fixture).querySelector('.badges')?.textContent).toContain('Demostración');
+    click(fixture, 'app-demo-link-action .create');
+    expect(api.createDemoLink).toHaveBeenCalledWith(ANA_ID);
+    expect(document.querySelector<HTMLInputElement>('#demo-link')?.value).toBe(
+      'https://rr.local/demostracion?token=abc',
+    );
+    fixture.destroy();
   });
 
   it('the header shortcut works from Seguridad too, and opening the tab again creates nothing', async () => {

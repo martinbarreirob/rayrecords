@@ -376,6 +376,8 @@ export interface SessionDoc {
   /** TTL index: Mongo deletes the session once this date has passed. */
   expiresAt: Date;
   userAgent?: string;
+  /** Opened with a demo link: it ends at `expiresAt`, which is never put off. */
+  guest?: boolean;
   /**
    * An admin (the session's own user) viewing the app as `userId`: while it lasts the guard answers
    * every request as that user. It ends by hand, at its own `expiresAt`, or when the target can no
@@ -402,6 +404,21 @@ export interface PasswordTokenDoc {
   createdBy?: ObjectId;
   createdAt: Date;
   usedAt?: Date;
+}
+
+/**
+ * A link that opens a demo account without a password (shared, unprefixed). `_id` is the sha256 of
+ * the token in it, as in `PasswordTokenDoc`.
+ */
+export interface DemoLinkDoc {
+  _id: string;
+  userId: ObjectId;
+  createdBy: ObjectId;
+  createdAt: Date;
+  /** The first time it was opened. From then on `expiresAt` is the end of the visit. */
+  openedAt?: Date;
+  /** TTL index: Mongo deletes the link once this date has passed. */
+  expiresAt: Date;
 }
 
 /** What happened to the accounts (shared, unprefixed, kept a year). Never holds secrets. */

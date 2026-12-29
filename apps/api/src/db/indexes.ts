@@ -189,6 +189,11 @@ export async function ensureIndexes(c: Collections): Promise<void> {
       { key: { userId: 1 }, name: 'user' }, // a new link voids the earlier ones of the user
     ]),
 
+    c.demoLinks.createIndexes([
+      { key: { expiresAt: 1 }, expireAfterSeconds: 0, name: 'expires_ttl' },
+      { key: { userId: 1 }, name: 'user' }, // they go with the account and with its sessions
+    ]),
+
     c.auditEvents.createIndexes([
       // TTL: an event disappears a year after `at`.
       { key: { at: -1 }, expireAfterSeconds: AUDIT_RETENTION_SECONDS, name: 'at_ttl' },

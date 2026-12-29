@@ -58,6 +58,8 @@ export const UserSchema = z.object({
   email: z.string().optional(),
   /** Present while an admin views the app as this user (the session is the admin's). */
   impersonation: ImpersonationSchema.optional(),
+  /** Present in a session opened with a demo link: when it closes. It is never made longer. */
+  demoEndsAt: IsoDateTime.optional(),
 });
 export type User = z.infer<typeof UserSchema>;
 

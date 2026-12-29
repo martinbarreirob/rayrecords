@@ -12,6 +12,7 @@ import {
   AuditPageSchema,
   AuditQuerySchema,
   ObjectIdString,
+  PasswordLinkSchema,
   PasswordResetRequestInfoSchema,
   AdminSessionsClosedSchema,
   IMPERSONATION_MINUTES,
@@ -34,9 +35,10 @@ import { ApiError } from '../../http/errors';
 import { dayRange, isDuplicateKey } from '../../http/mongo';
 import { rethrowEmailTaken, fieldChanges } from '../account/profile';
 import { auditParty, recordAudit, recordAudits, type AuditEntry } from '../audit/audit';
+import { DEMO_LINK_PATH, createDemoLink, opensWithLink } from '../auth/demo-links';
 import { hashPassword } from '../auth/password';
 import { startImpersonation, viewedUser } from '../auth/impersonation';
-import { createPasswordToken, passwordLinkUrl } from '../auth/password-tokens';
+import { createPasswordToken, linkUrl } from '../auth/password-tokens';
 import {
   accessChange,
   assertPasswordAcceptable,
@@ -289,7 +291,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       let invite: { url: string; expiresAt: string } | undefined;
       if (access.mode === 'invite') {
         const { token, expiresAt } = await createPasswordToken(c, doc._id, 'invite', actorId);
-        invite = { url: passwordLinkUrl(request, token), expiresAt: expiresAt.toISOString() };
+        invite = { url: linkUrl(request, token), expiresAt: expiresAt.toISOString() };
         events.push({ action: 'password.link_created', target, details: { purpose: 'invite' } });
       }
       const [user] = await Promise.all([detail(doc), recordAudits(c, events, request)]);
@@ -440,6 +442,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         c.users.deleteOne({ _id: doc._id }),
         c.sessions.deleteMany({ userId: doc._id }),
         c.passwordTokens.deleteMany({ userId: doc._id }),
+        c.demoLinks.deleteMany({ userId: doc._id }),
         c.bookingPages.deleteMany({ userId: doc._id }),
       ]);
       const dropped = await dropUserData(app.db.db, doc.dataPrefix);
@@ -501,7 +504,34 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
           request,
         ),
       ]);
-      return { url: passwordLinkUrl(request, token), expiresAt: expiresAt.toISOString(), user };
+      return { url: linkUrl(request, token), expiresAt: expiresAt.toISOString(), user };
+    },
+  );
+
+  /**
+   * A link that opens a demo account without a password, to give to somebody. It waits a week to be
+   * opened and lets them in for 20 minutes (see `openDemoLink`). Closing the sessions of the account
+   * voids its links too.
+   */
+  app.post(
+    '/admin/users/:id/demo-link',
+    { schema: { params: IdParams, response: { 200: PasswordLinkSchema } } },
+    async (request) => {
+      const doc = await loadUser(request.params.id);
+      if (!opensWithLink(doc)) {
+        throw new ApiError(
+          409,
+          'not_demo',
+          'Solo se puede entrar con un enlace en una cuenta de demostración activa',
+        );
+      }
+      const createdBy = new ObjectId(request.user!.id);
+      const { token, expiresAt } = await createDemoLink(c, doc._id, createdBy);
+      await recordAudit(c, { action: 'demo.link_created', target: auditParty(doc) }, request);
+      return {
+        url: linkUrl(request, token, DEMO_LINK_PATH),
+        expiresAt: expiresAt.toISOString(),
+      };
     },
   );
 
@@ -538,6 +568,8 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { params: IdParams, response: { 200: AdminSessionsClosedSchema } } },
     async (request) => {
       const doc = await loadUser(request.params.id);
+      // The links first: one opened in between would leave a session behind.
+      await c.demoLinks.deleteMany({ userId: doc._id });
       const { deletedCount } = await c.sessions.deleteMany({ userId: doc._id });
       const [user] = await Promise.all([
         detail(doc),

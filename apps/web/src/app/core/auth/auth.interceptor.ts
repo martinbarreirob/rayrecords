@@ -12,7 +12,8 @@ import { AuthStore } from './auth.store';
  * Reacts to the answers that change where the user may be. It only updates who the user is; the
  * shell (`App`) follows the user and moves the screen on view, with its own notice:
  * - 401 (expired or revoked session): the user is forgotten and sent to login. Calls to
- *   `/api/auth/` are excluded: a 401 there is a normal answer.
+ *   `/api/auth/` are excluded: a 401 there is a normal answer. When it was a demo opened with a link,
+ *   its page says that it is over instead.
  * - 403 `password_change_required`: the user is marked; the shell opens the change screen.
  * - 403 `service_forbidden` / `admin_only`: the user is read again (an admin may have taken a
  *   section away); if the screen on view is no longer theirs, the shell goes to the first one that
@@ -44,6 +45,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         checkView(error.headers);
         if (error.status === 401) {
           if (req.url.startsWith('/api/auth/')) return;
+          if (auth.demoEndsAt()) return auth.endDemo();
           auth.clear();
           void router.navigate(['/login'], { queryParams: { volver: router.url } });
           return;

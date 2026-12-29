@@ -22,6 +22,8 @@ export class AuthStore {
   private pending: Observable<User | null> | null = null;
   /** While an admin views the app as this user: who they are, the mode and until when. */
   readonly impersonation = computed(() => this.user()?.impersonation ?? null);
+  /** In a visit opened with a demo link, when it ends. */
+  readonly demoEndsAt = computed(() => this.user()?.demoEndsAt ?? null);
 
   /** Whether the signed-in user may use one of `access` (a section, a service, the administration). */
   can(...access: readonly SectionAccess[]): boolean {
@@ -74,6 +76,10 @@ export class AuthStore {
       map((user) => (this.reopening ? this.user() : user)),
       catchError((error: { status?: number }) => {
         if (error.status === 401) {
+          if (this.demoEndsAt()) {
+            this.endDemo();
+            return of(this.user());
+          }
           this.clear();
           return of(null);
         }
@@ -117,11 +123,27 @@ export class AuthStore {
     return this.api.logout().pipe(
       catchError(() => of(undefined)),
       finalize(() => {
+        const demo = this.demoEndsAt() !== null;
         this.clear();
         this.sync.announce();
-        this.reopenAt('/login');
+        this.reopenAt(demo ? DEMO_ENDED_URL : '/login');
       }),
     );
+  }
+
+  /** Enters a demo account with its link and opens the app from scratch at its first section. */
+  openDemo(token: string): Observable<User> {
+    return this.api.openDemoLink(token).pipe(
+      tap(() => {
+        this.sync.announce();
+        this.reopenAt('/');
+      }),
+    );
+  }
+
+  /** The time of a demo is over: whoever was in it has no login to go to, so they are told. */
+  endDemo(): void {
+    if (!this.reopening) this.reopenAt(DEMO_ENDED_URL);
   }
 
   /**
@@ -181,6 +203,9 @@ export class AuthStore {
     this.user.set(null);
   }
 }
+
+/** The page of the demo links, without one: it says that the demo is over. */
+const DEMO_ENDED_URL = '/demostracion';
 
 /** The admin's page of the user that was on view (or the list, when it is not known). */
 function adminPageOf(target: string | undefined): string {

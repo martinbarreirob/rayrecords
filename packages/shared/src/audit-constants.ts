@@ -25,6 +25,8 @@ export const AUDIT_ACTIONS = [
   'impersonation.start',
   'impersonation.end',
   'impersonation.write',
+  'demo.link_created',
+  'demo.link_opened',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -51,6 +53,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'impersonation.start': 'Vista como usuario iniciada',
   'impersonation.end': 'Vista como usuario terminada',
   'impersonation.write': 'Cambio durante la vista como usuario',
+  'demo.link_created': 'Enlace de demostración creado',
+  'demo.link_opened': 'Enlace de demostración abierto',
 };
 
 /** Page size of `GET /admin/audit` when none is asked for, and the most it gives at once. */

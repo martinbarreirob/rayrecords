@@ -116,6 +116,7 @@ export function publicUser(user: User): User {
     ...(user.displayName !== undefined && { displayName: user.displayName }),
     ...(user.email !== undefined && { email: user.email }),
     ...(user.impersonation && { impersonation: user.impersonation }),
+    ...(user.demoEndsAt !== undefined && { demoEndsAt: user.demoEndsAt }),
   };
 }
 

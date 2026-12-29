@@ -20,6 +20,7 @@ import { formatDateTime } from '../../core/format';
 import { Icon } from '../../core/ui/icon';
 import { ROLE_LABELS, initialsOf, shownName } from '../../core/user-name';
 import { UserAccessTab } from './user-access-tab';
+import { DemoLinkAction } from './demo-link-action';
 import { ImpersonateAction } from './impersonate-action';
 import { UserActivityTab } from './user-activity-tab';
 import { UserProfileTab } from './user-profile-tab';
@@ -39,6 +40,7 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
   selector: 'app-user-page',
   imports: [
     RouterLink,
+    DemoLinkAction,
     Icon,
     ImpersonateAction,
     UserProfileTab,
@@ -225,15 +227,19 @@ import { USER_TABS, siblingTab, statusBadges, userTabOf, type UserTab } from './
           </p>
         </div>
         <div class="head-actions">
-          <button
-            type="button"
-            class="btn head-reset"
-            [disabled]="self()"
-            (click)="resetFromHeader()"
-          >
-            <app-icon name="link" />
-            Crear enlace para restablecer
-          </button>
+          @if (u.demo) {
+            <app-demo-link-action [user]="u" />
+          } @else {
+            <button
+              type="button"
+              class="btn head-reset"
+              [disabled]="self()"
+              (click)="resetFromHeader()"
+            >
+              <app-icon name="link" />
+              Crear enlace para restablecer
+            </button>
+          }
           <app-impersonate-action [user]="u" />
         </div>
         @if (self()) {

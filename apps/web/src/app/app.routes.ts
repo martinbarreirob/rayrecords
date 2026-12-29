@@ -3,8 +3,8 @@ import { authChildGuard, authGuard, guestGuard, homeGuard } from './core/auth/au
 
 /**
  * One lazy-loaded section per feature module: the initial bundle only holds the shell and each
- * module is downloaded on first visit. Everything except `/login`, `/restablecer` and
- * the booking pages (`/barberia-pepe`) requires a session; `authChildGuard` also checks every address
+ * module is downloaded on first visit. Everything except `/login`, `/restablecer`,
+ * `/demostracion` and the booking pages (`/barberia-pepe`) requires a session; `authChildGuard` also checks every address
  * against the areas (`canVisit`): each section requires its service (the administration, an
  * admin). The root goes to the first section the user may open.
  */
@@ -21,6 +21,12 @@ export const routes: Routes = [
     title: 'Elegir contraseña · RayRecords',
     loadComponent: () =>
       import('./features/auth/reset-password-page').then((m) => m.ResetPasswordPage),
+  },
+  {
+    // Public: the link an admin gives to try a demo account, and where the visit ends.
+    path: 'demostracion',
+    title: 'Demostración · RayRecords',
+    loadComponent: () => import('./features/auth/demo-page').then((m) => m.DemoPage),
   },
   {
     path: '',

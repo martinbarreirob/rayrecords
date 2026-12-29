@@ -127,7 +127,7 @@ export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
           <button
             type="button"
             class="action-row revoke-sessions"
-            [disabled]="security.busy() || self() || user().activeSessions === 0"
+            [disabled]="security.busy() || self() || (user().activeSessions === 0 && !user().demo)"
             (click)="revokeSessions()"
           >
             <app-icon name="logout" />
@@ -397,8 +397,10 @@ export class UserSecurityTab {
   protected revokeSessions(): void {
     this.secure(this.api.revokeUserSessions(this.user().id), ({ closed, user }) => {
       this.changed.emit(user);
+      const sessions =
+        closed === 1 ? 'Se ha cerrado 1 sesión' : `Se han cerrado ${closed} sesiones`;
       this.notices.show(
-        closed === 1 ? 'Se ha cerrado 1 sesión.' : `Se han cerrado ${closed} sesiones.`,
+        user.demo ? `${sessions}. Sus enlaces de acceso ya no sirven.` : `${sessions}.`,
         'check',
       );
     });

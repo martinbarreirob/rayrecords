@@ -90,6 +90,7 @@ import type {
   AuditPage,
   ChangePasswordInput,
   PasswordResetRequestInfo,
+  PasswordLink,
   PasswordTokenInfo,
   SessionInfo,
   SessionsClosed,
@@ -415,6 +416,8 @@ export abstract class ApiClient {
   abstract passwordTokenInfo(token: string): Observable<PasswordTokenInfo>;
   /** Sets the password with the link; it does not sign in. */
   abstract setPasswordWithToken(token: string, password: string): Observable<void>;
+  /** Signs in to a demo account with a link of an admin; 410 when it no longer works. */
+  abstract openDemoLink(token: string): Observable<User>;
   /** «¿Has olvidado la contraseña?»: asks an admin for a link. Same answer whether or not it exists. */
   abstract requestPasswordReset(username: string): Observable<void>;
 
@@ -432,6 +435,8 @@ export abstract class ApiClient {
   abstract unlockUser(id: string): Observable<AdminUserDetail>;
   /** A new reset link (earlier unused ones stop working), with the account as it is now. */
   abstract resetLink(id: string): Observable<AdminResetLinkResponse>;
+  /** A link that opens a demo account without a password. */
+  abstract createDemoLink(id: string): Observable<PasswordLink>;
   /**
    * A temporary password the user must change when signing in; their sessions are closed. Answers
    * the account as it is now.
