@@ -1,7 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import {
   fromMinutes,
-  openingHours,
   toMinutes,
   type Appointment,
   type AppointmentStatus,
@@ -10,12 +9,13 @@ import {
 import { durationLabel } from '../../core/day-labels';
 import { formatCents, telHref } from '../../core/format';
 import { Icon } from '../../core/ui/icon';
-import { dayHoursLabel, dayRows, itemTitle } from './agenda-logic';
+import { dayRows, endTime, itemTitle, type DayAgenda, type DayRow } from './agenda-logic';
 import { AppointmentSettingsStore } from './appointment-settings.store';
 
 /**
  * A day of the agenda on a phone: who is here now, with what can be done, and the list of the day
- * with its free stretches, each with the button to take it. What already went by today is folded.
+ * with its free stretches, each with the button to take it. What already went by today is folded. With
+ * several agendas (a team) it is only the list, each appointment with whose it is.
  */
 @Component({
   selector: 'app-agenda-day',
@@ -84,6 +84,7 @@ import { AppointmentSettingsStore } from './appointment-settings.store';
 
     .row {
       display: flex;
+      flex-wrap: nowrap;
       align-items: center;
       gap: var(--space-3);
       width: 100%;
@@ -254,11 +255,7 @@ import { AppointmentSettingsStore } from './appointment-settings.store';
                   <span class="at">{{ row.item.time }}</span>
                   <span class="body">
                     <strong class="truncate">{{ title(row.item) }}</strong>
-                    <span class="muted">{{
-                      row.item.serviceName
-                        ? row.item.serviceName + ' · ' + duration(row.item.minutes)
-                        : duration(row.item.minutes)
-                    }}</span>
+                    <span class="muted">{{ what(row.item) }}</span>
                   </span>
                   @if (row.item.emailFailed) {
                     <app-icon class="warn" name="alert-circle" title="No se pudo enviar el email" />
@@ -295,8 +292,10 @@ export class AgendaDay {
   protected readonly store = inject(AppointmentSettingsStore);
 
   readonly day = input.required<string>();
-  /** The appointments of the day to show. */
-  readonly items = input.required<readonly Appointment[]>();
+  /** Of whom to show the day. */
+  readonly agendas = input.required<readonly DayAgenda[]>();
+  /** What is said of a day with nothing in it. */
+  readonly hours = input('');
   readonly now = input.required<Now>();
 
   readonly open = output<Appointment>();
@@ -308,11 +307,14 @@ export class AgendaDay {
   protected readonly tel = telHref;
   protected readonly duration = durationLabel;
   protected readonly title = itemTitle;
+  protected readonly end = endTime;
   protected readonly showPast = signal(false);
 
+  private readonly alone = computed(() => this.agendas().length === 1);
+  private readonly items = computed(() => this.agendas().flatMap((a) => a.items));
   private readonly isToday = computed(() => this.day() === this.now().date);
   protected readonly current = computed(() => {
-    if (!this.isToday()) return null;
+    if (!this.isToday() || !this.alone()) return null;
     const { minutes } = this.now();
     return (
       this.items().find((a) => {
@@ -326,18 +328,15 @@ export class AgendaDay {
       }) ?? null
     );
   });
-  private readonly shortest = computed(() => {
-    const minutes = this.store.value().services.map((s) => s.minutes);
-    return minutes.length > 0 ? Math.min(...minutes) : 15;
-  });
-  protected readonly allRows = computed(() =>
+  protected readonly allRows = computed<DayRow[]>(() =>
     dayRows({
       day: this.day(),
-      settings: this.store.value(),
+      // Free is free when it is of somebody: between several people there is always one.
+      ranges: this.alone() ? this.agendas()[0]!.ranges : [],
       items: this.items(),
       now: this.now(),
       // Where not even the shortest service fits there is nothing to offer.
-      least: this.shortest(),
+      least: this.store.least(),
     }).filter((row) => row.kind !== 'item' || row.item.id !== this.current()?.id),
   );
   protected readonly past = computed(() =>
@@ -351,13 +350,14 @@ export class AgendaDay {
     const past = this.past();
     return this.showPast() ? this.allRows() : this.allRows().filter((row) => !past.includes(row));
   });
-  protected readonly hours = computed(() => dayHoursLabel(this.store.value(), this.day()));
   protected readonly openToday = computed(
-    () => this.isToday() && openingHours(this.store.value(), this.day()).length > 0,
+    () => this.isToday() && this.agendas().some((a) => a.ranges.length > 0),
   );
 
-  protected end(item: Appointment): string {
-    return fromMinutes(toMinutes(item.time) + item.minutes);
+  /** «Corte · 30 min», or with whom when there are several. */
+  protected what(item: Appointment): string {
+    const more = this.alone() ? durationLabel(item.minutes) : this.store.nameOf(item);
+    return [item.serviceName, more].filter(Boolean).join(' · ');
   }
 
   protected details(item: Appointment): string {

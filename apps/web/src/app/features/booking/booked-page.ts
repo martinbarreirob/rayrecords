@@ -100,6 +100,10 @@ import { Icon } from '../../core/ui/icon';
                 {{ a.serviceName
                 }}{{ a.priceCents !== undefined ? ' · ' + price(a.priceCents) : '' }}
               </dd>
+              @if (a.staffName) {
+                <dt>Con</dt>
+                <dd>{{ a.staffName }}</dd>
+              }
               <dt>Dónde</dt>
               <dd>{{ a.businessName }}{{ a.address ? ', ' + a.address : '' }}</dd>
               <dt>A nombre de</dt>

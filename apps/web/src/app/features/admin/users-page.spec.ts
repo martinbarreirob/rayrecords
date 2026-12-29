@@ -5,6 +5,7 @@ import {
   type AdminUserDetail,
   type AdminUserSummary,
   expandSections,
+  BASE_SECTIONS,
   SECTION_IDS,
   SERVICE_IDS,
   sectionsOf,
@@ -264,7 +265,7 @@ describe('UsersPage', () => {
     expect(api.createUser).toHaveBeenCalledWith(
       expect.objectContaining({
         role: 'admin',
-        sections: SECTION_IDS,
+        sections: BASE_SECTIONS,
       }),
     );
   });

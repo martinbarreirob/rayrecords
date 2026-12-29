@@ -2,8 +2,8 @@ import type { Routes } from '@angular/router';
 import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 
 /**
- * The appointments area: the agenda, with the hours of each day, the clients, what the business
- * offers, its public page and the exports.
+ * The appointments area: the agenda, with the hours of each day, the clients, the people of a team,
+ * what the business offers, its public page and the exports.
  */
 export const APPOINTMENT_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'agenda' },
@@ -17,6 +17,12 @@ export const APPOINTMENT_ROUTES: Routes = [
     path: 'clientes',
     title: 'Clientes · Citas · RayRecords',
     loadComponent: () => import('./clients-page').then((m) => m.ClientsPage),
+  },
+  {
+    path: 'personal',
+    title: 'Personal · Citas · RayRecords',
+    loadComponent: () => import('./staff-page').then((m) => m.StaffPage),
+    providers: [providePrimeNgTheme()],
   },
   {
     path: 'servicios',

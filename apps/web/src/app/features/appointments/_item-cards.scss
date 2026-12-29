@@ -1,0 +1,204 @@
+@use '../../core/ui/breakpoints' as bp;
+
+// The cards of «Servicios» and «Personal»: each opens to be edited in its place, and the last one
+// adds another. On a phone each is one line, without what is `wide-only`.
+@mixin cards {
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    grid-auto-rows: minmax(204px, auto);
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .entry {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+
+    /* As tall as two: the rest of the row does not grow with it. */
+    &.editing {
+      grid-row: span 2;
+    }
+
+    &.lifted {
+      z-index: 1;
+      opacity: 0.55;
+    }
+
+    > .form {
+      flex: 1 1 auto;
+    }
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .what {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    h2 {
+      font-size: var(--text-lg);
+      font-weight: 600;
+    }
+  }
+
+  /* The whole card opens it; what else can be pressed lies over this. */
+  .open {
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-container);
+    }
+
+    &:focus-visible {
+      outline: 0;
+
+      &::after {
+        outline: 2px solid var(--accent-text);
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  .tools {
+    position: relative;
+    display: flex;
+    align-self: flex-start;
+    margin: -4px -8px 0 0;
+  }
+
+  .bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+
+    input {
+      position: relative;
+    }
+  }
+
+  .short {
+    display: none;
+  }
+
+  .add {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: var(--radius-container);
+    background: color-mix(in srgb, var(--surface) 25%, var(--bg));
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, var(--surface) 45%, var(--bg));
+    }
+
+    span {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-size: 20px;
+    }
+  }
+
+  @include bp.below(tablet) {
+    .cards {
+      grid-auto-rows: auto;
+      gap: var(--space-3);
+    }
+
+    /* One line: the switch goes up next to the name, and the price under it. */
+    .entry:not(.editing) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 14px var(--space-4);
+    }
+
+    .entry.editing {
+      padding: var(--space-4);
+    }
+
+    .top {
+      display: contents;
+    }
+
+    .face {
+      position: absolute;
+      left: var(--space-4);
+    }
+
+    .what {
+      margin-left: 56px;
+    }
+
+    .entry .wide-only,
+    .bottom > span {
+      display: none;
+    }
+
+    .tools {
+      grid-row: 1;
+      grid-column: 3;
+      align-self: center;
+      margin: 0 -8px 0 0;
+    }
+
+    .bottom {
+      grid-row: 1;
+      grid-column: 2;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .short {
+      display: inline;
+    }
+
+    .add {
+      min-height: 64px;
+      grid-auto-flow: column;
+      align-items: center;
+
+      span {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  }
+}

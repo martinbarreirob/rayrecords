@@ -35,6 +35,7 @@ const UI_ICONS = [
   'gift',
   'grip-vertical',
   'help-circle',
+  'id-badge-2',
   'info-circle',
   'file-invoice',
   'layout-grid',

@@ -8,25 +8,26 @@ import {
   isEmail,
   type Appointment,
   type AppointmentService,
+  type AppointmentStaff,
   type AppointmentStatus,
 } from '@rayrecords/shared';
 import { DialogModule } from 'primeng/dialog';
-import type { Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
-import { apiErrorCode, apiErrorMessage } from '../../core/api/errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { durationLabel } from '../../core/day-labels';
 import { formatCents, telHref } from '../../core/format';
 import { DateField } from '../../core/ui/date-field';
 import { Icon } from '../../core/ui/icon';
-import { NoticeService } from '../../core/ui/notice.service';
 import { TimeField } from '../../core/ui/time-field';
-import { clientProblem, whenProblem } from './agenda-logic';
+import { clientProblem, hasProduct, nextStatuses, whenProblem } from './agenda-logic';
+import { injectAppointmentSaver } from './appointment-saver';
 
 /** A new appointment, with whatever is known of it. */
 export interface NewAppointment {
   date: string;
   time: string;
+  /** Who gives it, in a team. */
+  staffId?: string;
   serviceId?: string;
   minutes?: number;
   name?: string;
@@ -41,6 +42,7 @@ interface Fields {
   date: string;
   time: string;
   minutes: number;
+  staffId: string;
   serviceId: string;
   name: string;
   phone: string;
@@ -191,6 +193,25 @@ interface Fields {
                 <option [value]="s.id" [selected]="s.id === fields().serviceId">
                   {{ s.name }} · {{ duration(s.minutes) }}
                 </option>
+              }
+            </select>
+          </label>
+        }
+        @if (people().length > 0) {
+          <label class="field wide">
+            <span>Con quién</span>
+            <select
+              id="appointment-staff"
+              class="select"
+              (change)="patch({ staffId: $any($event.target).value })"
+            >
+              @if (!known()) {
+                <option [value]="fields().staffId" selected>
+                  {{ item()?.staffName ?? 'Elige quién' }}
+                </option>
+              }
+              @for (p of people(); track p.id) {
+                <option [value]="p.id" [selected]="p.id === fields().staffId">{{ p.name }}</option>
               }
             </select>
           </label>
@@ -358,11 +379,12 @@ interface Fields {
 })
 export class AppointmentDialog {
   private readonly api = inject(ApiClient);
-  private readonly notices = inject(NoticeService);
   protected readonly auth = inject(AuthStore);
 
   readonly draft = input.required<AppointmentDraft>();
   readonly services = input.required<readonly AppointmentService[]>();
+  /** The people of a team; without them nothing is asked. */
+  readonly people = input<readonly AppointmentStaff[]>([]);
   /** Something changed; the day to show, or `null` to stay where the agenda is. */
   readonly saved = output<string | null>();
   readonly closed = output<void>();
@@ -374,12 +396,17 @@ export class AppointmentDialog {
 
   protected readonly fields = signal<Fields>(blank());
   private readonly initial = signal('');
-  protected readonly saving = signal(false);
   protected readonly touched = signal(false);
-  protected readonly error = signal('');
-  /** The API found another appointment there: the next save goes over it. */
-  protected readonly clash = signal(false);
   protected readonly confirmingCancel = signal(false);
+  private readonly saver = injectAppointmentSaver<string | null>({
+    saved: (day) => this.saved.emit(day),
+    // Only a save can go over another one; a recovered appointment cannot.
+    canForce: () => this.editable(),
+    failed: () => this.confirmingCancel.set(false),
+  });
+  protected readonly saving = this.saver.saving.asReadonly();
+  protected readonly error = this.saver.error;
+  protected readonly clash = this.saver.clash;
 
   protected readonly item = computed(() => {
     const draft = this.draft();
@@ -387,14 +414,18 @@ export class AppointmentDialog {
   });
   /** Its service says what it is in the till, and the user may sell. */
   protected readonly chargeable = computed(() => {
-    const id = this.item()?.serviceId;
+    const item = this.item();
     return (
       this.auth.can('management.sales') &&
-      this.item()?.status !== 'cancelled' &&
       !this.dirty() &&
-      this.services().some((s) => s.id === id && !!s.productId)
+      item !== null &&
+      hasProduct(item, this.services())
     );
   });
+  /** Whether who gives it is still in the team. */
+  protected readonly known = computed(() =>
+    this.people().some((p) => p.id === this.fields().staffId),
+  );
   protected readonly isBlock = computed(() => this.fields().kind === 'block');
   protected readonly maxMinutes = computed(() =>
     this.isBlock() ? MAX_BLOCK_MINUTES : MAX_APPOINTMENT_MINUTES,
@@ -418,24 +449,13 @@ export class AppointmentDialog {
     }
     return services;
   });
-  protected readonly nextStatuses = computed<{ status: AppointmentStatus; label: string }[]>(() => {
-    switch (this.item()?.status) {
-      case 'pending':
-        return [{ status: 'confirmed', label: 'Confirmar' }];
-      case 'confirmed':
-        return [
-          { status: 'no_show', label: 'No vino' },
-          { status: 'done', label: 'Atendida' },
-        ];
-      default:
-        return [{ status: 'confirmed', label: 'Volver a confirmada' }];
-    }
-  });
+  protected readonly nextStatuses = computed(() => nextStatuses(this.item()?.status));
 
   /** What stops the form from being saved, if anything. */
   protected readonly problem = computed(() => {
     const f = this.fields();
     if (!this.isBlock() && !f.serviceId) return 'Elige un servicio';
+    if (this.people().length > 0 && !f.staffId) return 'Elige quién da la cita';
     const when = whenProblem(f.date, f.time);
     if (when) return when;
     const step = APPOINTMENT_STEP_MINUTES;
@@ -458,6 +478,7 @@ export class AppointmentDialog {
               date: draft.item.date,
               time: draft.item.time,
               minutes: draft.item.minutes,
+              staffId: draft.item.staffId,
               serviceId: draft.item.serviceId ?? '',
               name: draft.item.name,
               phone: draft.item.phone ?? '',
@@ -473,7 +494,9 @@ export class AppointmentDialog {
   protected patch(patch: Partial<Fields>): void {
     this.fields.update((f) => ({ ...f, ...patch }));
     this.error.set('');
-    if ('date' in patch || 'time' in patch || 'minutes' in patch) this.clash.set(false);
+    if ('date' in patch || 'time' in patch || 'minutes' in patch || 'staffId' in patch) {
+      this.clash.set(false);
+    }
   }
 
   /** The length follows the service; it can still be changed for this client. */
@@ -488,16 +511,20 @@ export class AppointmentDialog {
     if (this.problem() || this.saving()) return;
     const f = this.fields();
     const when = { date: f.date, time: f.time, minutes: f.minutes, force: this.clash() };
+    const team = this.people().length > 0;
     const name = f.name.trim();
     const phone = f.phone.trim();
     const email = f.email.trim();
     const notes = f.notes.trim();
     const item = this.item();
     if (item) {
+      // Only somebody else: whoever gave it may no longer be in the team.
+      const staff = team && f.staffId !== item.staffId ? { staffId: f.staffId } : {};
       const input = this.isBlock()
-        ? { ...when, ...(name && { name }) }
+        ? { ...when, ...staff, ...(name && { name }) }
         : {
             ...when,
+            ...staff,
             name,
             phone: phone || null,
             email: email || null,
@@ -505,53 +532,32 @@ export class AppointmentDialog {
             // Only a new service: the one booked may no longer be on offer.
             ...(f.serviceId !== item.serviceId && { serviceId: f.serviceId }),
           };
-      this.run(this.api.updateAppointment(item.id, input), 'Cambios guardados.', f.date);
+      this.saver.run(this.api.updateAppointment(item.id, input), 'Cambios guardados.', f.date);
     } else if (this.isBlock()) {
-      const input = { kind: 'block' as const, ...when, ...(name && { name }) };
-      this.run(this.api.createAppointment(input), 'Tiempo bloqueado.', f.date);
+      const staff = team ? { staffId: f.staffId } : {};
+      const input = { kind: 'block' as const, ...when, ...staff, ...(name && { name }) };
+      this.saver.run(this.api.createAppointment(input), 'Tiempo bloqueado.', f.date);
     } else {
       const input = {
         kind: 'appointment' as const,
         ...when,
+        ...(team && { staffId: f.staffId }),
         serviceId: f.serviceId,
         name,
         ...(phone && { phone }),
         ...(email && { email }),
         ...(notes && { notes }),
       };
-      this.run(this.api.createAppointment(input), `Cita de ${name} añadida.`, f.date);
+      this.saver.run(this.api.createAppointment(input), `Cita de ${name} añadida.`, f.date);
     }
   }
 
   protected setStatus(item: Appointment, status: AppointmentStatus): void {
-    this.run(
-      this.api.setAppointmentStatus(item.id, status),
-      `Cita de ${item.name}: ${APPOINTMENT_STATUS_LABELS[status].toLowerCase()}.`,
-      null,
-    );
+    this.saver.setStatus(item, status, null);
   }
 
   protected removeBlock(item: Appointment): void {
-    this.run(this.api.deleteAppointmentBlock(item.id), 'Bloqueo quitado.', null);
-  }
-
-  private run(request: Observable<unknown>, done: string, day: string | null): void {
-    this.saving.set(true);
-    this.error.set('');
-    request.subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.notices.done(done);
-        this.saved.emit(day);
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.confirmingCancel.set(false);
-        this.error.set(apiErrorMessage(error));
-        // Only a save can go over another one; a recovered appointment cannot.
-        this.clash.set(apiErrorCode(error) === 'slot_busy' && this.editable());
-      },
-    });
+    this.saver.run(this.api.deleteAppointmentBlock(item.id), 'Bloqueo quitado.', null);
   }
 }
 
@@ -561,6 +567,7 @@ function blank(): Fields {
     date: '',
     time: '',
     minutes: 30,
+    staffId: '',
     serviceId: '',
     name: '',
     phone: '',

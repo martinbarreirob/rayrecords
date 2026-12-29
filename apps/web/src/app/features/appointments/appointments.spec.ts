@@ -15,6 +15,7 @@ import {
 import { Subject, of, throwError } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { signIn } from '../../core/auth/sign-in.testing';
+import { weekDays } from './agenda-logic';
 import { AgendaPage } from './agenda-page';
 import { AppointmentDialog } from './appointment-dialog';
 import { CloseDays } from './close-days';
@@ -66,6 +67,7 @@ const settingsApi = (from = settings) => {
 const cita: Appointment = {
   id: 'a'.repeat(24),
   kind: 'appointment',
+  staffId: 'main',
   date: today,
   time: '11:00',
   minutes: 30,
@@ -129,6 +131,71 @@ describe('AgendaPage', () => {
     buttonIn(document, 'Empezar').click();
     await fixture.whenStable();
     expect(api.saveAppointmentSettings).toHaveBeenCalledWith({ week: settings.week }, 1);
+    fixture.destroy();
+  });
+
+  it('heads each day with its name and a gear that opens its hours', async () => {
+    configure({ ...settingsApi(), appointments: () => of([]) });
+    const fixture = TestBed.createComponent(AgendaPage);
+    await fixture.whenStable();
+    const heads = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.head')];
+    expect(heads).toHaveLength(7);
+    for (const head of heads) expect(head.textContent?.trim()).toMatch(/^\p{Lu}\p{L}{2} \d{1,2}$/u);
+    const gear = heads[2]!.querySelector<HTMLElement>('app-dropdown button')!;
+    expect(gear.getAttribute('aria-label')).toContain('Horas para citas online del');
+    gear.click();
+    await fixture.whenStable();
+    expect(document.querySelector('app-day-hours')?.textContent).toContain(
+      'Horas disponibles para citas online',
+    );
+    fixture.destroy();
+  });
+
+  it('asks for the time of a new appointment, filled in with the one pressed', async () => {
+    const createAppointment = vi.fn((_: object) => of(cita));
+    configure({ ...settingsApi(), appointments: () => of([]), createAppointment });
+    const fixture = TestBed.createComponent(AgendaPage);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const column = root.querySelector<HTMLElement>('.column')!;
+    // From 09:00 to 21:00 in 720px, wherever the window leaves them: a minute, a pixel.
+    column.getBoundingClientRect = () => ({ top: 100, height: 720 }) as DOMRect;
+    column.dispatchEvent(new MouseEvent('click', { clientY: 100 + 130 }));
+    await fixture.whenStable();
+    const time = document.querySelector<HTMLInputElement>('#quick-time')!;
+    expect(time.value).toBe('11:00');
+    expect(root.querySelector('.item.new .what')?.textContent).toBe('11:00–11:30');
+
+    // Another one moves it on the grid, and is the one saved.
+    type(time, '12:15');
+    await fixture.whenStable();
+    expect(root.querySelector('.item.new .what')?.textContent).toBe('12:15–12:45');
+    type(document.querySelector('#quick-name')!, 'Noa');
+    buttonIn(document, 'Añadir cita').click();
+    await fixture.whenStable();
+    expect(createAppointment.mock.calls[0]![0]).toMatchObject({ time: '12:15', name: 'Noa' });
+    fixture.destroy();
+  });
+
+  it('keeps the hours of the week in the view of a day', async () => {
+    const early = { ...cita, id: 'c'.repeat(24), date: weekDays(today).find((d) => d !== today)! };
+    configure({
+      ...settingsApi(),
+      appointments: () => of([cita, { ...early, time: '07:30' }]),
+    });
+    const fixture = TestBed.createComponent(AgendaPage);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const hours = () => [...root.querySelectorAll('.mark')].map((m) => m.textContent);
+    const ofWeek = hours();
+    expect(ofWeek[0]).toBe('07:00');
+    buttonIn(root, 'Día').click();
+    await fixture.whenStable();
+    expect(root.querySelectorAll('.column')).toHaveLength(1);
+    expect(hours()).toEqual(ofWeek);
+    buttonIn(root, 'Semana').click();
+    await fixture.whenStable();
+    expect(root.querySelectorAll('.column')).toHaveLength(7);
     fixture.destroy();
   });
 

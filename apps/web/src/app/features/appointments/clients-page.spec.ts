@@ -32,6 +32,7 @@ const uxia: AppointmentClient = {
 const visit: Appointment = {
   id: iria.id,
   kind: 'appointment',
+  staffId: 'main',
   date: '2026-12-10',
   time: '11:00',
   minutes: 30,

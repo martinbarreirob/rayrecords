@@ -1,5 +1,6 @@
 import {
   APPOINTMENT_COLORS,
+  freeSlug,
   slugify,
   type AppointmentColor,
   type AppointmentService,
@@ -38,8 +39,5 @@ export function priceField(cents: number | null): string {
 
 /** An id for a service that no other one has: its name, with a number when taken. */
 export function newServiceId(name: string, services: readonly { id: string }[]): string {
-  const base = slugify(name).slice(0, 50) || 'servicio';
-  let id = base;
-  for (let n = 2; services.some((s) => s.id === id); n++) id = `${base}-${n}`;
-  return id;
+  return freeSlug(name, 'servicio', (id) => services.some((s) => s.id === id));
 }

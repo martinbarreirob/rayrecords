@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { SECTION_IDS, expandSections, servicesOf, type User } from '@rayrecords/shared';
+import { BASE_SECTIONS, expandSections, servicesOf, type User } from '@rayrecords/shared';
 import { AuthStore } from './auth.store';
 
 /**
@@ -9,7 +9,7 @@ import { AuthStore } from './auth.store';
 export function signIn(overrides: Partial<User> = {}): User {
   const sections =
     overrides.sections ??
-    (overrides.services ? expandSections(overrides.services) : [...SECTION_IDS]);
+    (overrides.services ? expandSections(overrides.services) : [...BASE_SECTIONS]);
   const user: User = {
     id: 'a'.repeat(24),
     username: 'martin',

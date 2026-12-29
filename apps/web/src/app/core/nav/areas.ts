@@ -97,6 +97,7 @@ export const AREAS: readonly Area[] = [
     sections: [
       at('appointments.agenda', '/citas/agenda', 'notebook'),
       at('appointments.clients', '/citas/clientes', 'users-group'),
+      at('appointments.staff', '/citas/personal', 'id-badge-2'),
       at('appointments.services', '/citas/servicios', 'tag'),
       at('appointments.page', '/citas/pagina', 'world'),
       at('appointments.exports', '/citas/exportacion', 'table-export'),

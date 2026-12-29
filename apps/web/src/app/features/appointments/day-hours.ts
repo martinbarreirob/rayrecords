@@ -1,13 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  input,
-  linkedSignal,
-  output,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import {
   exceptionOn,
   isAhead,
@@ -23,23 +14,23 @@ import {
 } from '@rayrecords/shared';
 import { Icon } from '../../core/ui/icon';
 import { DateField } from '../../core/ui/date-field';
-import { dayTitle, weekdayName } from '../../core/day-labels';
-import { outsideHours } from './agenda-logic';
+import { dayTitle, hoursLabel, weekdayName } from '../../core/day-labels';
+import { countAppointments, outsideHours } from './agenda-logic';
 import { AppointmentSettingsStore } from './appointment-settings.store';
+import { DayStaff } from './day-staff';
+import { injectDelayedSave } from './delayed-save';
 import { TimeRanges } from './time-ranges';
 import { countLabel } from '../../core/format';
-
-/** How long after the last change the hours are saved. */
-const SAVE_MS = 400;
 
 /**
  * The hours of a day, changed from the agenda: for that day only or for every week. It saves by
  * itself, always from the hours there were when it opened, so changing one's mind about which of the
- * two leaves no trace. Goes in a popover under the day, or in a sheet on a phone (`sheet`).
+ * two leaves no trace. Goes in a popover under the day, or in a sheet on a phone (`sheet`). In a team
+ * it says who comes and when, and the hours of the business are one more line.
  */
 @Component({
   selector: 'app-day-hours',
-  imports: [DateField, Icon, TimeRanges],
+  imports: [DateField, DayStaff, Icon, TimeRanges],
   styles: `
     :host {
       display: block;
@@ -73,6 +64,29 @@ const SAVE_MS = 400;
     .scope {
       display: grid;
       gap: 6px;
+    }
+
+    .business {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-height: 44px;
+      padding: 0 9px 0 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+
+      span:first-child {
+        flex: 1 1 auto;
+      }
+
+      app-icon {
+        font-size: 18px;
+      }
     }
 
     .alert {
@@ -130,12 +144,39 @@ const SAVE_MS = 400;
         />
       </div>
 
-      @if (open()) {
-        <app-time-ranges
-          [idPrefix]="'hours-' + day()"
-          [ranges]="ranges()"
-          (rangesChange)="change($event)"
-        />
+      @if (open() && store.team()) {
+        <div class="scope" role="group" aria-labelledby="hours-staff">
+          <span class="muted" id="hours-staff">Quién viene y a qué horas</span>
+          <app-day-staff [day]="day()" [items]="items()" [now]="now()" [everyWeek]="everyWeek()" />
+        </div>
+        <div class="scope">
+          <button
+            type="button"
+            class="business"
+            [attr.aria-expanded]="ofBusiness()"
+            (click)="ofBusiness.set(!ofBusiness())"
+          >
+            <span>Horario del negocio</span>
+            <span class="muted num">{{ hours(ranges()) }}</span>
+            <app-icon name="pencil" />
+          </button>
+          @if (ofBusiness()) {
+            <app-time-ranges
+              [idPrefix]="'hours-' + day()"
+              [ranges]="ranges()"
+              (rangesChange)="change($event)"
+            />
+          }
+        </div>
+      } @else if (open()) {
+        <div class="scope" role="group" aria-labelledby="hours-online">
+          <span class="muted" id="hours-online">Horas disponibles para citas online</span>
+          <app-time-ranges
+            [idPrefix]="'hours-' + day()"
+            [ranges]="ranges()"
+            (rangesChange)="change($event)"
+          />
+        </div>
       }
 
       @if (problem(); as message) {
@@ -218,9 +259,14 @@ export class DayHours {
     ...openingHours(this.before, this.day()),
   ]);
   protected readonly everyWeek = signal(false);
+  /** In a team, whether the hours of the business are open to be changed. */
+  protected readonly ofBusiness = signal(false);
+  protected readonly hours = hoursLabel;
+  /** The hours of the business were changed here, and not only those of somebody. */
+  private touched = false;
   /** The weekday was given these hours a moment ago: back to «Solo este día», it gets its own back. */
   private wasEveryWeek = false;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly saving = injectDelayedSave(() => this.save());
 
   protected readonly title = computed(() => dayTitle(this.day()));
   protected readonly weekday = computed(() => weekdayName(this.day()));
@@ -229,9 +275,7 @@ export class DayHours {
   private readonly ahead = computed(() => this.items().filter((a) => isAhead(a, this.now())));
 
   protected readonly summary = computed(() => {
-    const count = this.items().filter(
-      (a) => a.kind === 'appointment' && a.status !== 'cancelled',
-    ).length;
+    const count = countAppointments(this.items());
     const appointments = count > 0 ? countLabel(count, 'cita', 'citas') : 'Sin citas';
     if (this.open()) return appointments;
     const label = exceptionOn(this.store.value(), this.day())?.label;
@@ -239,30 +283,24 @@ export class DayHours {
   });
 
   protected readonly warning = computed(() => {
-    if (this.problem()) return '';
+    // In a team it is said of each person.
+    if (this.problem() || this.store.team()) return '';
     const out = outsideHours(this.ahead(), this.ranges());
     if (out.length > 1) return `${out.length} citas quedan fuera del horario.`;
     const [one] = out;
     return one ? `${one.name} tiene cita a las ${one.time}, fuera del horario.` : '';
   });
 
-  constructor() {
-    // Closed with a change still waiting: it is saved.
-    inject(DestroyRef).onDestroy(() => {
-      if (this.timer !== undefined) this.save();
-    });
-  }
-
   protected change(ranges: TimeRange[]): void {
     this.ranges.set(ranges);
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.save(), SAVE_MS);
+    this.touched = true;
+    this.saving.later();
   }
 
   protected setScope(everyWeek: boolean): void {
     if (this.everyWeek() === everyWeek) return;
     this.everyWeek.set(everyWeek);
-    this.change(this.ranges());
+    if (this.touched || !this.store.team()) this.change(this.ranges());
   }
 
   /** Opens with the usual hours of the weekday, or a morning when it has none. */
@@ -275,17 +313,11 @@ export class DayHours {
   }
 
   protected close(): void {
-    this.forget();
+    this.saving.forget();
     this.closeDay.emit();
   }
 
-  private forget(): void {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-  }
-
   private save(): void {
-    this.forget();
     if (this.problem()) return;
     const day = this.day();
     const ranges = this.ranges();

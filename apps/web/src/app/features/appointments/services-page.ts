@@ -2,8 +2,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  Injector,
-  afterNextRender,
   computed,
   inject,
   signal,
@@ -12,13 +10,14 @@ import {
 import {
   MAX_SERVICES,
   SAMPLE_SALON_SERVICES,
+  doesService,
   type AppointmentService,
   type Product,
 } from '@rayrecords/shared';
 import type { MenuItem } from 'primeng/api';
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
-import { durationLabel } from '../../core/day-labels';
+import { durationLabel, joinSpanish } from '../../core/day-labels';
 import { formatCents, servicePrice } from '../../core/format';
 import { moveItem } from '../../core/move-item';
 import { AddButton } from '../../core/ui/add-button';
@@ -29,8 +28,10 @@ import { PageHeader } from '../../core/ui/page-header';
 import { DRAG_THRESHOLD, trackPointerDrag } from '../../core/ui/pointer-drag';
 import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentSettingsStore } from './appointment-settings.store';
+import { cardMenu, injectFocus } from './item-cards';
 import { ServiceForm } from './service-form';
 import { newServiceId, nextColor, serviceIcon } from './service-look';
+import { StaffAvatar } from './staff-avatar';
 
 /**
  * «Servicios»: a card for each thing the business does. Pressed, it opens to be changed right there
@@ -39,48 +40,13 @@ import { newServiceId, nextColor, serviceIcon } from './service-look';
  */
 @Component({
   selector: 'app-appointment-services-page',
-  imports: [AddButton, CardModal, Icon, PageHeader, RowMenu, ServiceForm],
+  imports: [AddButton, CardModal, Icon, PageHeader, RowMenu, ServiceForm, StaffAvatar],
   providers: [AppointmentSettingsStore],
   host: { class: 'page' },
   styles: `
-    @use '../../core/ui/breakpoints' as bp;
+    @use './item-cards';
 
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-      grid-auto-rows: minmax(204px, auto);
-      gap: var(--gap);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .service {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      padding: 20px;
-
-      /* As tall as two: the rest of the row does not grow with it. */
-      &.editing {
-        grid-row: span 2;
-      }
-
-      &.lifted {
-        z-index: 1;
-        opacity: 0.55;
-      }
-
-      app-service-form {
-        flex: 1 1 auto;
-      }
-    }
-
-    .top {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
+    @include item-cards.cards;
 
     .disc {
       display: grid;
@@ -99,49 +65,26 @@ import { newServiceId, nextColor, serviceIcon } from './service-look';
       }
     }
 
-    .what {
-      flex: 1 1 auto;
-      min-width: 0;
-
-      h2 {
-        font-size: var(--text-lg);
-        font-weight: 600;
-      }
-    }
-
-    /* The whole card opens it; what else can be pressed lies over this. */
-    .open {
-      max-width: 100%;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-
-      &::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        border-radius: var(--radius-container);
-      }
-
-      &:focus-visible {
-        outline: 0;
-
-        &::after {
-          outline: 2px solid var(--accent-text);
-          outline-offset: 2px;
-        }
-      }
-    }
-
-    .tools {
-      position: relative;
+    .who {
       display: flex;
-      align-self: flex-start;
-      margin: -4px -8px 0 0;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+      margin: var(--space-3) 0 14px;
+      color: var(--muted);
+      font-size: var(--text-sm);
+
+      app-staff-avatar {
+        --avatar: 24px;
+      }
+
+      app-staff-avatar + app-staff-avatar {
+        margin-left: -4px;
+      }
+
+      &.nobody {
+        color: var(--danger-text);
+      }
     }
 
     .grip {
@@ -168,130 +111,12 @@ import { newServiceId, nextColor, serviceIcon } from './service-look';
       }
     }
 
-    .bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      margin-top: auto;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
-
-      input {
-        position: relative;
-      }
-    }
-
-    .short {
-      display: none;
-    }
-
-    .add {
-      display: grid;
-      place-content: center;
-      justify-items: center;
-      gap: var(--space-3);
-      width: 100%;
-      height: 100%;
-      border: 0;
-      border-radius: var(--radius-container);
-      background: color-mix(in srgb, var(--surface) 25%, var(--bg));
-      color: var(--text);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-
-      &:hover {
-        background: color-mix(in srgb, var(--surface) 45%, var(--bg));
-      }
-
-      span {
-        display: grid;
-        place-items: center;
-        width: 44px;
-        height: 44px;
-        border-radius: 50%;
-        background: var(--accent);
-        color: var(--on-accent);
-        font-size: 20px;
-      }
-    }
-
     .empty .btn {
       margin: var(--space-3) var(--space-1) 0;
     }
 
     app-card-modal {
       --modal-width: 480px;
-    }
-
-    @include bp.below(tablet) {
-      .cards {
-        grid-auto-rows: auto;
-        gap: var(--space-3);
-      }
-
-      /* One line: the switch goes up next to the name, and the price under it. */
-      .service:not(.editing) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: var(--space-2);
-        padding: 14px var(--space-4);
-      }
-
-      .service.editing {
-        padding: var(--space-4);
-      }
-
-      .top {
-        display: contents;
-      }
-
-      .disc {
-        position: absolute;
-        left: var(--space-4);
-      }
-
-      .what {
-        margin-left: 56px;
-      }
-
-      .grip,
-      .price,
-      .bottom > span {
-        display: none;
-      }
-
-      .tools {
-        grid-row: 1;
-        grid-column: 3;
-        align-self: center;
-        margin: 0 -8px 0 0;
-      }
-
-      .bottom {
-        grid-row: 1;
-        grid-column: 2;
-        margin: 0;
-        padding: 0;
-        border: 0;
-      }
-
-      .short {
-        display: inline;
-      }
-
-      .add {
-        min-height: 64px;
-        grid-auto-flow: column;
-        align-items: center;
-
-        span {
-          width: 32px;
-          height: 32px;
-        }
-      }
     }
   `,
   template: `
@@ -320,13 +145,14 @@ import { newServiceId, nextColor, serviceIcon } from './service-look';
         <ul #list class="cards">
           @for (s of services(); track s.id; let i = $index) {
             <li
-              class="card service"
+              class="card entry"
               [class.editing]="editing() === s.id"
               [class.lifted]="drag()?.id === s.id"
               [attr.data-service]="s.id"
             >
               @if (editing() === s.id) {
                 <app-service-form
+                  class="form"
                   [products]="products()"
                   [service]="s"
                   [askRemove]="askingRemove()"
@@ -337,7 +163,11 @@ import { newServiceId, nextColor, serviceIcon } from './service-look';
               } @else {
                 <div class="top">
                   @let icon = iconOf(s.name);
-                  <span [class]="'disc hue-' + s.color" [class.letter]="!icon" aria-hidden="true">
+                  <span
+                    [class]="'disc face hue-' + s.color"
+                    [class.letter]="!icon"
+                    aria-hidden="true"
+                  >
                     @if (icon) {
                       <app-icon [name]="icon" />
                     } @else {
@@ -363,7 +193,7 @@ import { newServiceId, nextColor, serviceIcon } from './service-look';
                   <div class="tools">
                     <button
                       type="button"
-                      class="btn ghost icon sm grip"
+                      class="btn ghost icon sm grip wide-only"
                       [attr.aria-label]="
                         'Mover ' + s.name + ', puesto ' + (i + 1) + '. Usa las flechas'
                       "
@@ -384,7 +214,7 @@ import { newServiceId, nextColor, serviceIcon } from './service-look';
                     </button>
                   </div>
                 </div>
-                <p class="price num" [class.none]="s.priceCents === null">
+                <p class="price num wide-only" [class.none]="s.priceCents === null">
                   @if (s.priceCents === null) {
                     Sin precio a la vista
                   } @else {
@@ -394,6 +224,14 @@ import { newServiceId, nextColor, serviceIcon } from './service-look';
                     {{ cents(s.priceCents) }}
                   }
                 </p>
+                @if (doneBy().get(s.id); as who) {
+                  <p class="who wide-only" [class.nobody]="who.people.length === 0">
+                    @for (p of who.people.slice(0, 4); track p.id) {
+                      <app-staff-avatar [person]="p" />
+                    }
+                    <span class="truncate">{{ who.text }}</span>
+                  </p>
+                }
                 <div class="bottom">
                   <span>{{ s.online ? 'Reserva online' : 'Solo la apuntas tú' }}</span>
                   <input
@@ -444,8 +282,7 @@ export class ServicesPage {
   protected readonly store = inject(AppointmentSettingsStore);
   private readonly notices = inject(NoticeService);
   private readonly api = inject(ApiClient);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
+  private readonly focus = injectFocus();
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
 
   protected readonly most = MAX_SERVICES;
@@ -460,6 +297,23 @@ export class ServicesPage {
     const { services } = this.store.value();
     const drag = this.drag();
     return drag ? place(services, drag.id, drag.to) : services;
+  });
+  /** In a team, who does each. */
+  protected readonly doneBy = computed(() => {
+    const staff = this.store.people();
+    if (staff.length === 0) return new Map();
+    return new Map(
+      this.store.value().services.map(({ id }) => {
+        const people = staff.filter((p) => doesService(p, id));
+        const text =
+          people.length === 0
+            ? 'Nadie lo hace'
+            : people.length === staff.length && people.length > 1
+              ? 'Todo el personal'
+              : joinSpanish(people.map((p) => p.name));
+        return [id, { people, text }] as const;
+      }),
+    );
   });
   protected readonly editing = signal('');
   protected readonly askingRemove = signal(false);
@@ -535,35 +389,13 @@ export class ServicesPage {
   }
 
   protected options(service: AppointmentService, index: number): MenuItem[] {
-    const last = this.services().length - 1;
-    return [
-      { label: 'Editar', icon: 'pencil', command: () => this.edit(service.id) },
-      ...(index > 0
-        ? [
-            {
-              label: 'Mover antes',
-              icon: 'arrow-back-up',
-              command: () => this.move(service.id, index - 1),
-            },
-          ]
-        : []),
-      ...(index < last
-        ? [
-            {
-              label: 'Mover después',
-              icon: 'arrow-forward-up',
-              command: () => this.move(service.id, index + 1),
-            },
-          ]
-        : []),
-      { separator: true },
-      {
-        label: 'Borrar',
-        icon: 'trash',
-        styleClass: 'menu-danger',
-        command: () => this.edit(service.id, true),
-      },
-    ];
+    return cardMenu({
+      index,
+      count: this.services().length,
+      edit: () => this.edit(service.id),
+      move: (to) => this.move(service.id, to),
+      remove: () => this.edit(service.id, true),
+    });
   }
 
   private move(id: string, to: number): void {
@@ -617,12 +449,6 @@ export class ServicesPage {
       ({ services }) => ({ services: change(services) }),
       done ? () => this.notices.done(done) : undefined,
     );
-  }
-
-  private focus(selector: string): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
-      injector: this.injector,
-    });
   }
 }
 

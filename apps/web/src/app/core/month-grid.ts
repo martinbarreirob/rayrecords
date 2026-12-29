@@ -19,8 +19,6 @@ export const WEEKDAY_HEADS = [
   { short: 'D', long: 'domingo' },
 ] as const;
 
-export const mondayOf = (date: string): string => addDays(date, -weekdayIndex(date));
-
 /** `YYYY-MM` shifted by `delta` months. */
 export function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number) as [number, number];

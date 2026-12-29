@@ -2,7 +2,8 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
-  SECTION_IDS,
+  extrasNote,
+  hasEverything,
   SERVICE_IDS,
   SERVICE_LABELS,
   sectionsSummary,
@@ -309,7 +310,7 @@ export class UsersPage {
 
   /** What the user may use, in words, with the sections of a service they have in part. */
   protected services(user: AdminUserSummary): string {
-    if (user.sections.length === SECTION_IDS.length) return 'Todos';
+    if (hasEverything(user.sections)) return `Todos${extrasNote(user.sections)}`;
     return sectionsSummary(user.sections).join(', ') || '—';
   }
 

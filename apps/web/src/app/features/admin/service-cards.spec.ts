@@ -1,6 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { SECTION_IDS, sectionsOf, type SectionId, type ServiceId } from '@rayrecords/shared';
+import {
+  SECTION_IDS,
+  TEAM_SECTION,
+  sectionsOf,
+  type SectionId,
+  type ServiceId,
+} from '@rayrecords/shared';
 import { ADMIN_SERVICES_NOTE, ServiceCards } from './service-cards';
 
 @Component({
@@ -120,6 +126,24 @@ describe('ServiceCards', () => {
     expect(root().querySelector('.admin-note')?.textContent?.trim()).toBe(ADMIN_SERVICES_NOTE);
     press(input('management'));
     expect(chosen()).toHaveLength(SECTION_IDS.length - sectionsOf('management').length);
+  });
+
+  it('asks who gives the appointments, and a team is never part of the whole service', () => {
+    expect(root().querySelector('.who')).toBeNull();
+    press(input('appointments'));
+    expect(chosen()).not.toContain(TEAM_SECTION);
+    const choices = () => [...root().querySelectorAll<HTMLButtonElement>('.choices button')];
+    const pressed = () => choices().map((b) => b.getAttribute('aria-pressed'));
+    expect(pressed()).toEqual(['true', 'false']);
+    press(choices()[1]!);
+    expect(chosen()).toContain(TEAM_SECTION);
+    expect(pressed()).toEqual(['false', 'true']);
+    // Its chips are the other sections, and with the last one off the team goes too.
+    for (const id of sectionsOf('appointments').filter((id) => id !== TEAM_SECTION)) {
+      press(chips('appointments').find((c) => c.dataset['section'] === id)!);
+    }
+    expect(chosen()).not.toContain(TEAM_SECTION);
+    expect(root().querySelector('.who')).toBeNull();
   });
 
   it('marks the group as wrong and points to the message when asked', () => {

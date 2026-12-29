@@ -4,6 +4,8 @@ import {
   SERVICE_DESCRIPTIONS,
   SERVICE_IDS,
   SERVICE_LABELS,
+  TEAM_SECTION,
+  baseSectionsOf,
   sectionsOf,
   type SectionId,
   type ServiceId,
@@ -20,6 +22,12 @@ export const SERVICE_ICONS: Readonly<Record<ServiceId, IconName>> = {
   appointments: 'calendar',
 };
 
+/** Who gives the appointments: what the agenda and its screens are made for. */
+const TEAM_CHOICES: readonly { team: boolean; icon: IconName; label: string; detail: string }[] = [
+  { team: false, icon: 'user', label: 'Una persona', detail: 'Pensada para el móvil' },
+  { team: true, icon: 'users', label: 'Un equipo', detail: 'Personal, horarios y columnas' },
+];
+
 /** What the cards say when the role is admin: whatever is chosen, they cannot be locked out. */
 export const ADMIN_SERVICES_NOTE =
   'Administración no se puede quitar: un administrador la tiene siempre.';
@@ -27,7 +35,7 @@ export const ADMIN_SERVICES_NOTE =
 /**
  * What a user may use: one card per service with a switch for the whole of it and, while it is on,
  * its sections as chips to keep or leave out. With only some of them the switch stays half way, and
- * pressing it turns the rest on. Used by the «Rol y servicios» card of the user page and by «Nuevo
+ * pressing it turns the rest on. Citas also asks who gives them, one person or a team. Used by the «Rol y servicios» card of the user page and by «Nuevo
  * usuario».
  */
 @Component({
@@ -110,6 +118,69 @@ export const ADMIN_SERVICES_NOTE =
       background: var(--control-press);
     }
 
+    .who {
+      display: grid;
+      gap: var(--space-2);
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--border);
+    }
+
+    .who strong {
+      font-weight: 600;
+    }
+
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-2);
+    }
+
+    .choices button {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+      padding: 14px var(--space-4);
+      border: 0;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .choices button:hover {
+      background: var(--surface-2);
+    }
+
+    .choices button[aria-pressed='true'] {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .choices app-icon {
+      flex: none;
+      font-size: var(--text-xl);
+    }
+
+    .choices small {
+      display: block;
+      color: var(--muted);
+      font-size: var(--text-sm);
+      line-height: 1.35;
+    }
+
+    .choices [aria-pressed='true'] small {
+      color: inherit;
+    }
+
+    @media (width <= 767px) {
+      .choices {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .note {
       display: flex;
       align-items: center;
@@ -161,6 +232,26 @@ export const ADMIN_SERVICES_NOTE =
                 </button>
               }
             </div>
+            @if (service.id === 'appointments') {
+              <div class="who" role="group" aria-label="Quién da las citas">
+                <strong>Quién da las citas</strong>
+                <div class="choices">
+                  @for (choice of teamChoices; track choice.team) {
+                    <button
+                      type="button"
+                      [attr.aria-pressed]="team() === choice.team"
+                      (click)="set([teamSection], choice.team)"
+                    >
+                      <app-icon [name]="choice.icon" />
+                      <span>
+                        <strong>{{ choice.label }}</strong>
+                        <small>{{ choice.detail }}</small>
+                      </span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
           }
         </div>
       }
@@ -189,11 +280,14 @@ export class ServiceCards {
   readonly describedBy = input<string | null>(null);
 
   protected readonly adminNote = ADMIN_SERVICES_NOTE;
+  protected readonly teamChoices = TEAM_CHOICES;
+  protected readonly teamSection = TEAM_SECTION;
+  protected readonly team = computed(() => this.sections().includes(TEAM_SECTION));
 
   protected readonly cards = computed(() => {
     const chosen = this.sections();
     return SERVICE_IDS.map((id) => {
-      const sections = sectionsOf(id).map((section) => ({
+      const sections = baseSectionsOf(id).map((section) => ({
         id: section,
         label: SECTION_LABELS[section],
         on: chosen.includes(section),
@@ -213,18 +307,21 @@ export class ServiceCards {
   });
 
   protected toggleService(service: ServiceId, event: Event): void {
-    this.set(sectionsOf(service), (event.target as HTMLInputElement).checked);
+    const on = (event.target as HTMLInputElement).checked;
+    this.set(on ? baseSectionsOf(service) : sectionsOf(service), on);
   }
 
   protected toggleSection(service: ServiceId, section: SectionId, on: boolean): void {
     this.set([section], on);
     // The last one off takes the chips away: the focus goes to the switch that brings them back.
-    if (!sectionsOf(service).some((id) => this.sections().includes(id))) {
+    if (!baseSectionsOf(service).some((id) => this.sections().includes(id))) {
+      // Nor does what goes with them stay on its own.
+      this.set(sectionsOf(service), false);
       this.host.querySelector<HTMLElement>(`#${this.idPrefix()}-${service}`)?.focus();
     }
   }
 
-  private set(changed: readonly SectionId[], on: boolean): void {
+  protected set(changed: readonly SectionId[], on: boolean): void {
     this.sections.update((sections) => toggleSections(sections, changed, on));
   }
 }

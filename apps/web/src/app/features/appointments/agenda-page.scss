@@ -6,6 +6,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
+  // That of a chip, for a day that has none.
+  min-height: 36px;
   margin-bottom: var(--space-4);
 }
 
@@ -13,8 +15,124 @@
   --gutter: 4rem;
   --columns: 1;
 
-  &.week {
-    --columns: 7;
+  // Down to the foot of the window, whichever hours it draws.
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--fit-top, 0px) - var(--space-4));
+
+  // More people than fit side by side: the days of the page do not scroll sideways, this box does.
+  &.many {
+    overflow-x: auto;
+
+    .heads,
+    .grid {
+      min-width: calc(var(--gutter) + var(--columns) * 140px);
+    }
+  }
+}
+
+// The week over the day on screen.
+.cards {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: 14px;
+}
+
+// The card is what lights up, wherever the pointer is on it; its gear, a tone over that.
+.day-card {
+  --control: var(--surface-3);
+  --control-hover: var(--surface-4);
+
+  position: relative;
+  border-radius: 22px;
+  background: var(--surface);
+  transition: background-color var(--motion-fast);
+
+  &:hover {
+    background: var(--surface-2);
+  }
+
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    height: 68px;
+    padding: 0 48px 0 18px;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    > strong {
+      font-size: 24px;
+      font-weight: 600;
+    }
+  }
+
+  // In its corner, over the card that is pressed.
+  app-dropdown {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    translate: 0 -50%;
+  }
+
+  &.on {
+    --text: var(--on-accent);
+    --muted: var(--on-accent);
+    --control: color-mix(in srgb, var(--on-accent) 18%, transparent);
+    --control-hover: color-mix(in srgb, var(--on-accent) 28%, transparent);
+
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+.names {
+  display: grid;
+  min-width: 0;
+  font-weight: 500;
+  line-height: 19px;
+
+  strong {
+    font-weight: 600;
+  }
+
+  small {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    line-height: 17px;
+  }
+}
+
+.nothing {
+  @include surface.on-card;
+
+  display: grid;
+  flex: 1 0 auto;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  border-radius: var(--radius-container);
+  background: var(--surface);
+  color: var(--muted);
+
+  strong {
+    color: var(--text);
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+}
+
+@include bp.from(tablet) {
+  :host {
+    padding-bottom: var(--space-4);
   }
 }
 
@@ -33,39 +151,70 @@
 }
 
 .head {
-  // The buttons of the heads have no fill of their own on the page.
-  --control-height: 48px;
-
+  display: flex;
+  align-items: center;
+  gap: 2px;
   min-width: 0;
-}
+  padding-bottom: var(--space-1);
 
-.lines {
-  display: grid;
-  min-width: 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: 16px;
-  text-align: left;
+  > app-staff-avatar {
+    margin-left: var(--space-2);
+  }
+
+  > .names {
+    padding: 2px 0 4px var(--space-2);
+  }
 }
 
 .day-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text);
-  font-size: var(--text-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   font-weight: 600;
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
+  line-height: 24px;
   white-space: nowrap;
+
+  &:hover {
+    background: var(--control-hover);
+  }
+
+  &.today {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
 }
 
-.today {
-  margin-left: -8px;
-  padding: 0 8px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--on-accent);
+// A narrow column holds both.
+@include bp.below(laptop) {
+  .day-card {
+    .pick {
+      gap: 6px;
+      padding: 0 36px 0 12px;
+
+      > strong {
+        font-size: 19px;
+      }
+    }
+
+    app-dropdown {
+      right: 2px;
+    }
+  }
+
+  .week .head {
+    --control-height-sm: 28px;
+
+    gap: 0;
+  }
+
+  .week .day-name {
+    padding: 0 6px;
+    font-size: var(--text-sm);
+  }
 }
 
 .hours-panel {
@@ -98,10 +247,19 @@
   --modal-width: 480px;
 }
 
+// Air over the first hour and under the last one, so neither is against the round corners.
 .grid {
+  --air: 22px;
+
   @include surface.card(0);
 
   position: relative;
+  flex: 1 0 auto;
+  // The least height is that of the hours, with the shortest appointment still readable: from there
+  // the page scrolls.
+  box-sizing: content-box;
+  min-height: calc(var(--minutes) * 0.75px);
+  padding-block: var(--air);
   // Clips the corners without becoming a scroller, so the heads can stick to the page.
   overflow: clip;
 }
@@ -113,36 +271,84 @@
 .mark {
   position: absolute;
   right: 10px;
-  padding-top: var(--space-1);
+  // On the line of its hour.
+  translate: 0 -50%;
   color: var(--muted);
   font-size: var(--text-xs);
+  line-height: 16px;
 }
 
 .column {
   position: relative;
   min-width: 0;
-  border-left: 1px solid var(--line);
-  // Closed time is the shade; the opening hours lie over it.
-  background: color-mix(in srgb, var(--well) 50%, var(--surface));
   cursor: pointer;
 
-  // A line at each hour but the first, over the opening hours and under the appointments.
-  &::after {
+  // Closed time is the shade, up to the edges of the card; the opening hours lie over it.
+  &::before {
     content: '';
     position: absolute;
-    inset: 1px 0 0;
-    background: repeating-linear-gradient(
-      transparent 0 calc(var(--hour) - 1px),
-      var(--line) calc(var(--hour) - 1px) var(--hour)
-    );
+    inset: calc(-1 * var(--air)) 0;
+    border-left: 1px solid var(--line);
+    background: color-mix(in srgb, var(--well) 50%, var(--surface));
     pointer-events: none;
+  }
+}
+
+// The column an appointment is being written in, over it.
+.writing {
+  position: absolute;
+  inset: var(--air) 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.column.whole {
+  cursor: default;
+
+  // Under what is written in the hours.
+  .now {
+    z-index: 0;
+  }
+}
+
+// A line at each hour, over the opening hours and under the appointments.
+.hour-lines {
+  position: absolute;
+  inset: var(--air) 0;
+  grid-column: 2 / -1;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    background: var(--line);
   }
 }
 
 .open {
   position: absolute;
-  inset-inline: 0;
+  inset: 0 0 auto 1px;
   background: var(--surface);
+
+  // Open from the first hour drawn, or to the last: the air next to it is not closed time.
+  &.first::before,
+  &.last::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: var(--air);
+    background: inherit;
+    pointer-events: none;
+  }
+
+  &.first::before {
+    bottom: 100%;
+  }
+
+  &.last::after {
+    top: 100%;
+  }
 }
 
 .now {
@@ -168,11 +374,11 @@
 .item {
   position: absolute;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
+  // Its lines go by the height it gets, which is that of the window.
+  container-type: size;
   overflow: hidden;
   margin: 1px 0 0 3px;
-  padding: 5px var(--space-2);
+  padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--hue-soft);
@@ -182,6 +388,8 @@
   line-height: 16px;
   text-align: left;
   cursor: pointer;
+  // They arrive after the grid.
+  animation: fade-in var(--motion-slow) var(--ease);
 
   &:hover,
   &:focus-visible {
@@ -193,7 +401,8 @@
     background-image: linear-gradient(var(--line), var(--line));
   }
 
-  &.done {
+  &.done,
+  &.past {
     background: color-mix(in srgb, var(--hue-soft) 45%, var(--surface));
   }
 
@@ -228,19 +437,46 @@
       var(--surface-3) 6px 12px
     );
   }
+}
 
-  &.short {
+.lines {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 5px var(--space-2);
+
+  // Beside what is said at the end.
+  &:has(+ .side) {
+    padding-right: 13rem;
+  }
+
+  // One line: the client first, the time with what is left.
+  @container (height < 40px) {
     flex-direction: row;
     align-items: center;
     gap: var(--space-2);
     padding-block: 0;
 
-    // One line: the client first, the time with what is left.
     .who {
       flex: none;
       max-width: 80%;
     }
   }
+
+  // A short one in a low window.
+  @container (height < 16px) {
+    font-size: 11px;
+    line-height: 1;
+  }
+}
+
+.side {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  translate: 0 -50%;
+  font-size: var(--text-sm);
+  white-space: pre;
 }
 
 .who {
@@ -273,7 +509,131 @@
   color: inherit;
 }
 
+.person-button {
+  max-width: 14rem;
+
+  app-staff-avatar {
+    margin-left: -8px;
+  }
+
+  > app-icon {
+    color: var(--muted);
+  }
+}
+
+.dd-menu .two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.dd-menu .on {
+  margin-left: auto;
+}
+
 // A phone.
+.week-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+
+  strong,
+  span {
+    display: block;
+  }
+
+  strong {
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+}
+
+.people {
+  display: flex;
+  gap: var(--space-2);
+  // Its own row goes on past the edge of the screen, and scrolls under the finger.
+  margin: 0 calc(-1 * var(--page-gutter)) var(--space-3);
+  padding: 0 var(--page-gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--control);
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--text);
+      color: var(--surface);
+    }
+  }
+
+  .all {
+    width: auto;
+    padding: 0 18px;
+  }
+}
+
+// At the thumb, over the list.
+.float-bar {
+  position: fixed;
+  right: var(--page-gutter);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  left: var(--page-gutter);
+  z-index: var(--z-nav);
+  display: flex;
+  gap: 10px;
+
+  > * {
+    min-height: 56px;
+    box-shadow: 0 8px 30px var(--float-tone);
+  }
+
+  .segmented {
+    --thumb: var(--accent-soft);
+
+    flex: 1 1 auto;
+    padding: 5px;
+    background: var(--surface);
+
+    button {
+      font-size: var(--text-lg);
+
+      &[aria-pressed='true'] {
+        color: var(--accent-text);
+      }
+    }
+  }
+
+  .btn {
+    padding-inline: 20px 24px;
+    font-size: var(--text-lg);
+  }
+}
+
+.day-lines {
+  display: grid;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-align: left;
+}
+
 .day-button {
   flex: 0 1 auto;
   justify-content: space-between;
@@ -374,6 +734,11 @@
 }
 
 @include bp.below(tablet) {
+  :host {
+    // What the bar covers of the end of the page.
+    padding-bottom: 96px;
+  }
+
   .toolbar .chip {
     min-height: var(--touch-target);
   }

@@ -1,7 +1,5 @@
 import { Component, computed, input, linkedSignal, output, signal } from '@angular/core';
 import {
-  APPOINTMENT_COLORS,
-  APPOINTMENT_COLOR_LABELS,
   APPOINTMENT_STEP_MINUTES,
   MAX_APPOINTMENT_MINUTES,
   MAX_SERVICE_CENTS,
@@ -11,6 +9,7 @@ import {
 import { eurosToCents } from '../../core/format';
 import { Icon } from '../../core/ui/icon';
 import { NumericInput } from '../../core/ui/numeric-input';
+import { ColorDiscs } from './color-discs';
 import { priceField } from './service-look';
 
 const STEP = APPOINTMENT_STEP_MINUTES;
@@ -23,7 +22,7 @@ let forms = 0;
  */
 @Component({
   selector: 'app-service-form',
-  imports: [Icon, NumericInput],
+  imports: [ColorDiscs, Icon, NumericInput],
   styles: `
     @use '../../core/ui/surface';
 
@@ -92,31 +91,6 @@ let forms = 0;
         font: inherit;
         font-variant-numeric: tabular-nums;
         text-align: right;
-      }
-    }
-
-    .colors {
-      display: flex;
-      justify-content: space-between;
-      max-width: 300px;
-      padding: 2px;
-
-      button {
-        display: grid;
-        place-items: center;
-        width: 32px;
-        height: 32px;
-        padding: 0;
-        border: 0;
-        border-radius: 50%;
-        background: var(--hue-text);
-        color: var(--hue-soft);
-        cursor: pointer;
-
-        &[aria-pressed='true'] {
-          outline: 2px solid var(--text);
-          outline-offset: 2px;
-        }
       }
     }
 
@@ -208,22 +182,11 @@ let forms = 0;
       </div>
       <div class="field">
         <span [id]="id + '-color'">Color en la agenda</span>
-        <div class="colors" role="group" [attr.aria-labelledby]="id + '-color'">
-          @for (color of colors; track color) {
-            <button
-              type="button"
-              [class]="'hue-' + color"
-              [attr.aria-label]="colorLabels[color]"
-              [title]="colorLabels[color]"
-              [attr.aria-pressed]="color === fields().color"
-              (click)="patch({ color })"
-            >
-              @if (color === fields().color) {
-                <app-icon name="check" />
-              }
-            </button>
-          }
-        </div>
+        <app-color-discs
+          [labelledBy]="id + '-color'"
+          [value]="fields().color"
+          (valueChange)="patch({ color: $event })"
+        />
       </div>
       <div class="switches">
         <label>
@@ -299,8 +262,6 @@ export class ServiceForm {
   readonly cancelled = output<void>();
 
   protected readonly id = `service-${forms++}`;
-  protected readonly colors = APPOINTMENT_COLORS;
-  protected readonly colorLabels = APPOINTMENT_COLOR_LABELS;
 
   /** The price as it is being typed; the rest, as it will be saved. */
   protected readonly fields = linkedSignal(() => ({

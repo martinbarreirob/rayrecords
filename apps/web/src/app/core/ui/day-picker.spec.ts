@@ -6,12 +6,18 @@ import { DayPicker } from './day-picker';
 @Component({
   imports: [DayPicker],
   template: `
-    <app-day-picker [value]="date()" today="2026-12-10" (valueChange)="date.set($event)" />
+    <app-day-picker
+      [value]="date()"
+      today="2026-12-10"
+      [week]="week()"
+      (valueChange)="date.set($event)"
+    />
     <p class="outside">Fuera</p>
   `,
 })
 class Host {
   readonly date = signal('2026-12-10');
+  readonly week = signal(false);
 }
 
 describe('DayPicker', () => {
@@ -39,15 +45,16 @@ describe('DayPicker', () => {
   const day = (fixture: ComponentFixture<Host>, date: string) =>
     el(fixture).querySelector<HTMLButtonElement>(`.day[data-date="${date}"]`)!;
 
-  it('shows the day compactly, with chevrons and «Hoy» only on another day', async () => {
+  it('shows the day compactly, with chevrons and «Hoy» always in its place, off on that day', async () => {
     const fixture = await setup();
     expect(trigger(fixture).textContent?.trim()).toBe('Jue 10 dic');
     expect(trigger(fixture).getAttribute('aria-label')).toBe(
       'Elegir fecha: jueves 10 de diciembre de 2026',
     );
-    expect(button(fixture, 'Hoy')).toBeUndefined();
+    expect(button(fixture, 'Hoy')!.disabled).toBe(true);
     button(fixture, 'Día siguiente')!.click();
     await settle(fixture);
+    expect(button(fixture, 'Hoy')!.disabled).toBe(false);
     expect(fixture.componentInstance.date()).toBe('2026-12-11');
     expect(trigger(fixture).textContent?.trim()).toBe('Vie 11 dic');
     button(fixture, 'Día anterior')!.click();
@@ -58,7 +65,30 @@ describe('DayPicker', () => {
     button(fixture, 'Hoy')!.click();
     await settle(fixture);
     expect(fixture.componentInstance.date()).toBe('2026-12-10');
-    expect(button(fixture, 'Hoy')).toBeUndefined();
+    expect(button(fixture, 'Hoy')!.disabled).toBe(true);
+    fixture.destroy();
+  });
+
+  it('marks and picks whole weeks when the screen shows one', async () => {
+    const fixture = await setup();
+    fixture.componentInstance.week.set(true);
+    await settle(fixture);
+    button(fixture, 'Semana siguiente')!.click();
+    await settle(fixture);
+    expect(fixture.componentInstance.date()).toBe('2026-12-17');
+    trigger(fixture).click();
+    await settle(fixture);
+    const picked = [...el(fixture).querySelectorAll<HTMLElement>('.day[aria-pressed="true"]')];
+    expect(picked.map((node) => node.dataset['date'])).toEqual([
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ]);
+    expect(el(fixture).querySelectorAll('tr.picked')).toHaveLength(1);
     fixture.destroy();
   });
 

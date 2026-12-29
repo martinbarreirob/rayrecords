@@ -105,7 +105,6 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
       grid-template-columns: minmax(0, 1fr) 400px;
       align-items: start;
       gap: var(--gap);
-      max-width: 1400px;
     }
 
     form {

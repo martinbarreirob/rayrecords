@@ -1,10 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   DEFAULT_APPOINTMENT_SETTINGS,
+  TEAM_SECTION,
   setDays,
   type Appointment,
   type AppointmentSettings,
   type AppointmentSettingsState,
+  type AppointmentStaff,
   type CloseDays,
 } from '@rayrecords/shared';
 import {
@@ -20,6 +22,7 @@ import {
 } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorCode, apiErrorSummary } from '../../core/api/errors';
+import { AuthStore } from '../../core/auth/auth.store';
 
 /**
  * What to change, worked out from the settings there are. They may be newer than the ones on
@@ -37,6 +40,7 @@ const TRIES = 3;
 @Injectable()
 export class AppointmentSettingsStore {
   private readonly api = inject(ApiClient);
+  private readonly auth = inject(AuthStore);
 
   readonly value = signal<AppointmentSettingsState>({
     ...DEFAULT_APPOINTMENT_SETTINGS,
@@ -50,10 +54,29 @@ export class AppointmentSettingsStore {
   private readonly waiting = signal(0);
   readonly saving = computed(() => this.waiting() > 0);
 
-  /** The colour of an appointment is the one of its service; a service since deleted has none. */
-  private readonly colors = computed(
-    () => new Map(this.value().services.map((s) => [s.id, s.color])),
+  /**
+   * Who gives the appointments: the people of a team, or nobody in particular while the agenda is
+   * of one person (the account has no «Personal», or no one is in it yet).
+   */
+  readonly people = computed<readonly AppointmentStaff[]>(() =>
+    this.auth.can(TEAM_SECTION) ? this.value().staff : [],
   );
+  readonly team = computed(() => this.people().length > 0);
+
+  /**
+   * The colour of an appointment is the one of its service, or in a team that of whoever gives it.
+   * What is no longer there has none.
+   */
+  private readonly colors = computed(
+    () =>
+      new Map((this.team() ? this.people() : this.value().services).map((x) => [x.id, x.color])),
+  );
+
+  /** The minutes of the shortest service: where not even that fits there is no room. */
+  readonly least = computed(() => {
+    const minutes = this.value().services.map((s) => s.minutes);
+    return minutes.length > 0 ? Math.min(...minutes) : 15;
+  });
 
   private readonly queue = new Subject<Observable<unknown>>();
 
@@ -70,8 +93,17 @@ export class AppointmentSettingsStore {
     this.queue.pipe(concatMap((request) => request)).subscribe();
   }
 
-  colorOf(item: Pick<Appointment, 'serviceId'>): string {
-    return this.colors().get(item.serviceId ?? '') ?? 'grey';
+  colorOf(item: Pick<Appointment, 'serviceId' | 'staffId'>): string {
+    return this.colors().get((this.team() ? item.staffId : item.serviceId) ?? '') ?? 'grey';
+  }
+
+  personOf(id: string | undefined): AppointmentStaff | undefined {
+    return this.people().find((person) => person.id === id);
+  }
+
+  /** Who gives an appointment, as they are called now or were when it was given. */
+  nameOf(item: Pick<Appointment, 'staffId' | 'staffName'>): string | undefined {
+    return this.personOf(item.staffId)?.name ?? item.staffName;
   }
 
   /** Reads them again, for a screen that stays open; what is being saved comes first. */

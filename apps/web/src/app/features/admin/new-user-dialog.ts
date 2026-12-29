@@ -2,7 +2,7 @@ import { Component, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   DEFAULT_NEW_USER_SECTIONS,
-  SECTION_IDS,
+  BASE_SECTIONS,
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
   USERNAME_RE,
@@ -38,7 +38,7 @@ function validUsername(username: string): boolean {
 
 /** What a new account of that role has before anything is chosen. */
 function startingSections(role: UserRole): SectionId[] {
-  return [...(role === 'admin' ? SECTION_IDS : DEFAULT_NEW_USER_SECTIONS)];
+  return [...(role === 'admin' ? BASE_SECTIONS : DEFAULT_NEW_USER_SECTIONS)];
 }
 
 /** What the dialog shows once the user exists: the link (or password) to hand over, only now. */

@@ -3,9 +3,12 @@ import {
   openMinutes,
   rangesProblem,
   sameRanges,
+  toMinutes,
+  type Stay,
   type TimeRange,
 } from '@rayrecords/shared';
 import { capital, durationLabel, joinSpanish } from '../../core/day-labels';
+import { countLabel } from '../../core/format';
 
 /** The usual week by groups: the days that share their hours are changed at once. */
 export interface WeekGroup {
@@ -40,12 +43,38 @@ export function toggleDay(groups: readonly WeekGroup[], index: number, day: numb
   });
 }
 
+/** The names of the weekdays with no hours. */
+const freeWeekdays = (week: readonly TimeRange[][]): string[] =>
+  WEEKDAY_LABELS.filter((_, i) => week[i]!.length === 0).map((d) => d.toLowerCase());
+
 /** «Domingo cerrado», «Sábado y domingo cerrados»; nothing when it opens every day. */
 export function closedLabel(week: readonly TimeRange[][]): string {
-  const closed = WEEKDAY_LABELS.filter((_, i) => week[i]!.length === 0).map((d) => d.toLowerCase());
+  const closed = freeWeekdays(week);
   if (closed.length === 0) return '';
   if (closed.length === 7) return 'Todo cerrado';
   return capital(`${joinSpanish(closed)} cerrado${closed.length > 1 ? 's' : ''}`);
+}
+
+/** «Libra sábado y domingo»; nothing for whoever comes every day. */
+export function restLabel(week: readonly TimeRange[][]): string {
+  const off = freeWeekdays(week);
+  if (off.length === 0) return '';
+  return off.length === 7 ? 'No trabaja ningún día' : `Libra ${joinSpanish(off)}`;
+}
+
+/** «6 días». */
+export function daysLabel(week: readonly TimeRange[][]): string {
+  return countLabel(week.filter((ranges) => ranges.length > 0).length, 'día', 'días');
+}
+
+/** From the first minute to the last that any of some weeks opens, to draw them at one scale. */
+export function weekSpan(weeks: readonly (readonly TimeRange[][])[]): Stay {
+  const ranges = weeks.flat(2);
+  if (ranges.length === 0) return { start: 0, end: 1440 };
+  return {
+    start: Math.min(...ranges.map((r) => toMinutes(r.start))),
+    end: Math.max(...ranges.map((r) => toMinutes(r.end))),
+  };
 }
 
 export function weekTotal(week: readonly TimeRange[][]): string {
