@@ -65,9 +65,42 @@ app-side-bar.sliding + main {
   }
 }
 
+// On a phone what goes up fades under the top bar instead of being cut by its edge. A layer in the
+// colour of the page, not a mask: a mask would fade the sheets too, which live in here. Only once
+// the page has moved, so the first buttons are clean at rest.
+@include bp.below(tablet) {
+  app-side-bar + main::before {
+    content: '';
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: block;
+    height: 28px;
+    margin-bottom: -28px;
+    background: linear-gradient(
+      to bottom,
+      var(--bg),
+      color-mix(in srgb, var(--bg) 74%, transparent) 35%,
+      color-mix(in srgb, var(--bg) 26%, transparent) 70%,
+      transparent
+    );
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease);
+    pointer-events: none;
+  }
+
+  app-side-bar + main.scrolled::before {
+    opacity: 1;
+  }
+}
+
 @media print {
   main {
     padding-left: 0;
+  }
+
+  main::before {
+    display: none !important;
   }
 }
 

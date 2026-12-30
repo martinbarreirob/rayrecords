@@ -100,6 +100,18 @@ describe('App', () => {
     expect(el.querySelector('.shell > app-side-bar + main')?.id).toBe('app-content');
   });
 
+  it('marks the page once it has moved, for the fade under the top bar', async () => {
+    const main = (await render(true)).querySelector('main')!;
+    const scrollTo = (top: number) => {
+      main.scrollTop = top;
+      main.dispatchEvent(new Event('scroll'));
+      return main.classList.contains('scrolled');
+    };
+    Object.defineProperty(main, 'scrollTop', { value: 0, writable: true });
+    expect(scrollTo(40)).toBe(true);
+    expect(scrollTo(0)).toBe(false);
+  });
+
   it('with a session includes the logout button and no capture bar', async () => {
     const el = await render(true);
 
@@ -391,6 +403,7 @@ describe('App', () => {
       const el = await renderAs({ role: 'admin', sections: expandSections([...SERVICE_IDS]) });
       expect(groups(el)).toEqual([
         'Personal',
+        'Negocio',
         'Gestión',
         'Restauración',
         'Citas',

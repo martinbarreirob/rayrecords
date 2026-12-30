@@ -153,6 +153,15 @@ export class App {
       if (content) content.scrollTop = 0;
     });
 
+    // Not a host listener: that one checks the app again at every event of a scroll.
+    effect((onCleanup) => {
+      const content = this.content()?.nativeElement;
+      if (!content) return;
+      const mark = () => content.classList.toggle('scrolled', content.scrollTop > 2);
+      content.addEventListener('scroll', mark, { passive: true });
+      onCleanup(() => content.removeEventListener('scroll', mark));
+    });
+
     // The business (its logo shows in the user menu) is read with the session and dropped with it.
     effect(() => {
       if (this.auth.user()) this.businessStore.load();
