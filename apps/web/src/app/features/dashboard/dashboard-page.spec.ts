@@ -1,96 +1,45 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { Dashboard, DashboardLayout, Manufacturer, StockCategory } from '@rayrecords/shared';
-import { NEVER, of, throwError } from 'rxjs';
+import {
+  expandSections,
+  type AppointmentsBoard,
+  type Dashboard,
+  type DashboardLayout,
+  type ManagementBoard,
+  type SectionId,
+} from '@rayrecords/shared';
+import { NEVER, Subject, of, throwError, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiClient } from '../../../core/api/api-client';
-import { signIn } from '../../../core/auth/sign-in.testing';
-import { QUERIES } from '../../../core/ui/breakpoints';
+import { ApiClient } from '../../core/api/api-client';
+import { signIn } from '../../core/auth/sign-in.testing';
+import { QUERIES } from '../../core/ui/breakpoints';
 import { DashboardPage } from './dashboard-page';
 
-const DRINKS = 'a'.repeat(24);
+const DRINKS = {
+  id: 'a'.repeat(24),
+  name: 'Bebidas',
+  icon: 'bottle',
+  color: '#e8effc',
+  iconColor: '#1d4fb8',
+} as const;
 const MAKER = '9'.repeat(24);
-const categories: StockCategory[] = [
-  {
-    id: DRINKS,
-    name: 'Bebidas',
-    icon: 'bottle',
-    color: '#e8effc',
-    iconColor: '#1d4fb8',
-    createdAt: '2026-11-01T00:00:00.000Z',
-  },
-];
+const NONE = { totalCents: 0, goodsCents: 0, vatCents: 0, costCents: 0, tickets: 0, units: 0 };
 
-const manufacturers: Manufacturer[] = [
-  {
-    id: MAKER,
-    name: 'Textil Norte',
-    purchaseCount: 0,
-    createdAt: '2026-11-01T00:00:00.000Z',
-    updatedAt: '2026-11-01T00:00:00.000Z',
-  },
-];
-
-const dashboard: Dashboard = {
-  from: '2026-11-17',
-  to: '2026-11-19',
-  days: [
-    {
-      date: '2026-11-17',
-      totalCents: 1000,
-      goodsCents: 1000,
-      vatCents: 0,
-      costCents: 400,
-      tickets: 1,
-      units: 2,
-    },
-    {
-      date: '2026-11-18',
-      totalCents: 4000,
-      goodsCents: 4000,
-      vatCents: 0,
-      costCents: 1500,
-      tickets: 2,
-      units: 5,
-    },
-    {
-      date: '2026-11-19',
-      totalCents: 0,
-      goodsCents: 0,
-      vatCents: 0,
-      costCents: 0,
-      tickets: 0,
-      units: 0,
-    },
-  ],
-  totals: {
-    totalCents: 5000,
-    goodsCents: 5000,
-    vatCents: 0,
-    costCents: 1900,
-    tickets: 3,
-    units: 7,
-  },
-  previous: {
-    totalCents: 4000,
-    goodsCents: 4000,
-    vatCents: 0,
-    costCents: 2000,
-    tickets: 2,
-    units: 4,
-  },
-  today: { totalCents: 0, goodsCents: 0, vatCents: 0, costCents: 0, tickets: 0, units: 0 },
+const management: ManagementBoard = {
+  totals: { ...NONE, totalCents: 5000, goodsCents: 5000, costCents: 1900, tickets: 3, units: 7 },
+  previous: { ...NONE, totalCents: 4000, goodsCents: 4000, costCents: 2000, tickets: 2, units: 4 },
+  today: NONE,
   topProducts: [
-    { productId: 'b'.repeat(24), name: 'Agua', categoryId: DRINKS, units: 5, totalCents: 300 },
-    { productId: 'c'.repeat(24), name: 'Café', categoryId: null, units: 2, totalCents: 700 },
+    { productId: 'b'.repeat(24), name: 'Agua', category: DRINKS, units: 5, totalCents: 300 },
+    { productId: 'c'.repeat(24), name: 'Café', category: null, units: 2, totalCents: 700 },
   ],
   categories: [
-    { categoryId: DRINKS, units: 6, totalCents: 4500 },
-    { categoryId: null, units: 1, totalCents: 500 },
+    { category: DRINKS, units: 6, totalCents: 4500 },
+    { category: null, units: 1, totalCents: 500 },
   ],
   manufacturers: [
-    { manufacturerId: MAKER, units: 5, totalCents: 4200 },
-    { manufacturerId: null, units: 2, totalCents: 800 },
+    { manufacturer: { id: MAKER, name: 'Textil Norte' }, units: 5, totalCents: 4200 },
+    { manufacturer: null, units: 2, totalCents: 800 },
   ],
   purchases: { count: 2, units: 30, totalCents: 36_300 },
   lowStock: [{ id: 'd'.repeat(24), name: 'Pilas', quantity: 0, minQuantity: 2 }],
@@ -119,45 +68,83 @@ const dashboard: Dashboard = {
   ],
 };
 
+const dashboard: Dashboard = {
+  from: '2026-11-17',
+  to: '2026-11-19',
+  income: {
+    days: [
+      { date: '2026-11-17', totalCents: 1000, tickets: 1, visits: 0 },
+      { date: '2026-11-18', totalCents: 4000, tickets: 2, visits: 0 },
+      { date: '2026-11-19', totalCents: 0, tickets: 0, visits: 0 },
+    ],
+    totals: { totalCents: 5000, tickets: 3, visits: 0 },
+    previous: { totalCents: 4000, tickets: 2, visits: 0 },
+    today: { totalCents: 0, tickets: 0, visits: 0 },
+  },
+  management,
+};
+
+const appointments: AppointmentsBoard = {
+  attended: 4,
+  previousAttended: 2,
+  missed: 1,
+  cancelled: 2,
+  totalCents: 6000,
+  today: { count: 5, left: 3 },
+  booked: { count: 12, totalCents: 24_000 },
+  next: [
+    {
+      id: '1'.repeat(24),
+      date: '2026-11-19',
+      time: '18:00',
+      name: 'Iria',
+      serviceName: 'Corte',
+      staffName: 'Lucía',
+    },
+    { id: '2'.repeat(24), date: '2026-11-24', time: '10:30', name: 'Brais', serviceName: 'Tinte' },
+  ],
+  services: [{ name: 'Corte', count: 3, totalCents: 3600 }],
+};
+
+const NO_INCOME = { totalCents: 0, tickets: 0, visits: 0 };
 const blank: Dashboard = {
   ...dashboard,
-  totals: { totalCents: 0, goodsCents: 0, vatCents: 0, costCents: 0, tickets: 0, units: 0 },
-  previous: { totalCents: 0, goodsCents: 0, vatCents: 0, costCents: 0, tickets: 0, units: 0 },
-  days: dashboard.days.map((day) => ({
-    ...day,
-    totalCents: 0,
-    goodsCents: 0,
-    vatCents: 0,
-    costCents: 0,
-    tickets: 0,
-    units: 0,
-  })),
-  topProducts: [],
-  categories: [],
-  manufacturers: [],
-  purchases: { count: 0, units: 0, totalCents: 0 },
-  lowStock: [],
-  stock: { products: 0, units: 0, valueCents: 0, costValueCents: 0, ok: 0, low: 0, out: 0 },
-  topStock: [],
-  recentTickets: [],
+  income: {
+    days: dashboard.income.days.map(({ date }) => ({ date, ...NO_INCOME })),
+    totals: NO_INCOME,
+    previous: NO_INCOME,
+    today: NO_INCOME,
+  },
+  management: {
+    ...management,
+    totals: NONE,
+    previous: NONE,
+    topProducts: [],
+    categories: [],
+    manufacturers: [],
+    purchases: { count: 0, units: 0, totalCents: 0 },
+    lowStock: [],
+    stock: { products: 0, units: 0, valueCents: 0, costValueCents: 0, ok: 0, low: 0, out: 0 },
+    topStock: [],
+    recentTickets: [],
+  },
 };
 
 describe('DashboardPage', () => {
   function setup(
     load: (days: number) => unknown = () => of(dashboard),
     saved: DashboardLayout['tiles'] = [],
+    sections: SectionId[] = expandSections(['management']),
   ) {
     const api = {
       dashboard: vi.fn(load),
-      stockCategories: () => of(categories),
-      manufacturers: () => of(manufacturers),
-      dashboardLayout: () => of<DashboardLayout>({ tiles: saved }),
+      dashboardLayout: (): Observable<DashboardLayout> => of({ tiles: saved }),
       saveDashboardLayout: vi.fn((layout: DashboardLayout) => of(layout)),
     };
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: ApiClient, useValue: api }],
     });
-    signIn();
+    signIn({ sections });
     const fixture = TestBed.createComponent(DashboardPage);
     fixture.detectChanges();
     return { fixture, api };
@@ -200,8 +187,11 @@ describe('DashboardPage', () => {
   it('asks for the costs when the sales have none, instead of calling it all profit', () => {
     const noCosts: Dashboard = {
       ...dashboard,
-      totals: { ...dashboard.totals, costCents: 0 },
-      stock: { ...dashboard.stock, costValueCents: 0 },
+      management: {
+        ...management,
+        totals: { ...management.totals, costCents: 0 },
+        stock: { ...management.stock, costValueCents: 0 },
+      },
     };
     const { fixture } = setup(() => of(noCosts));
     const tiles = [...el(fixture).querySelectorAll('section.tile')].map((tile) => text(tile));
@@ -217,7 +207,7 @@ describe('DashboardPage', () => {
     );
     expect(heights).toEqual(['25%', '100%', '0%']);
     expect(text(el(fixture).querySelector('.readout'))).toContain('Mejor día: 40,00 € el 18 nov');
-    expect(el(fixture).querySelectorAll('.daily table tbody tr')).toHaveLength(3);
+    expect(el(fixture).querySelectorAll('app-daily-chart table tbody tr')).toHaveLength(3);
   });
 
   it('reads out the day under the pointer', () => {
@@ -226,7 +216,7 @@ describe('DashboardPage', () => {
     slot.dispatchEvent(new Event('mouseenter'));
     fixture.detectChanges();
     expect(text(el(fixture).querySelector('.readout'))).toContain(
-      '10,00 € martes, 17 de noviembre',
+      '10,00 € martes, 17 de noviembre · 1 ticket',
     );
     expect(slot.classList.contains('active')).toBe(true);
 
@@ -268,7 +258,7 @@ describe('DashboardPage', () => {
     const table = el(fixture).querySelector('table.recent')!;
     // No header row: the three columns are self-explanatory; the table is named by its card title.
     expect(table.querySelector('thead')).toBeNull();
-    expect(table.getAttribute('aria-labelledby')).toBe('dash-recent');
+    expect(table.getAttribute('aria-labelledby')).toBe('dash-recentTickets');
     const link = table.querySelector<HTMLAnchorElement>('tbody a.number')!;
     expect(text(link)).toContain('#12');
     expect(link.getAttribute('href')).toBe(`/gestion/tickets?ticket=${'f'.repeat(24)}`);
@@ -287,9 +277,13 @@ describe('DashboardPage', () => {
 
   it('says what is missing when there are no sales and no products', () => {
     const { fixture } = setup(() => of(blank));
-    expect(text(el(fixture).querySelector('.daily .none'))).toContain('Sin ventas en este periodo');
-    expect(text(el(fixture).querySelector('.stock .none'))).toContain('Todavía no hay productos');
-    expect(text(el(fixture).querySelector('section.tile .detail'))).toBe('Sin ventas todavía');
+    expect(text(el(fixture).querySelector('app-daily-chart .none'))).toContain(
+      'Sin ingresos en este periodo',
+    );
+    expect(text(el(fixture).querySelector('[data-tile="topStock"] .none'))).toContain(
+      'Todavía no hay productos',
+    );
+    expect(text(el(fixture).querySelector('section.tile .detail'))).toBe('Sin ingresos todavía');
     expect(el(fixture).querySelector('.bars')).toBeNull();
   });
 
@@ -301,7 +295,7 @@ describe('DashboardPage', () => {
 
   it('ranks the sales by manufacturer and links each one to its stock', () => {
     const { fixture } = setup();
-    const rows = [...el(fixture).querySelectorAll('.makers .rank li')];
+    const rows = [...el(fixture).querySelectorAll('[data-tile="manufacturers"] .rank li')];
     expect(rows.map((row) => text(row.querySelector('.rank-label')))).toEqual([
       'Textil Norte',
       'Sin proveedor',
@@ -315,9 +309,9 @@ describe('DashboardPage', () => {
 
   it('leads from the stock of the best sellers to the stock sorted by sales and to the tickets', () => {
     const { fixture } = setup();
-    const head = el(fixture).querySelector('.stock .card-head a')!;
+    const head = el(fixture).querySelector('[data-tile="topStock"] .card-head a')!;
     expect(head.getAttribute('href')).toBe('/gestion/stock?orden=vendidos');
-    const row = el(fixture).querySelector('.stock .stock-rank a')!;
+    const row = el(fixture).querySelector('[data-tile="topStock"] .stock-rank a')!;
     expect(row.getAttribute('href')).toBe('/gestion/tickets?buscar=Agua');
   });
 
@@ -327,8 +321,10 @@ describe('DashboardPage', () => {
     fixture.detectChanges();
     const links = [...el(fixture).querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
     expect(links).toEqual([]);
-    expect(el(fixture).querySelector('.stock .card-head a')).toBeNull();
-    expect(text(el(fixture).querySelector('.stock .stock-rank a'))).toContain('Agua');
+    expect(el(fixture).querySelector('[data-tile="topStock"] .card-head a')).toBeNull();
+    expect(text(el(fixture).querySelector('[data-tile="topStock"] .stock-rank a'))).toContain(
+      'Agua',
+    );
   });
 
   it('shows the saved arrangement: only its widgets, in its order and at its sizes', () => {
@@ -339,9 +335,9 @@ describe('DashboardPage', () => {
     const cells = [...el(fixture).querySelectorAll<HTMLElement>('app-tile-grid .cell')];
     expect(cells.map((cell) => cell.dataset['tile'])).toEqual(['lowStock', 'purchases']);
     expect(cells[0]!.style.gridColumn).toContain('span 2');
-    expect(text(el(fixture).querySelector('.low'))).toContain('Pilas');
+    expect(text(el(fixture).querySelector('[data-tile="lowStock"]'))).toContain('Pilas');
     expect(squashed(cells[1])).toContain('363,00');
-    expect(el(fixture).querySelector('.daily')).toBeNull();
+    expect(el(fixture).querySelector('app-daily-chart')).toBeNull();
   });
 
   it('adds, removes and resets widgets while arranging, saving each change', () => {
@@ -370,6 +366,81 @@ describe('DashboardPage', () => {
     button('Hecho')!.click();
     fixture.detectChanges();
     expect(el(fixture).querySelector('.remove')).toBeNull();
+  });
+
+  describe('with the appointments', () => {
+    const headings = (fixture: ComponentFixture<DashboardPage>) =>
+      [...el(fixture).querySelectorAll('app-tile-grid h2')].map((h2) => text(h2));
+
+    it('alone, shows their widgets and nothing of the sales', () => {
+      const { fixture } = setup(
+        () => of({ ...dashboard, management: undefined, appointments }),
+        [],
+        expandSections(['appointments']),
+      );
+      expect(headings(fixture)).toEqual([
+        'Ingresos · 3 días',
+        'Hoy',
+        'Citas · 3 días',
+        'Citas por venir',
+        'Ingresos por día',
+        'Próximas citas',
+        'Servicios más pedidos',
+      ]);
+      const next = [...el(fixture).querySelectorAll('.next li')];
+      expect(next.map((row) => squashed(row))).toEqual([
+        'IriaHoy18:00Corte·Lucía',
+        'BraisMar24nov10:30Tinte',
+      ]);
+      expect(next[1]!.querySelector('a')!.getAttribute('href')).toBe(
+        '/citas/agenda?dia=2026-11-24',
+      );
+    });
+
+    it('and the sales, shows both and offers the rest', () => {
+      const { fixture } = setup(
+        () => of({ ...dashboard, appointments }),
+        [],
+        expandSections(['management', 'appointments']),
+      );
+      expect(headings(fixture)).toEqual(
+        expect.arrayContaining(['Beneficio · 3 días', 'Citas · 3 días', 'Más vendidos']),
+      );
+      expect(text(el(fixture).querySelector('[data-tile="sales"]'))).toContain('Ventas 50,00');
+      for (const cell of el(fixture).querySelectorAll('.cell')) {
+        expect(cell.querySelectorAll('section')).toHaveLength(1);
+      }
+    });
+  });
+
+  it('waits for the saved arrangement, so the widgets do not jump, and lets them in once', () => {
+    vi.useFakeTimers();
+    try {
+      const layout = new Subject<DashboardLayout>();
+      const { fixture, api } = setup();
+      const board = () => el(fixture).querySelector('app-tile-grid');
+      expect(board()!.className).toContain('entering');
+      vi.advanceTimersByTime(3000);
+      fixture.detectChanges();
+      expect(board()!.className).not.toContain('entering');
+      expect(board()!.className).not.toContain('fresh');
+
+      // Another period moves the figures, not the widgets.
+      el(fixture).querySelector<HTMLButtonElement>('.segmented button')!.click();
+      fixture.detectChanges();
+      expect(board()!.className).toContain('fresh');
+      expect(board()!.className).not.toContain('entering');
+
+      api.dashboardLayout = () => layout;
+      const slow = TestBed.createComponent(DashboardPage);
+      slow.detectChanges();
+      expect(el(slow).querySelector('app-tile-grid')).toBeNull();
+      layout.next({ tiles: [{ id: 'sales', w: 1, h: 1 }] });
+      slow.detectChanges();
+      expect(el(slow).querySelectorAll('.cell')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('on a phone the arrangement is edited from the end of the page', () => {

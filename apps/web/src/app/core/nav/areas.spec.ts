@@ -1,4 +1,5 @@
 import {
+  DASHBOARD_SECTIONS,
   SERVICE_IDS,
   type ServiceId,
   SECTION_IDS,
@@ -9,6 +10,7 @@ import {
 import { routes } from '../../app.routes';
 import {
   AREAS,
+  accessOf,
   areaById,
   areaOf,
   canVisit,
@@ -59,13 +61,22 @@ describe('areaOf', () => {
 
 describe('AREAS', () => {
   it('has one screen for each section of the catalogue, under its service', () => {
-    const access = AREAS.flatMap((area) => area.sections.map((section) => section.access));
-    expect(access.filter((id) => id !== 'admin')).toEqual(SECTION_IDS);
-    for (const area of AREAS) {
-      for (const section of area.sections) {
-        expect(section.access.split('.')[0]).toBe(area.access);
-      }
+    const access = AREAS.flatMap((area) => area.sections.flatMap((section) => section.access));
+    expect(new Set(access)).toEqual(new Set([...SECTION_IDS, 'admin']));
+    for (const { access, sections } of AREAS.filter(({ id }) => id !== 'negocio')) {
+      for (const section of sections) expect(String(section.access).split('.')[0]).toBe(access);
     }
+  });
+
+  it('has one dashboard for the services of the business, opened by any of them', () => {
+    expect(accessOf('/dashboard')).toEqual(DASHBOARD_SECTIONS);
+    for (const section of DASHBOARD_SECTIONS) {
+      expect(canVisit(user(section), '/dashboard')).toBe(true);
+      expect(visibleAreas(user(section)).map(({ id }) => id)).toEqual(['negocio']);
+    }
+    expect(canVisit(user('appointments.agenda', 'restaurant', 'personal'), '/dashboard')).toBe(
+      false,
+    );
   });
 
   it('every section address belongs to the area that lists it', () => {
@@ -88,12 +99,12 @@ describe('navDirection', () => {
   it('goes forward or back along the screens of the same area', () => {
     expect(navDirection('/notas', '/listas')).toBe('forward');
     expect(navDirection('/gastos', '/calendario')).toBe('back');
-    expect(navDirection('/gestion/dashboard', '/gestion/tickets')).toBe('forward');
+    expect(navDirection('/gestion/stock', '/gestion/tickets')).toBe('forward');
     expect(navDirection('/gestion/ventas', '/gestion/stock')).toBe('back');
   });
 
   it('just fades between areas, within one section and for unknown addresses', () => {
-    expect(navDirection('/notas', '/gestion/dashboard')).toBe('fade');
+    expect(navDirection('/notas', '/dashboard')).toBe('fade');
     expect(navDirection('/gestion/stock', '/gastos')).toBe('fade');
     expect(navDirection('/listas', '/listas/compras')).toBe('fade');
     expect(navDirection('/', '/notas')).toBe('fade');
@@ -115,9 +126,11 @@ describe('visibleAreas', () => {
   const urls = (areas: ReturnType<typeof visibleAreas>, id: string) =>
     areas.find((area) => area.id === id)?.sections.map((section) => section.url);
 
-  it('an admin sees the five areas with every section', () => {
+  it('an admin sees every area with every section', () => {
     const areas = visibleAreas(admin);
-    expect(ids(areas)).toEqual(['personal', 'gestion', 'restauracion', 'citas', 'admin']);
+    expect(ids(areas)).toEqual([
+      ...['personal', 'negocio', 'gestion', 'restauracion', 'citas', 'admin'],
+    ]);
     expect(urls(areas, 'personal')).toEqual(['/notas', '/listas', '/calendario', '/gastos']);
     expect(urls(areas, 'admin')).toEqual(['/admin/usuarios', '/admin/actividad']);
   });
@@ -125,6 +138,7 @@ describe('visibleAreas', () => {
   it('a user with every service never sees the administration', () => {
     expect(ids(visibleAreas(user(...SERVICE_IDS)))).toEqual([
       'personal',
+      'negocio',
       'gestion',
       'restauracion',
       'citas',
@@ -139,7 +153,7 @@ describe('visibleAreas', () => {
 
   it('an area whose access the user lacks is hidden', () => {
     const areas = visibleAreas(user('management'));
-    expect(ids(areas)).toEqual(['gestion']);
+    expect(ids(areas)).toEqual(['negocio', 'gestion']);
     expect(ids(visibleAreas(user('restaurant')))).toEqual(['restauracion']);
   });
 
@@ -172,7 +186,7 @@ describe('firstAllowedUrl', () => {
   it('is the first section in bar order', () => {
     expect(firstAllowedUrl(admin)).toBe('/notas');
     expect(firstAllowedUrl(user('restaurant', 'personal'))).toBe('/notas');
-    expect(firstAllowedUrl(user('restaurant', 'management'))).toBe('/gestion/dashboard');
+    expect(firstAllowedUrl(user('restaurant', 'management'))).toBe('/dashboard');
     expect(firstAllowedUrl(user('restaurant'))).toBe('/restauracion/reservas');
   });
 

@@ -1,106 +1,10 @@
-@use '../../../core/ui/surface';
+@use '../../core/ui/surface';
 
 /*
- * The charts of the dashboard, drawn with plain boxes. One series each, in a neutral grey, with the
- * best day in the accent colour; only the stock bar uses color to mean something (the same success,
- * warning and danger tokens as the stock table), and it always carries its labels and counts next to it.
+ * The lists of the dashboard. Their bars are a neutral grey; only the stock bar uses color to mean
+ * something (the same success, warning and danger tokens as the stock table), and it always carries its
+ * labels and counts next to it.
  */
-
-/* Daily sales: one bar per day, the best day as tall as the plot. */
-.readout strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.plot {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-}
-
-/* The value of the tallest bar, on a hairline across the top of the plot. */
-.plot-max {
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 18px;
-}
-
-.bars {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  align-items: stretch;
-  gap: var(--space-1);
-  min-height: 140px;
-  border-bottom: 1px solid var(--line);
-}
-
-/* The whole column is the hover target, so a short bar is as easy to point at as a tall one. */
-.slot {
-  display: flex;
-  flex: 1 1 0;
-  align-items: flex-end;
-  min-width: 0;
-}
-
-.bar {
-  /* Never fatter than 16px, so 90 days or 7 both read as bars. */
-  width: 60%;
-  max-width: 16px;
-  min-width: 4px;
-  min-height: 6px;
-  margin: 0 auto;
-  /* Flat at the bottom: it stands on the axis line. */
-  border-radius: 6px 6px 0 0;
-  background: var(--chart-bar);
-  transition: opacity var(--motion-fast);
-
-  &.best {
-    background: var(--accent);
-  }
-
-  /* A day with no sales keeps a mark, so the days can still be counted. */
-  &.zero {
-    min-height: 4px;
-    border-radius: 2px 2px 0 0;
-    background: var(--surface-3);
-  }
-}
-
-/* The amount of the day over its bar, as the bubble of app-info-tip; it stays inside the plot. */
-.tip {
-  position: absolute;
-  z-index: 1;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--text);
-  color: var(--bg);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-
-.bars.hovering .bar {
-  opacity: 0.35;
-}
-
-.bars.hovering .active .bar {
-  opacity: 1;
-}
-
-.axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 18px;
-}
 
 .stock-rank,
 .rank {
@@ -218,8 +122,8 @@
   }
 }
 
-/* A ranked list with no icon column (sales by manufacturer). */
-.rank.plain li {
+/* With no icon (the manufacturers, the services). */
+.rank li.plain {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     'label value'
@@ -290,6 +194,54 @@
 .when {
   width: 100%;
   max-width: 0;
+}
+
+@container (width < 230px) {
+  .when {
+    display: none;
+  }
+}
+
+/* Who comes next and when, over what for. */
+.next {
+  @include surface.rule-between;
+
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
+    padding-block: var(--space-2);
+  }
+
+  /* The whole row opens the agenda on that day. */
+  a[href]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .when-next {
+    font-weight: 600;
+  }
+
+  small {
+    grid-column: 1 / -1;
+    min-height: 20px;
+    font-size: var(--text-sm);
+    line-height: 20px;
+  }
+}
+
+/* The bars of a list grow with new figures, a row after another. */
+:host-context(.fresh) .fill {
+  transform-origin: left;
+  animation: grow-right var(--motion-glide) var(--ease-glide) backwards;
+  animation-delay: calc(0.05s + var(--row) * 0.03s);
 }
 
 /* The ranked lists spread their rows over the height of their card. */

@@ -18,6 +18,7 @@ import {
   CAPTURE_ACCESS,
   canVisit,
   hasAccess,
+  type Access,
   type AreaId,
   type NavUser,
   type SectionAccess,
@@ -41,12 +42,13 @@ export interface PaletteFilterOption {
   id: PaletteFilter;
   label: string;
   /** Shown only with this section or service; the others are always there. */
-  needs?: SectionAccess;
+  needs?: Access;
 }
 
 /** The areas with a chip of their own: it keeps every result of the area, its commands included. */
-type ChipArea = Exclude<AreaId, 'personal' | 'admin'>;
-const CHIP_AREAS = AREAS.filter(({ id }) => id !== 'personal' && id !== 'admin');
+type ChipArea = Exclude<AreaId, 'personal' | 'negocio' | 'admin'>;
+const NO_CHIP: readonly AreaId[] = ['personal', 'negocio', 'admin'];
+const CHIP_AREAS = AREAS.filter(({ id }) => !NO_CHIP.includes(id));
 
 export const PALETTE_FILTERS: readonly PaletteFilterOption[] = [
   { id: 'all', label: 'Todo' },
@@ -326,6 +328,13 @@ const COMMANDS: readonly CommandDef[] = [
       action: { type: 'go', url: target.url },
     }),
   ),
+  {
+    id: 'go-dashboard',
+    label: 'Ir a Dashboard',
+    keywords: 'negocio dashboard panel resumen ingresos ventas beneficio citas gestion abrir ir',
+    action: { type: 'go', url: '/dashboard' },
+    hint: () => 'negocio',
+  },
   // The sections of the other areas (the personal ones above carry their Shift shortcut).
   ...CHIP_AREAS.flatMap((area): CommandDef[] => {
     const { keywords, labelOf = (label) => label, more } = AREA_COMMANDS[area.id as ChipArea];

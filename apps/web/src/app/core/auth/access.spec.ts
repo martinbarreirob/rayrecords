@@ -114,7 +114,7 @@ describe('authChildGuard and the administration', () => {
 describe('homeGuard', () => {
   it('goes to the first section the user may open', async () => {
     setup({}, user({ services: ['restaurant', 'management'] }));
-    expect(await outcome(homeGuard)).toBe('/gestion/dashboard');
+    expect(await outcome(homeGuard)).toBe('/dashboard');
   });
 
   it('a restaurant-only user starts at the reservations', async () => {

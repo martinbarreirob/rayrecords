@@ -158,9 +158,9 @@ describe('adjacentSection (Alt+← / Alt+→)', () => {
   });
 
   it('inside management it walks the management sections and never leaves the area', () => {
-    expect(adjacentSection('/gestion/dashboard', 1)).toBe('/gestion/stock');
+    expect(adjacentSection('/gestion/stock', 1)).toBe('/gestion/ventas');
     expect(adjacentSection('/gestion/tickets', -1)).toBe('/gestion/ventas');
-    expect(adjacentSection('/gestion/dashboard', -1)).toBeNull();
+    expect(adjacentSection('/gestion/stock', -1)).toBeNull();
     expect(adjacentSection('/gestion/tickets', 1)).toBe('/gestion/caja');
     expect(adjacentSection('/gestion/caja', 1)).toBe('/gestion/compras');
     expect(adjacentSection('/gestion/proveedores', 1)).toBe('/gestion/exportacion');
@@ -199,7 +199,7 @@ describe('service-aware shortcuts', () => {
   it('Alt + arrows skip the sections the user cannot open', () => {
     // Somebody standing on a section they lost: there is nowhere to go in that area.
     expect(adjacentSection('/notas', 1, luis)).toBeNull();
-    expect(adjacentSection('/gestion/dashboard', 1, luis)).toBe('/gestion/stock');
+    expect(adjacentSection('/gestion/stock', 1, luis)).toBe('/gestion/ventas');
   });
 
   it('the administration has its own walk', () => {

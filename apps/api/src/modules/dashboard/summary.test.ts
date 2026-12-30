@@ -1,13 +1,32 @@
 import { DashboardSchema } from '@rayrecords/shared';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import type { ProductDoc, TicketDoc } from '../../db/documents';
+import type { ProductDoc, StockCategoryDoc, TicketDoc } from '../../db/documents';
+import type { CountedAppointment } from './appointments';
+import type { ManagementSources } from './management';
 import { summarize } from './summary';
 
 const ZONE = 'Europe/Madrid';
 /** Thursday 19 November 2026, 13:00 in Madrid. */
 const NOW = new Date('2026-11-19T12:00:00.000Z');
 const DRINKS = new ObjectId();
+
+const DRINKS_MARK = {
+  id: DRINKS.toHexString(),
+  name: 'Bebidas',
+  icon: 'bottle',
+  color: '#e8effc',
+  iconColor: '#1d4fb8',
+} as const;
+const { id: _id, ...look } = DRINKS_MARK;
+const categories: StockCategoryDoc[] = [
+  { _id: DRINKS, ...look, nameKey: 'bebidas', createdAt: NOW },
+];
+
+const NOTHING: ManagementSources = { tickets: [], products: [] };
+/** The management part of a 7-day dashboard. */
+const manage = (sources: Partial<ManagementSources>) =>
+  summarize({ management: { ...NOTHING, categories, ...sources } }, 7, ZONE, NOW).management!;
 
 function product(name: string, overrides: Partial<ProductDoc> = {}): ProductDoc {
   return {
@@ -77,13 +96,14 @@ const tickets = [
   ticket('2026-11-05T12:00:00.000Z', [[water, 100]]), // before both: ignored
 ];
 
-const summary = summarize(tickets, products, 7, ZONE, NOW);
+const whole = summarize({ management: { tickets, products, categories } }, 7, ZONE, NOW);
+const summary = whole.management!;
 
 describe('summarize', () => {
   it('covers the last days up to today, one entry per day', () => {
-    expect(summary.from).toBe('2026-11-13');
-    expect(summary.to).toBe('2026-11-19');
-    expect(summary.days.map((day) => day.date)).toEqual([
+    expect(whole.from).toBe('2026-11-13');
+    expect(whole.to).toBe('2026-11-19');
+    expect(whole.income.days.map((day) => day.date)).toEqual([
       '2026-11-13',
       '2026-11-14',
       '2026-11-15',
@@ -95,9 +115,9 @@ describe('summarize', () => {
   });
 
   it('puts each ticket on its day in the app time zone, with zeros on the quiet days', () => {
-    const byDate = Object.fromEntries(summary.days.map((day) => [day.date, day]));
-    expect(byDate['2026-11-18']).toMatchObject({ totalCents: 600, tickets: 1, units: 10 });
-    expect(byDate['2026-11-17']).toMatchObject({ totalCents: 0, tickets: 0, units: 0 });
+    const byDate = Object.fromEntries(whole.income.days.map((day) => [day.date, day]));
+    expect(byDate['2026-11-18']).toMatchObject({ totalCents: 600, tickets: 1, visits: 0 });
+    expect(byDate['2026-11-17']).toMatchObject({ totalCents: 0, tickets: 0 });
     expect(byDate['2026-11-13']).toMatchObject({ totalCents: 1000, tickets: 1 });
   });
 
@@ -126,7 +146,7 @@ describe('summarize', () => {
       ['Café', 1, 350],
     ]);
     // Each carries its current category; a product without one or deleted has none.
-    expect(summary.topProducts.map((p) => p.categoryId)).toEqual([
+    expect(summary.topProducts.map((p) => p.category?.id ?? null)).toEqual([
       DRINKS.toHexString(),
       null,
       null,
@@ -136,15 +156,23 @@ describe('summarize', () => {
 
   it('splits the sales by the current category; a deleted product has none', () => {
     expect(summary.categories).toEqual([
-      { categoryId: null, units: 3, totalCents: 2000 },
-      { categoryId: DRINKS.toHexString(), units: 14, totalCents: 1130 },
+      { category: null, units: 3, totalCents: 2000 },
+      { category: DRINKS_MARK, units: 14, totalCents: 1130 },
     ]);
+  });
+
+  it('gives a category saved before they had a look the default one', () => {
+    const old = { _id: DRINKS, name: 'Bebidas', nameKey: 'bebidas', createdAt: NOW };
+    const sources = { tickets, products, categories: [old as StockCategoryDoc] };
+    const board = summarize({ management: sources }, 7, ZONE, NOW);
+    expect(DashboardSchema.safeParse(board).success).toBe(true);
+    expect(board.management!.categories[1]!.category).toMatchObject({ name: 'Bebidas' });
   });
 
   it('costs a line at the unit cost of the sale, not at the one of today', () => {
     const repriced = { ...water, costCents: 50 };
     const sale = ticket('2026-11-19T09:00:00.000Z', [[water, 4]]); // sold when it cost 25
-    const result = summarize([sale], [repriced], 7, ZONE, NOW);
+    const result = manage({ tickets: [sale], products: [repriced] });
     expect(result.totals).toMatchObject({ totalCents: 240, costCents: 100 });
   });
 
@@ -162,7 +190,7 @@ describe('summarize', () => {
 
   it('does not ask for more of a product that is off sale', () => {
     const off = { ...batteries, inactive: true };
-    const { stock, lowStock } = summarize([], [water, coffee, off], 7, 'Europe/Madrid', NOW);
+    const { stock, lowStock } = manage({ products: [water, coffee, off] });
     expect(stock).toMatchObject({ products: 3, ok: 2, low: 1, out: 0 });
     expect(lowStock.map(({ name }) => name)).toEqual(['Café']);
   });
@@ -177,7 +205,7 @@ describe('summarize', () => {
 
   it('shows at most the last six tickets', () => {
     const many = Array.from({ length: 12 }, () => ticket('2026-11-19T09:00:00.000Z', [[water, 1]]));
-    expect(summarize(many, products, 7, ZONE, NOW).recentTickets).toHaveLength(6);
+    expect(manage({ tickets: many, products }).recentTickets).toHaveLength(6);
   });
 
   it('shows the last tickets, newest first', () => {
@@ -187,8 +215,9 @@ describe('summarize', () => {
   });
 
   it('is all zeros with no sales and no products', () => {
-    const blank = summarize([], [], 30, ZONE, NOW);
-    expect(blank.days).toHaveLength(30);
+    const { income, management } = summarize({ management: NOTHING }, 30, ZONE, NOW);
+    const blank = management!;
+    expect(income.days).toHaveLength(30);
     expect(blank.totals).toEqual({
       totalCents: 0,
       goodsCents: 0,
@@ -208,23 +237,25 @@ describe('summarize', () => {
     const maker = new ObjectId();
     const bag = product('Bolso', { priceCents: 1210, manufacturerId: maker, quantity: 0 });
     const book = product('Libro', { priceCents: 1040, vatRate: 4, quantity: 2, minQuantity: 3 });
-    const summary = summarize(
-      [
+    const summary = manage({
+      tickets: [
         ticket('2026-11-19T09:00:00.000Z', [
           [bag, 1],
           [book, 1],
         ]),
       ],
-      [bag, book, product('Agua')],
-      7,
-      ZONE,
-      NOW,
-    );
+      products: [bag, book, product('Agua')],
+      manufacturers: [{ _id: maker, name: 'Textil Norte' }],
+    });
     // 12,10 at 21 % carries 2,10; a line with no rate (like these) reads as 21 %: 10,40 carries 1,80.
     expect(summary.totals.vatCents).toBe(210 + 180);
     expect(summary.manufacturers).toEqual([
-      { manufacturerId: maker.toHexString(), units: 1, totalCents: 1210 },
-      { manufacturerId: null, units: 1, totalCents: 1040 },
+      {
+        manufacturer: { id: maker.toHexString(), name: 'Textil Norte' },
+        units: 1,
+        totalCents: 1210,
+      },
+      { manufacturer: null, units: 1, totalCents: 1040 },
     ]);
     expect(summary.lowStock.map((p) => [p.name, p.quantity])).toEqual([
       ['Bolso', 0],
@@ -253,7 +284,7 @@ describe('summarize: exchanges', () => {
     };
   }
 
-  const only = (restock: boolean) => summarize([exchange(restock)], products, 7, ZONE, NOW);
+  const only = (restock: boolean) => manage({ tickets: [exchange(restock)], products });
 
   it('can be shown when more was given back than sold, with no best seller below zero', () => {
     const refund = {
@@ -262,8 +293,9 @@ describe('summarize: exchanges', () => {
       totalCents: -water.priceCents,
       payment: 'cash' as const,
     };
-    const result = summarize([refund], products, 7, ZONE, NOW);
-    expect(DashboardSchema.safeParse(result).success).toBe(true);
+    const board = summarize({ management: { tickets: [refund], products } }, 7, ZONE, NOW);
+    expect(DashboardSchema.safeParse(board).success).toBe(true);
+    const result = board.management!;
     expect(result.today).toMatchObject({ totalCents: -water.priceCents, units: -1 });
     expect(result.topProducts).toEqual([]);
     expect(result.topStock).toEqual([]);
@@ -276,7 +308,7 @@ describe('summarize: exchanges', () => {
       ...sold,
       voucherPaid: { code: 'VL-AAAAAA', amountCents, balanceCents: 0, gift: true as const },
     };
-    const { totals } = summarize([paid], products, 7, ZONE, NOW);
+    const { totals } = manage({ tickets: [paid], products });
     expect(totals).toMatchObject({ totalCents: 0, goodsCents: amountCents });
   });
 
@@ -288,7 +320,7 @@ describe('summarize: exchanges', () => {
       voucherPaid: { code: 'VL-AAAAAA', amountCents, balanceCents: 0, compensation: true as const },
     };
     const left = { ...exchange(true), lines: [], totalCents: -water.priceCents };
-    const { totals } = summarize([compensated, left], products, 7, ZONE, NOW);
+    const { totals } = manage({ tickets: [compensated, left], products });
     expect(totals.totalCents).toBe(0);
   });
 
@@ -307,7 +339,85 @@ describe('summarize: exchanges', () => {
 
   it('takes the returned units off the product that was sold', () => {
     const waterSold = ticket('2026-11-19T08:00:00.000Z', [[water, 2]]);
-    const result = summarize([waterSold, exchange(true)], products, 7, ZONE, NOW);
+    const result = manage({ tickets: [waterSold, exchange(true)], products });
     expect(result.topProducts.find((row) => row.name === 'Agua')?.units).toBe(1);
+  });
+});
+
+describe('summarize: appointments', () => {
+  let clients = 0;
+  function visit(date: string, overrides: Partial<CountedAppointment> = {}): CountedAppointment {
+    return {
+      _id: new ObjectId(),
+      kind: 'appointment',
+      date,
+      time: '10:00',
+      status: 'done',
+      name: `Cliente ${++clients}`,
+      serviceName: 'Corte',
+      priceCents: 1200,
+      ...overrides,
+    };
+  }
+  const visits = [
+    visit('2026-11-10'), // the period before
+    visit('2026-11-14'),
+    visit('2026-11-15', { status: 'no_show' }),
+    visit('2026-11-16', { status: 'cancelled' }),
+    visit('2026-11-18', { serviceName: 'Tinte', priceCents: 4000 }),
+    visit('2026-11-19', { ticketId: new ObjectId() }), // charged at the till
+    visit('2026-11-19', { status: 'confirmed', time: '12:30' }), // gone by, not marked yet
+    visit('2026-11-19', { status: 'confirmed', time: '18:00', staffName: 'Lucía' }),
+    visit('2026-12-24', { status: 'pending', priceCents: 2500 }),
+  ];
+
+  it('alone, counts the price of what was attended, charged at the till or not', () => {
+    const { income, appointments, management } = summarize({ appointments: visits }, 7, ZONE, NOW);
+    expect(management).toBeUndefined();
+    expect(income.totals).toEqual({ totalCents: 1200 + 4000 + 1200, tickets: 0, visits: 3 });
+    expect(income.previous).toMatchObject({ totalCents: 1200, visits: 1 });
+    expect(income.today).toMatchObject({ totalCents: 1200, visits: 1 });
+    expect(appointments).toMatchObject({
+      attended: 3,
+      previousAttended: 1,
+      missed: 1,
+      cancelled: 1,
+      totalCents: 6400,
+      today: { count: 3, left: 1 },
+      booked: { count: 2, totalCents: 3700 },
+    });
+  });
+
+  it('with the sales, adds both up and counts once what was charged at the till', () => {
+    const sales = { tickets, products };
+    const { income } = summarize({ management: sales, appointments: visits }, 7, ZONE, NOW);
+    expect(income.totals).toEqual({
+      totalCents: summary.totals.totalCents + 1200 + 4000,
+      tickets: 4,
+      visits: 3,
+    });
+    expect(income.today).toMatchObject({ totalCents: 1530, tickets: 2, visits: 1 });
+    const byDate = Object.fromEntries(income.days.map((day) => [day.date, day]));
+    expect(byDate['2026-11-18']).toMatchObject({ totalCents: 600 + 4000, tickets: 1, visits: 1 });
+  });
+
+  it('lists what comes next and the services attended most', () => {
+    const board = summarize({ appointments: visits }, 7, ZONE, NOW);
+    expect(DashboardSchema.safeParse(board).success).toBe(true);
+    const { next, services } = board.appointments!;
+    expect(next.map(({ date, time, staffName }) => [date, time, staffName])).toEqual([
+      ['2026-11-19', '18:00', 'Lucía'],
+      ['2026-12-24', '10:00', undefined],
+    ]);
+    expect(services).toEqual([
+      { name: 'Corte', count: 2, totalCents: 2400 },
+      { name: 'Tinte', count: 1, totalCents: 4000 },
+    ]);
+  });
+
+  it('leaves the blocks of the agenda out', () => {
+    const block = visit('2026-11-19', { kind: 'block', status: 'confirmed', time: '20:00' });
+    const { appointments } = summarize({ appointments: [block] }, 7, ZONE, NOW);
+    expect(appointments).toMatchObject({ today: { count: 0, left: 0 }, booked: { count: 0 } });
   });
 });

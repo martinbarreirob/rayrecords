@@ -31,6 +31,7 @@ const CATALOGUE = {
     'restaurant.settings': 'Ajustes',
   },
   appointments: {
+    'appointments.dashboard': 'Dashboard',
     'appointments.agenda': 'Agenda',
     'appointments.clients': 'Clientes',
     'appointments.staff': 'Personal',
@@ -70,6 +71,15 @@ export function sectionsOf(service: ServiceId): SectionId[] {
 
 /** Every section, in canonical order. */
 export const SECTION_IDS: readonly SectionId[] = SERVICE_IDS.flatMap(sectionsOf);
+
+/**
+ * Any of them opens the dashboard, which is one for the whole business: each brings the figures and
+ * the widgets of its own service.
+ */
+export const DASHBOARD_SECTIONS = [
+  'management.dashboard',
+  'appointments.dashboard',
+] as const satisfies readonly SectionId[];
 
 /**
  * The section that makes the appointments those of a team: with it each person has their own hours

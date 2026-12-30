@@ -1,39 +1,14 @@
-@use '../../../core/ui/skeleton';
-@use '../../../core/ui/surface';
-@use '../../../core/ui/tile-grid/mosaic-grid';
-
-:host {
-  display: block;
-}
-
-@media (width >= 768px) {
-  :host(.page) {
-    padding-bottom: var(--space-4);
-  }
-}
-
-.alert {
-  margin-bottom: var(--space-3);
-}
-
-/* What can be done while the widgets are being arranged. */
-.arrange-hint {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-  color: var(--muted);
-}
+@use '../../core/ui/surface';
 
 /*
- * The widgets live in an `app-tile-grid`, which gives each one its cells; here is only how
- * a widget looks inside them. Every widget fills its cells, whatever their size: a figure stays
- * put and a list scrolls inside its card when it holds more than fits.
+ * How a widget looks inside its cells of the `app-tile-grid`, for the components that draw one. It
+ * fills them, whatever their size: a figure stays put and a list scrolls inside its card when it holds
+ * more than fits.
  */
-.board {
-  /* Widgets are the colour of what the lifted one passes over: a ring of the page tells them apart. */
-  --lift-ring: 6px solid var(--bg);
-  --size-ring: 2px solid var(--accent-text);
-  --slot: var(--page-tint);
-
-  @include skeleton.refreshing;
+:host {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
 }
 
 /* Clipped sideways and under it: a widget can be made smaller than what it holds. */
@@ -136,14 +111,10 @@
     flex-wrap: wrap;
     gap: 0 var(--space-3);
   }
-
-  .when {
-    display: none;
-  }
 }
 
 /* While the widgets are arranged their cross takes the place of what is across the title. */
-.arranging {
+:host-context(.arranging) {
   .tile-head app-icon,
   .card-head > :not(h2) {
     visibility: hidden;
@@ -173,82 +144,7 @@
   color: var(--muted);
 }
 
-/* The widget list: each entry is a name over what it shows. */
-.widget-menu {
-  width: min(320px, 86vw);
-}
-
-.widget-opt {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding-block: 10px;
-
-  strong {
-    font-weight: 500;
-  }
-
-  small {
-    color: var(--muted);
-    font-size: var(--text-sm);
-    line-height: 18px;
-  }
-}
-
-/* Loading skeleton: blocks where the default widgets will be. */
-.skel-in {
-  @include skeleton.reveal;
-}
-
-.ghost-room {
-  container-type: inline-size;
-}
-
-.ghosts {
-  @include mosaic-grid.grid;
-}
-
-.ghost {
-  border-radius: var(--radius-container);
-
-  &.wide {
-    grid-column: span min(3, var(--cols));
-    grid-row: span 2;
-  }
-
-  &.tall {
-    grid-row: span 2;
-  }
-}
-
 @media (width <= 767px) {
-  /* The last thing on the page; while the widgets are arranged it floats, always at hand. */
-  .arrange-foot {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-top: var(--gap);
-
-    &.on {
-      position: sticky;
-      bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-      z-index: var(--z-nav);
-      box-shadow: var(--float-shadow);
-      @include surface.card(var(--space-3));
-    }
-
-    > * {
-      flex: 1 1 auto;
-    }
-  }
-
-  .arrange-foot > .arrange-hint {
-    flex: 1 1 100%;
-    margin: 0;
-    font-size: var(--text-sm);
-    text-align: center;
-  }
-
   /* The best day goes under its title when both do not fit. */
   .card-head {
     flex-wrap: wrap;
@@ -258,14 +154,5 @@
   /* One column: a card is as tall as its rows and nothing scrolls inside it. */
   .scroll {
     overflow: visible;
-  }
-
-  /* The period switch takes its own row under the title and spans it. */
-  .segmented {
-    flex: 1 1 100%;
-  }
-
-  .arrange {
-    flex: 1 1 100%;
   }
 }

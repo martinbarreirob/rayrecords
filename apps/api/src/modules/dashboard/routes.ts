@@ -3,40 +3,57 @@ import {
   DashboardLayoutSchema,
   DashboardQuerySchema,
   DashboardSchema,
-  addDays,
   startOfDayIn,
   todayIn,
 } from '@rayrecords/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { ObjectId } from 'mongodb';
+import type { Collections } from '../../db/client';
+import { hasSection } from '../auth/access';
+import { APPOINTMENT_FIELDS, type CountedAppointment } from './appointments';
+import type { ManagementSources } from './management';
+import { spanOf, type Span } from './span';
 import { summarize } from './summary';
+
+async function managementSources(c: Collections, span: Span): Promise<ManagementSources> {
+  // The newest tickets of all are among those of both periods, or there are none: a shop with no
+  // sale in twice the period shows no recent tickets.
+  const since = startOfDayIn(span.previousFrom, DEFAULT_TIME_ZONE);
+  const [tickets, products, purchases, categories, manufacturers] = await Promise.all([
+    c.tickets.find({ createdAt: { $gte: since }, voidedAt: { $exists: false } }).toArray(),
+    c.products.find().toArray(),
+    c.purchases.find({ date: { $gte: span.from, $lte: span.to } }).toArray(),
+    c.stockCategories.find().toArray(),
+    c.manufacturers.find().project<{ _id: ObjectId; name: string }>({ name: 1 }).toArray(),
+  ]);
+  return { tickets, products, purchases, categories, manufacturers };
+}
+
+const appointmentsSource = (c: Collections, span: Span) =>
+  c.appointments
+    .find({ kind: 'appointment', date: { $gte: span.previousFrom } })
+    .project<CountedAppointment>(APPOINTMENT_FIELDS)
+    .sort({ date: 1, time: 1 })
+    .toArray();
 
 export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
   const c = app.data;
 
   /**
-   * The management dashboard in one request: sales of the last `days` days (7, 30 or 90) against
-   * the same span before, best sellers, sales by category and the state of the stock.
+   * The dashboard in one request: what came in over the last `days` days (7, 30 or 90) against the
+   * same span before, and the part of each service whose dashboard the user has.
    */
   app.get(
     '/dashboard',
     { schema: { querystring: DashboardQuerySchema, response: { 200: DashboardSchema } } },
-    async (request) => {
-      const { days } = request.query;
+    async ({ query: { days }, user }) => {
       const now = new Date();
-      const today = todayIn(DEFAULT_TIME_ZONE, now);
-      // The period and the one before it; the newest tickets of all are among them, or there
-      // are none (a shop with no sale in twice the period shows no recent tickets).
-      const since = startOfDayIn(
-        addDays(todayIn(DEFAULT_TIME_ZONE, now), -(2 * days - 1)),
-        DEFAULT_TIME_ZONE,
-      );
-      const [tickets, products, purchases] = await Promise.all([
-        c.tickets.find({ createdAt: { $gte: since }, voidedAt: { $exists: false } }).toArray(),
-        c.products.find().toArray(),
-        c.purchases.find({ date: { $gte: addDays(today, -(days - 1)), $lte: today } }).toArray(),
+      const span = spanOf(days, todayIn(DEFAULT_TIME_ZONE, now));
+      const [management, appointments] = await Promise.all([
+        hasSection(user, 'management.dashboard') ? managementSources(c, span) : undefined,
+        hasSection(user, 'appointments.dashboard') ? appointmentsSource(c, span) : undefined,
       ]);
-      return summarize(tickets, products, days, DEFAULT_TIME_ZONE, now, purchases);
+      return summarize({ management, appointments }, days, DEFAULT_TIME_ZONE, now);
     },
   );
 

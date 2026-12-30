@@ -76,9 +76,9 @@ describe('services and routes (tester)', () => {
 
   it('a management-only user lands on the dashboard and cannot open the restaurant', async () => {
     const router = setup(user(['management']));
-    expect(await land(router, '/')).toBe('/gestion/dashboard');
-    expect(await land(router, '/restauracion/servicio')).toBe('/gestion/dashboard');
-    expect(await land(router, '/calendario')).toBe('/gestion/dashboard');
+    expect(await land(router, '/')).toBe('/dashboard');
+    expect(await land(router, '/restauracion/servicio')).toBe('/dashboard');
+    expect(await land(router, '/calendario')).toBe('/dashboard');
   });
 
   it('a user with no service ends on the account from any address, without looping', async () => {

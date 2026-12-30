@@ -1,18 +1,13 @@
 import {
   CreateProductSchema,
   CreateStockCategorySchema,
-  DEFAULT_CATEGORY_COLOR,
-  DEFAULT_CATEGORY_ICON,
-  DEFAULT_CATEGORY_ICON_COLOR,
   DEFAULT_VAT_RATE,
   ObjectIdString,
   ProductSchema,
-  CATEGORY_ICONS,
   StockCategorySchema,
   UpdateProductSchema,
   UpdateStockCategorySchema,
   type Product,
-  type StockCategory,
 } from '@rayrecords/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { ObjectId } from 'mongodb';
@@ -21,26 +16,12 @@ import type { ProductDoc, StockCategoryDoc } from '../../db/documents';
 import { ApiError } from '../../http/errors';
 import { isDuplicateKey } from '../../http/mongo';
 import { categoryNameKey } from '../categories/naming';
+import { toCategory } from './category';
 
 const IdParams = z.object({ id: ObjectIdString });
 
 // The seeder and the tests take the name helper from here.
 export { categoryNameKey };
-
-/**
- * Categories saved before they had a look get the default one, and so does an icon that is no
- * longer on the list (the icon set changed once), instead of failing the whole response.
- */
-function toCategory(doc: StockCategoryDoc): StockCategory {
-  return {
-    id: doc._id.toHexString(),
-    name: doc.name,
-    icon: CATEGORY_ICONS.includes(doc.icon) ? doc.icon : DEFAULT_CATEGORY_ICON,
-    color: doc.color ?? DEFAULT_CATEGORY_COLOR,
-    iconColor: doc.iconColor ?? DEFAULT_CATEGORY_ICON_COLOR,
-    createdAt: doc.createdAt.toISOString(),
-  };
-}
 
 function toProduct(doc: ProductDoc): Product {
   return {

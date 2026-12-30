@@ -357,7 +357,7 @@ export interface UserDoc {
   };
   /** Arrangement of the lists screen; missing until the user arranges it. */
   listsLayout?: ListTile[];
-  /** Arrangement of the management dashboard; missing or empty until the user arranges it. */
+  /** Arrangement of the dashboard; missing or empty until the user arranges it. */
   dashboardLayout?: DashboardTile[];
   createdAt: Date;
   updatedAt?: Date;

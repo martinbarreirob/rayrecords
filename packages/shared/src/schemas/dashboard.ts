@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { DASHBOARD_MAX_H, DASHBOARD_MAX_W, DASHBOARD_WIDGETS } from '../dashboard-constants';
+import { AppointmentSchema } from './appointments';
 import { Cents, DateOnlySchema, IsoDateTime, ObjectIdString } from './common';
+import { StockCategorySchema } from './stock';
 
 const Count = z.number().int().nonnegative();
 
@@ -31,14 +33,19 @@ export const DashboardQuerySchema = z.object({
 });
 
 /**
- * Everything the management dashboard shows, worked out by the server in one go. Days are
- * calendar days in the app's time zone; the period ends today and `days` has one entry per day,
- * also for the days with no sales.
+ * What came in over some span, from every service the user has: the sales of the till and the
+ * appointments attended. An appointment charged at the till is in its ticket, and its money counts
+ * once. `visits` are all the appointments attended.
  */
-export const DashboardSchema = z.object({
-  from: DateOnlySchema,
-  to: DateOnlySchema,
-  days: z.array(SalesTotalsSchema.extend({ date: DateOnlySchema })),
+export const IncomeSchema = z.object({ totalCents: Cents, tickets: Count, visits: Count });
+export type Income = z.infer<typeof IncomeSchema>;
+
+/** A category as it is shown next to a figure. */
+const CategoryMarkSchema = StockCategorySchema.omit({ createdAt: true });
+export type CategoryMark = z.infer<typeof CategoryMarkSchema>;
+
+/** What the dashboard shows of the management. */
+export const ManagementBoardSchema = z.object({
   totals: SalesTotalsSchema,
   /** The same number of days right before the period, to compare against. */
   previous: SalesTotalsSchema,
@@ -49,7 +56,7 @@ export const DashboardSchema = z.object({
       productId: ObjectIdString,
       name: z.string(),
       /** The product's current category; `null` when it has none or was deleted. */
-      categoryId: ObjectIdString.nullable(),
+      category: CategoryMarkSchema.nullable(),
       units: Count,
       totalCents: Cents,
     }),
@@ -60,7 +67,7 @@ export const DashboardSchema = z.object({
    */
   categories: z.array(
     z.object({
-      categoryId: ObjectIdString.nullable(),
+      category: CategoryMarkSchema.nullable(),
       units: z.number().int(),
       totalCents: Cents,
     }),
@@ -68,7 +75,7 @@ export const DashboardSchema = z.object({
   /** Sales of the period by the product's current manufacturer; `null` gathers the rest. */
   manufacturers: z.array(
     z.object({
-      manufacturerId: ObjectIdString.nullable(),
+      manufacturer: z.object({ id: ObjectIdString, name: z.string() }).nullable(),
       units: z.number().int(),
       totalCents: Cents,
     }),
@@ -116,6 +123,54 @@ export const DashboardSchema = z.object({
       units: z.number().int(),
     }),
   ),
+});
+export type ManagementBoard = z.infer<typeof ManagementBoardSchema>;
+
+/** What the dashboard shows of the appointments. Attended is what was marked as such. */
+export const AppointmentsBoardSchema = z.object({
+  /** The period, and the same number of days before it. */
+  attended: Count,
+  previousAttended: Count,
+  missed: Count,
+  cancelled: Count,
+  /** The price of the ones attended, charged at the till or not. */
+  totalCents: Cents,
+  /** Today's, leaving out the cancelled ones, and how many of them are still to come. */
+  today: z.object({ count: Count, left: Count }),
+  /** Everything booked from now on, whatever the day. */
+  booked: z.object({ count: Count, totalCents: Cents }),
+  /** The next ones to come, at most five. */
+  next: z.array(
+    AppointmentSchema.pick({
+      id: true,
+      date: true,
+      time: true,
+      name: true,
+      serviceName: true,
+      staffName: true,
+    }),
+  ),
+  /** The services attended most in the period, at most five. */
+  services: z.array(z.object({ name: z.string(), count: Count, totalCents: Cents })),
+});
+export type AppointmentsBoard = z.infer<typeof AppointmentsBoardSchema>;
+
+/**
+ * The dashboard of a business, worked out by the server in one go: what came in from all the
+ * services of the user together, and the part of each one they have. Days are calendar days in the
+ * app's time zone; the period ends today and `days` has one entry per day, also for the quiet ones.
+ */
+export const DashboardSchema = z.object({
+  from: DateOnlySchema,
+  to: DateOnlySchema,
+  income: z.object({
+    days: z.array(IncomeSchema.extend({ date: DateOnlySchema })),
+    totals: IncomeSchema,
+    previous: IncomeSchema,
+    today: IncomeSchema,
+  }),
+  management: ManagementBoardSchema.optional(),
+  appointments: AppointmentsBoardSchema.optional(),
 });
 export type Dashboard = z.infer<typeof DashboardSchema>;
 

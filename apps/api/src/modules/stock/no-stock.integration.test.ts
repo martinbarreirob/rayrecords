@@ -73,9 +73,9 @@ describe.skipIf(!h)('products without stock or with an open price (integration)'
   });
 
   it('is never sold out on the dashboard', async () => {
-    const before = ((await call('GET', '/dashboard')).body as Dashboard).stock.out;
+    const before = ((await call('GET', '/dashboard')).body as Dashboard).management!.stock.out;
     const service = await create({ name: 'Arreglo', noStock: true });
-    const { stock, lowStock } = (await call('GET', '/dashboard')).body as Dashboard;
+    const { stock, lowStock } = ((await call('GET', '/dashboard')).body as Dashboard).management!;
     expect(stock.out).toBe(before);
     expect(lowStock.map(({ id }) => id)).not.toContain(service.id);
   });

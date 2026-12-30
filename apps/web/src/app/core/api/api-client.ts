@@ -391,7 +391,7 @@ export abstract class ApiClient {
   /** Undoes a purchase and takes its units back out; 409 if some were already sold. */
   abstract deletePurchase(id: string): Observable<void>;
 
-  /** The management dashboard for the last 7, 30 or 90 days. */
+  /** The dashboard of the business, with the services of the user, for the last 7, 30 or 90 days. */
   abstract dashboard(days: number): Observable<Dashboard>;
   /** The arrangement of the dashboard; no tiles means the default one. */
   abstract dashboardLayout(): Observable<DashboardLayout>;

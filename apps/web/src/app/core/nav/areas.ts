@@ -1,4 +1,5 @@
 import {
+  DASHBOARD_SECTIONS,
   SECTION_LABELS,
   SERVICE_LABELS,
   isServiceId,
@@ -11,16 +12,19 @@ import type { IconName } from '../ui/tabler-icons.generated';
 
 /**
  * The areas of the app: one per service (Personal, Gestión, Restauración and Citas, with the
- * sections of the shared catalogue) and the administration, for admins only. Each section says what
+ * sections of the shared catalogue), the business as a whole, whose dashboard is one for all of its
+ * services, and the administration, for admins only. Each section says what
  * opens it, and everything else here derives from that.
  * The side bar lists the sections the user may use, one group per area.
  * Pure data and functions, with no Angular and no Zod, so the shell can use them without cost.
  */
 
-export type AreaId = 'personal' | 'gestion' | 'restauracion' | 'citas' | 'admin';
+export type AreaId = 'personal' | 'negocio' | 'gestion' | 'restauracion' | 'citas' | 'admin';
 
 /** What opens an address: a section, a service (any of its sections), or being an admin. */
 export type SectionAccess = SectionId | ServiceId | 'admin';
+/** The same, or any of several. */
+export type Access = SectionAccess | readonly SectionAccess[];
 
 /** What writing a note or task needs: the notes, or the lists alone (then it must name one). */
 export const CAPTURE_ACCESS: readonly SectionAccess[] = ['personal.notes', 'personal.lists'];
@@ -30,7 +34,7 @@ export interface Section {
   readonly url: string;
   readonly icon: IconName;
   /** What opens the section and every address under it. */
-  readonly access: SectionId | 'admin';
+  readonly access: Access;
 }
 
 /** The parts of a user the navigation looks at. */
@@ -40,7 +44,7 @@ export interface Area {
   readonly id: AreaId;
   readonly label: string;
   /** What opens the addresses of the area that are in none of its sections. */
-  readonly access: ServiceId | 'admin';
+  readonly access: Access;
   readonly sections: readonly Section[];
 }
 
@@ -65,11 +69,23 @@ export const AREAS: readonly Area[] = [
     ],
   },
   {
+    id: 'negocio',
+    label: 'Negocio',
+    access: DASHBOARD_SECTIONS,
+    sections: [
+      {
+        label: 'Dashboard',
+        url: '/dashboard',
+        icon: 'layout-dashboard',
+        access: DASHBOARD_SECTIONS,
+      },
+    ],
+  },
+  {
     id: 'gestion',
     label: SERVICE_LABELS.management,
     access: 'management',
     sections: [
-      at('management.dashboard', '/gestion/dashboard', 'layout-dashboard'),
       at('management.stock', '/gestion/stock', 'box'),
       at('management.sales', '/gestion/ventas', 'shopping-cart'),
       at('management.tickets', '/gestion/tickets', 'receipt'),
@@ -134,7 +150,8 @@ export function areaOf(url: string): AreaId {
 }
 
 /** Whether `user` may open what `access` asks for. */
-export function hasAccess(user: NavUser, access: SectionAccess): boolean {
+export function hasAccess(user: NavUser, access: Access): boolean {
+  if (typeof access !== 'string') return access.some((one) => hasAccess(user, one));
   if (access === 'admin') return user.role === 'admin';
   if (isServiceId(access)) return servicesOf(user.sections).includes(access);
   return user.sections.includes(access);
@@ -164,7 +181,7 @@ export function firstAllowedUrl(user: NavUser | null): string {
  * What opens the address: the access of its section, that of the area for an address of the area in
  * none of its sections, or `null` for free addresses (the root, the own account, the reset page).
  */
-export function accessOf(url: string): SectionAccess | null {
+export function accessOf(url: string): Access | null {
   return sectionOf(url)?.access ?? areaAt(url)?.access ?? null;
 }
 

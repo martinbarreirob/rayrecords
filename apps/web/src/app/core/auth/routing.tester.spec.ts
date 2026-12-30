@@ -53,7 +53,7 @@ describe('app routes and access (tester)', () => {
 
   it('a nested list address without personal goes to the first allowed section', async () => {
     const router = setup(user(['management']));
-    expect(await land(router, '/listas/compras')).toBe('/gestion/dashboard');
+    expect(await land(router, '/listas/compras')).toBe('/dashboard');
   });
 
   it('a nested management address without management is refused', async () => {
@@ -68,7 +68,7 @@ describe('app routes and access (tester)', () => {
 
   it('the root of a user with management only opens the dashboard', async () => {
     const router = setup(user(['management']));
-    expect(await land(router, '/')).toBe('/gestion/dashboard');
+    expect(await land(router, '/')).toBe('/dashboard');
   });
 
   it('a user with no service lands on their account, which always opens', async () => {

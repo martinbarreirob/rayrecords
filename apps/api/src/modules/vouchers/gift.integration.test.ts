@@ -59,7 +59,11 @@ describe.skipIf(!h)('gift vouchers (integration)', () => {
     expect(compensations.map(({ code }) => code)).not.toContain(codes[0]);
 
     const dashboard = (await call('GET', '/dashboard')).body as Dashboard;
-    expect(dashboard.today).toMatchObject({ totalCents: 7000, vatCents: 0, tickets: 1 });
+    expect(dashboard.management!.today).toMatchObject({
+      totalCents: 7000,
+      vatCents: 0,
+      tickets: 1,
+    });
   });
 
   it('is spent in parts, with its VAT, and is not a sale again', async () => {
@@ -67,7 +71,8 @@ describe.skipIf(!h)('gift vouchers (integration)', () => {
     const sold = await sell({ giftVouchers: [{ amountCents: 2000 }] });
     const { code } = sold.giftVouchers![0]!;
     const before = await expectedCash();
-    const today = async () => ((await call('GET', '/dashboard')).body as Dashboard).today;
+    const today = async () =>
+      ((await call('GET', '/dashboard')).body as Dashboard).management!.today;
     const { totalCents, vatCents } = await today();
     const spent = await sell({ lines: [{ productId: disc.id, quantity: 1 }], voucher: { code } });
     expect(spent.voucherPaid).toEqual({ code, amountCents: 1210, balanceCents: 790, gift: true });

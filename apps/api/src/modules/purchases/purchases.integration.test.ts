@@ -343,7 +343,7 @@ describe.skipIf(!h)('manufacturers and purchases (integration)', () => {
   });
 
   it('shows sales by manufacturer, purchases and low stock on the dashboard', async () => {
-    const dashboard = (await call('GET', '/dashboard?days=7')).body as Dashboard;
+    const dashboard = ((await call('GET', '/dashboard?days=7')).body as Dashboard).management!;
     expect(dashboard.manufacturers.length).toBeGreaterThan(0);
     expect(dashboard.purchases).toEqual(
       expect.objectContaining({ count: expect.any(Number), totalCents: expect.any(Number) }),

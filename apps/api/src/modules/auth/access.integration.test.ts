@@ -284,12 +284,8 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
         'GET /review/pending',
         'GET /expenses/summary',
       ],
-      'management.dashboard': [
-        'GET /dashboard?days=30',
-        'PUT /dashboard/layout',
-        'GET /stock/categories',
-        'GET /manufacturers',
-      ],
+      'management.dashboard': ['GET /dashboard?days=30', 'PUT /dashboard/layout'],
+      'appointments.dashboard': ['GET /dashboard?days=30', 'PUT /dashboard/layout'],
       'management.stock': [
         'GET /stock/products',
         'POST /stock/products',
@@ -412,7 +408,13 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
       'personal.lists': ['GET /note-cards', 'GET /calendar', 'GET /accounts'],
       'personal.calendar': ['GET /note-cards', 'PATCH /items/:id', 'POST /capture'],
       'personal.expenses': ['GET /lists', 'GET /note-cards', 'GET /events', 'POST /capture'],
-      'management.dashboard': ['GET /tickets', 'GET /stock/products', 'POST /stock/categories'],
+      'management.dashboard': [
+        'GET /tickets',
+        'GET /stock/products',
+        'GET /stock/categories',
+        'GET /manufacturers',
+      ],
+      'appointments.dashboard': ['GET /appointments', 'GET /appointments/clients', 'GET /tickets'],
       'management.stock': ['GET /tickets', 'POST /tickets', 'GET /purchases', 'GET /dashboard'],
       'management.sales': [
         'GET /tickets',

@@ -79,7 +79,7 @@ describe.skipIf(!h)('void reasons and voided closed tickets (integration)', () =
     const today = todayIn(DEFAULT_TIME_ZONE);
 
     const dashboardTickets = async () =>
-      ((await call('GET', '/dashboard?days=7')).body as Dashboard).totals.tickets;
+      ((await call('GET', '/dashboard?days=7')).body as Dashboard).income.totals.tickets;
     const exportedTickets = async () =>
       (
         (

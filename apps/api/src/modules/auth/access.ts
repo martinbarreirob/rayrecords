@@ -1,4 +1,4 @@
-import { EXPORT_SECTIONS, type SectionId } from '@rayrecords/shared';
+import { DASHBOARD_SECTIONS, EXPORT_SECTIONS, type SectionId } from '@rayrecords/shared';
 import type { FastifyInstance } from 'fastify';
 import { ApiError } from '../../http/errors';
 
@@ -60,8 +60,8 @@ export const ROUTE_ACCESS: Readonly<Record<string, AccessRule>> = {
   '/expenses': ['personal.expenses'],
   '/review': ['personal.expenses'],
 
-  // The dashboard adds everything up itself; it only reads the names of categories and suppliers.
-  '/dashboard': ['management.dashboard'],
+  // The dashboard adds everything up itself, with the part of each service the user has.
+  '/dashboard': DASHBOARD_SECTIONS,
 
   // Stock. The till and a purchase pick products, a supplier counts theirs; a purchase also creates
   // the products that arrive and updates their prices.
@@ -71,7 +71,7 @@ export const ROUTE_ACCESS: Readonly<Record<string, AccessRule>> = {
     DELETE: ['management.stock'],
   },
   '/stock/categories': {
-    read: ['management.stock', 'management.sales', 'management.dashboard'],
+    read: ['management.stock', 'management.sales'],
     write: ['management.stock'],
   },
   '/sales/top-products': ['management.stock', 'management.sales'],
@@ -99,12 +99,7 @@ export const ROUTE_ACCESS: Readonly<Record<string, AccessRule>> = {
   '/purchases': ['management.purchases'],
   // Suppliers. A product and a purchase choose one, and create it when it is new.
   '/manufacturers': {
-    read: [
-      'management.suppliers',
-      'management.stock',
-      'management.purchases',
-      'management.dashboard',
-    ],
+    read: ['management.suppliers', 'management.stock', 'management.purchases'],
     write: ['management.suppliers'],
     POST: ['management.suppliers', 'management.stock', 'management.purchases'],
   },

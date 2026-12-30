@@ -2,17 +2,13 @@ import type { Routes } from '@angular/router';
 import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 
 /**
- * The management area: dashboard, stock, sales, tickets, the cash close, purchases and
- * manufacturers, each loaded on first visit.
+ * The management area: stock, sales, tickets, the cash close, purchases and manufacturers, each
+ * loaded on first visit.
  */
 export const MANAGEMENT_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-  {
-    path: 'dashboard',
-    title: 'Dashboard · Gestión · RayRecords',
-    loadComponent: () => import('./dashboard/dashboard-page').then((m) => m.DashboardPage),
-    providers: [providePrimeNgTheme()],
-  },
+  { path: '', pathMatch: 'full', redirectTo: '/dashboard' },
+  // It was of the management alone, before being one for the whole business.
+  { path: 'dashboard', redirectTo: '/dashboard' },
   {
     path: 'stock',
     title: 'Stock · Gestión · RayRecords',
