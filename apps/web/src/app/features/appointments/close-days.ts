@@ -95,7 +95,19 @@ const LISTED = 6;
     }
   `,
   template: `
-    <app-card-modal [heading]="title()" [label]="title()" (closed)="closed.emit()">
+    <app-card-modal
+      [heading]="title()"
+      [error]="error() || store.error()"
+      [back]="asking() && !day()"
+      freeBack
+      (backed)="asking.set(false)"
+      [saveLabel]="saveLabel()"
+      saveWide
+      [saveDisabled]="!to() || tooLong() || items() === null || store.saving()"
+      [cancelLabel]="deciding() ? '' : 'Cancelar'"
+      (confirmed)="go()"
+      (closed)="closed.emit()"
+    >
       @if (day() && affected().length === 0) {
         <p class="muted" role="status">
           {{ items() ? 'No hay citas ese día.' : error() ? '' : 'Mirando si hay citas…' }}
@@ -181,35 +193,14 @@ const LISTED = 6;
         </p>
       }
 
-      <div foot class="dialog-foot wide">
-        @if (error() || store.error(); as message) {
-          <p class="alert" role="alert">{{ message }}</p>
-        }
-        @if (asking() && affected().length > 0) {
-          <button type="button" class="btn" [disabled]="store.saving()" (click)="apply(false)">
-            Cerrar y mantener
-            {{ affected().length === 1 ? 'la cita' : 'las ' + affected().length + ' citas' }}
-          </button>
-          <button
-            type="button"
-            class="btn primary"
-            [disabled]="store.saving()"
-            (click)="apply(true)"
-          >
-            {{ cancelLabel() }}
-          </button>
-        } @else {
-          <span class="sum">{{ to() ? span(from(), to()) : '' }}</span>
-          <button
-            type="button"
-            class="btn primary"
-            [disabled]="!to() || tooLong() || items() === null || store.saving()"
-            (click)="affected().length > 0 ? asking.set(true) : apply(false)"
-          >
-            {{ !to() || length() === 1 ? 'Cerrar el día' : 'Cerrar ' + length() + ' días' }}
-          </button>
-        }
-      </div>
+      @if (deciding()) {
+        <button foot type="button" class="btn" [disabled]="store.saving()" (click)="apply(false)">
+          Cerrar y mantener
+          {{ affected().length === 1 ? 'la cita' : 'las ' + affected().length + ' citas' }}
+        </button>
+      } @else if (to()) {
+        <span foot class="sum">{{ span(from(), to()) }}</span>
+      }
     </app-card-modal>
   `,
 })
@@ -265,6 +256,12 @@ export class CloseDays {
     const what = all.length === 1 ? 'ancelarla' : 'ancelarlas';
     return all.some((a) => a.email) ? `C${what} y avisar por email` : `Cerrar y c${what}`;
   });
+  /** There are appointments, and what to do with them is asked. */
+  protected readonly deciding = computed(() => this.asking() && this.affected().length > 0);
+  protected readonly saveLabel = computed(() => {
+    if (this.deciding()) return this.cancelLabel();
+    return !this.to() || this.length() === 1 ? 'Cerrar el día' : `Cerrar ${this.length()} días`;
+  });
   /** Who gets no email, so somebody has to tell them. */
   protected readonly toCall = computed(() => {
     // Once each, however many appointments they have.
@@ -311,6 +308,11 @@ export class CloseDays {
       this.to.set(this.from());
       this.from.set(date);
     } else this.to.set(date);
+  }
+
+  protected go(): void {
+    if (this.affected().length > 0 && !this.asking()) this.asking.set(true);
+    else this.apply(this.deciding());
   }
 
   protected apply(cancel: boolean): void {

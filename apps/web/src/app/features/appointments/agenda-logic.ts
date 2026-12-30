@@ -434,8 +434,11 @@ export function nextStatuses(
         { status: 'no_show', label: 'No vino' },
         { status: 'done', label: 'Atendida' },
       ];
+    // Marked by mistake: it goes back to be as it was.
+    case 'no_show':
+      return [{ status: 'confirmed', label: 'Quitar «No vino»' }];
     default:
-      return [{ status: 'confirmed', label: 'Volver a confirmada' }];
+      return [{ status: 'confirmed', label: 'Quitar «Atendida»' }];
   }
 }
 

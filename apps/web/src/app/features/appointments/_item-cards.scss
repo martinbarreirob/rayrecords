@@ -19,18 +19,9 @@
     flex-direction: column;
     padding: 20px;
 
-    /* As tall as two: the rest of the row does not grow with it. */
-    &.editing {
-      grid-row: span 2;
-    }
-
     &.lifted {
       z-index: 1;
       opacity: 0.55;
-    }
-
-    > .form {
-      flex: 1 1 auto;
     }
   }
 
@@ -141,16 +132,12 @@
     }
 
     /* One line: the switch goes up next to the name, and the price under it. */
-    .entry:not(.editing) {
+    .entry {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: var(--space-2);
       padding: 14px var(--space-4);
-    }
-
-    .entry.editing {
-      padding: var(--space-4);
     }
 
     .top {

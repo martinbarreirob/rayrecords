@@ -76,8 +76,8 @@
     <app-day-picker
       [value]="date()"
       [today]="today()"
-      [week]="true"
-      [label]="pickerLabel()"
+      [week]="view() === 'week'"
+      [label]="view() === 'week' ? pickerLabel() : ''"
       (valueChange)="goTo($event)"
     />
     <button
@@ -248,7 +248,7 @@
     [hours]="dayHours()"
     [now]="now()"
     [attr.aria-busy]="loading()"
-    (open)="tapItem($event)"
+    (open)="dialog.set({ item: $event })"
     (mark)="mark($event)"
     (take)="takeSlot(date(), $event)"
   />
@@ -509,27 +509,34 @@
   />
 </ng-template>
 
-@if (quick() || (slot() && !ghost())) {
-  <app-card-modal
-    class="quick-modal"
-    [heading]="isPhone() ? 'Nueva cita' : slotTitle()"
-    label="Nueva cita"
-    (closed)="leaveQuick()"
-  >
-    <ng-container [ngTemplateOutlet]="quickForm" />
-  </app-card-modal>
+@if (dialog() || modalQuick()) {
+  <app-appointment-dialog
+    [draft]="dialog()"
+    [quick]="modalQuick() ? quickForm : null"
+    [quickHeading]="isPhone() ? 'Nueva cita' : slotTitle()"
+    [services]="store.value().services"
+    [people]="store.people()"
+    [today]="today()"
+    (saved)="saved($event)"
+    (requick)="dialog.set(null)"
+    (closed)="leaveDialog()"
+  />
 }
 
 @if (daySheet()) {
-  <app-card-modal [label]="'Horario del ' + dayTitle(date())" (closed)="daySheet.set(false)">
+  <app-card-modal
+    [label]="'Horario del ' + dayTitle(date())"
+    [guarded]="false"
+    (closed)="daySheet.set(false)"
+  >
     <app-day-hours
       [sheet]="true"
       [day]="date()"
       [items]="of(date())"
       [now]="now()"
       (closeDay)="closeDay(date())"
-      (closeSeveral)="daySheet.set(false); closing.set('')"
-      (usualWeek)="daySheet.set(false); weekHours.set(true)"
+      (closeSeveral)="closing.set('')"
+      (usualWeek)="weekHours.set(true)"
       (goTo)="daySheet.set(false); date.set($event)"
     />
   </app-card-modal>
@@ -545,26 +552,6 @@
     [now]="now()"
     (done)="$event && reload()"
     (closed)="closing.set(null)"
-  />
-}
-
-@if (dialog(); as draft) {
-  <app-appointment-dialog
-    [draft]="draft"
-    [services]="store.value().services"
-    [people]="store.people()"
-    (saved)="saved($event)"
-    (closed)="dialog.set(null)"
-  />
-}
-
-@if (sheet(); as item) {
-  <app-appointment-sheet
-    [item]="item"
-    [today]="today()"
-    (saved)="saved($event)"
-    (edit)="editSheet(item)"
-    (closed)="sheet.set(null)"
   />
 }
 

@@ -1,3 +1,4 @@
+import { modalSave } from '../../core/ui/modal.testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -242,7 +243,7 @@ describe('the agenda on a phone', () => {
       .find((r) => r.textContent?.includes('Cliente a'))!
       .click();
     await fixture.whenStable();
-    expect(document.querySelector('app-appointment-sheet')?.textContent).toContain('Atendida');
+    expect(document.querySelector('app-appointment-details')?.textContent).toContain('Atendida');
     fixture.destroy();
   });
 });
@@ -256,7 +257,7 @@ describe('StaffPage', () => {
       type('app-card-modal input[id$="-name"]', name);
       document.querySelector('app-staff-form form')!.dispatchEvent(new Event('submit'));
       await fixture.whenStable();
-      fixture.componentInstance['draft'].set(null);
+      fixture.componentInstance['form'].set(null);
       await fixture.whenStable();
     };
     await add('Laura');
@@ -266,7 +267,7 @@ describe('StaffPage', () => {
     fixture.destroy();
   });
 
-  it('edits in the card: a position of others, and only some services', async () => {
+  it('edits in the modal: a position of others, and only some services', async () => {
     const { fixture, root, stored } = await open(StaffPage);
     root.querySelector<HTMLElement>('[data-staff="pablo"] .open')!.click();
     await fixture.whenStable();
@@ -294,9 +295,9 @@ describe('StaffPage', () => {
     const from = addDays(today, 3);
     const items = [visit('a', 'pablo', '10:00', { date: from })];
     const { fixture, stored } = await open(StaffPage, { items });
-    fixture.componentInstance['hoursOf'].set(pablo);
+    fixture.componentInstance['edit'](pablo, true);
     await fixture.whenStable();
-    const modal = () => document.querySelector('app-staff-hours')!;
+    const modal = () => document.querySelector('app-card-modal .panel')!;
     buttonIn(modal(), 'Propio').click();
     await fixture.whenStable();
     modal().querySelector<HTMLElement>('app-week-editor [aria-label="domingo"]')!.click();
@@ -321,12 +322,14 @@ describe('StaffPage', () => {
   });
 
   it('asks before deleting somebody, saying what must be done before', async () => {
-    const { fixture, root, stored } = await open(StaffPage);
+    const { fixture, stored } = await open(StaffPage);
     fixture.componentInstance['removing'].set(pablo);
     await fixture.whenStable();
-    expect(root.textContent).toContain('antes hay que dársela a otra persona o cancelarla');
+    expect(document.body.textContent).toContain(
+      'antes hay que dársela a otra persona o cancelarla',
+    );
     expect(stored().staff).toHaveLength(2);
-    buttonIn(root, 'Sí, borrar').click();
+    modalSave().click();
     expect(stored().staff.map((p) => p.id)).toEqual(['main']);
     fixture.destroy();
   });

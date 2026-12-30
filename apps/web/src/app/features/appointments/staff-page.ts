@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { MAX_STAFF, newStaffId, type AppointmentStaff } from '@rayrecords/shared';
 import type { MenuItem } from 'primeng/api';
 import { moveItem } from '../../core/move-item';
@@ -67,12 +67,8 @@ import { daysLabel, weekSpan, weekTotal } from './week-groups';
       margin-top: 18px;
     }
 
-    app-card-modal {
-      --modal-width: 480px;
-    }
-
     @include bp.below(tablet) {
-      .entry:not(.editing) .bottom {
+      .entry .bottom {
         display: none;
       }
 
@@ -106,61 +102,51 @@ import { daysLabel, weekSpan, weekTotal } from './week-groups';
       } @else {
         <ul class="cards">
           @for (p of people(); track p.id; let i = $index) {
-            <li class="card entry" [class.editing]="editing() === p.id" [attr.data-staff]="p.id">
-              @if (editing() === p.id) {
-                <app-staff-form
-                  class="form"
-                  [person]="p"
-                  (saved)="save($event)"
-                  (removed)="removing.set(p)"
-                  (cancelled)="leave(p.id)"
-                />
-              } @else {
-                @let week = p.week ?? store.value().week;
-                <div class="top">
-                  <app-staff-avatar class="face" [person]="p" />
-                  <div class="what">
-                    <h2>
-                      <button
-                        type="button"
-                        class="open truncate"
-                        [attr.aria-label]="'Editar a ' + p.name"
-                        (click)="edit(p.id)"
-                      >
-                        {{ p.name }}
-                      </button>
-                    </h2>
-                    <p class="muted truncate">{{ p.position || 'Sin puesto' }}</p>
-                    <p class="muted num short">{{ days(week) }} · {{ total(week) }} a la semana</p>
-                  </div>
-                  <div class="tools">
+            <li class="card entry" [attr.data-staff]="p.id">
+              @let week = p.week ?? store.value().week;
+              <div class="top">
+                <app-staff-avatar class="face" [person]="p" />
+                <div class="what">
+                  <h2>
                     <button
                       type="button"
-                      class="btn ghost icon sm"
-                      aria-haspopup="menu"
-                      [attr.aria-label]="'Opciones de ' + p.name"
-                      (click)="menu.toggle($event, options(p, i))"
+                      class="open truncate"
+                      [attr.aria-label]="'Editar a ' + p.name"
+                      (click)="edit(p)"
                     >
-                      <app-icon name="dots" />
+                      {{ p.name }}
                     </button>
-                  </div>
+                  </h2>
+                  <p class="muted truncate">{{ p.position || 'Sin puesto' }}</p>
+                  <p class="muted num short">{{ days(week) }} · {{ total(week) }} a la semana</p>
                 </div>
-                <app-week-chart class="wide-only" [week]="week" [color]="p.color" [span]="span()" />
-                <p class="sum num wide-only">
-                  <span>{{ days(week) }}</span>
-                  <strong>{{ total(week) }} a la semana</strong>
-                </p>
-                <div class="bottom">
-                  <span>Reserva online</span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    [attr.aria-label]="'Reserva online de ' + p.name"
-                    [checked]="p.online"
-                    (change)="set({ ...p, online: $any($event.target).checked })"
-                  />
+                <div class="tools">
+                  <button
+                    type="button"
+                    class="btn ghost icon sm"
+                    aria-haspopup="menu"
+                    [attr.aria-label]="'Opciones de ' + p.name"
+                    (click)="menu.toggle($event, options(p, i))"
+                  >
+                    <app-icon name="dots" />
+                  </button>
                 </div>
-              }
+              </div>
+              <app-week-chart class="wide-only" [week]="week" [color]="p.color" [span]="span()" />
+              <p class="sum num wide-only">
+                <span>{{ days(week) }}</span>
+                <strong>{{ total(week) }} a la semana</strong>
+              </p>
+              <div class="bottom">
+                <span>Reserva online</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  [attr.aria-label]="'Reserva online de ' + p.name"
+                  [checked]="p.online"
+                  (change)="set({ ...p, online: $any($event.target).checked })"
+                />
+              </div>
             </li>
           }
           @if (people().length < most) {
@@ -178,27 +164,47 @@ import { daysLabel, weekSpan, weekTotal } from './week-groups';
 
     <app-row-menu #menu />
 
-    @if (draft(); as fresh) {
+    @if (form(); as p) {
       <app-card-modal
         #modal
-        heading="Nueva persona"
-        label="Nueva persona"
-        (closed)="draft.set(null)"
+        [width]="600"
+        [heading]="heading()"
+        [guarded]="!!fields()?.dirty() || !!hours()?.dirty()"
+        [error]="(hours() ? hours()!.problem() : fields()?.error()) || ''"
+        [back]="inHours() && !onlyHours()"
+        [freeBack]="!hours()?.dirty()"
+        (backed)="inHours.set(false)"
+        [saveLabel]="inHours() || p.id ? 'Guardar' : 'Añadir'"
+        [saveForm]="inHours() ? '' : 'staff-form'"
+        [saveDisabled]="!!hours()?.problem()"
+        (confirmed)="saveHours(modal)"
+        (closed)="form.set(null)"
       >
-        <app-staff-form
-          [person]="fresh"
-          [isNew]="true"
-          [note]="
-            people().length === 0 ? 'Las citas que ya hay en la agenda pasan a ser suyas.' : ''
-          "
-          (saved)="create($event); modal.close()"
-          (cancelled)="modal.close()"
-        />
+        @if (!onlyHours()) {
+          <app-staff-form
+            [hidden]="inHours()"
+            [person]="p"
+            [note]="
+              people().length === 0 ? 'Las citas que ya hay en la agenda pasan a ser suyas.' : ''
+            "
+            (hours)="inHours.set(true)"
+            (saved)="p.id ? set($event) : create($event); modal.close()"
+          />
+        }
+        @if (inHours()) {
+          <app-staff-hours [person]="fields()?.fields() ?? p" />
+        }
+        @if (hours(); as h) {
+          <span foot class="sum"
+            >{{ h.rest() ? h.rest() + ' · ' : ''
+            }}<strong>{{ h.total() }} a la semana</strong></span
+          >
+        } @else if (p.id && !inHours()) {
+          <button foot type="button" class="btn ghost danger start" (click)="removing.set(p)">
+            <app-icon name="trash" /> Borrar
+          </button>
+        }
       </app-card-modal>
-    }
-
-    @if (hoursOf(); as p) {
-      <app-staff-hours [person]="p" (saved)="set($event)" (closed)="hoursOf.set(null)" />
     }
 
     @if (removing(); as p) {
@@ -206,19 +212,15 @@ import { daysLabel, weekSpan, weekTotal } from './week-groups';
         #question
         role="alertdialog"
         short
+        detached
+        [width]="440"
         [heading]="'¿Borrar a ' + p.name + '?'"
-        label="Borrar a una persona"
+        saveLabel="Borrar"
+        saveTone="danger"
+        (confirmed)="remove(p)"
         (closed)="removing.set(null)"
       >
-        <p>{{ removeNote() }}</p>
-        <div foot class="dialog-foot">
-          <button type="button" class="btn" data-autofocus (click)="question.close()">
-            Cancelar
-          </button>
-          <button type="button" class="btn danger" (click)="remove(p); question.close()">
-            Sí, borrar
-          </button>
-        </div>
+        <p class="muted">{{ removeNote() }}</p>
       </app-card-modal>
     }
   `,
@@ -238,9 +240,20 @@ export class StaffPage {
     const { week, staff } = this.store.value();
     return weekSpan([week, ...staff.flatMap((p) => (p.week ? [p.week] : []))]);
   });
-  protected readonly editing = signal('');
-  protected readonly draft = signal<AppointmentStaff | null>(null);
-  protected readonly hoursOf = signal<AppointmentStaff | null>(null);
+  /** Who is in the form, without `id` while they are new. */
+  protected readonly form = signal<AppointmentStaff | null>(null);
+  /** The step of their hours, which can also be the only one. */
+  protected readonly inHours = signal(false);
+  protected readonly onlyHours = signal(false);
+  protected readonly fields = viewChild(StaffForm);
+  protected readonly hours = viewChild(StaffHours);
+  protected readonly heading = computed(() => {
+    const name = this.fields()?.fields().name || this.form()?.name;
+    if (this.inHours()) return name ? `Horario de ${name}` : 'Su horario';
+    return this.form()?.id ? 'Editar persona' : 'Nueva persona';
+  });
+  private readonly modal = viewChild<CardModal>('modal');
+  private readonly question = viewChild<CardModal>('question');
   protected readonly removing = signal<AppointmentStaff | null>(null);
   protected readonly removeNote = computed(() =>
     [
@@ -252,8 +265,8 @@ export class StaffPage {
   );
 
   protected add(): void {
-    if (this.draft()) return;
-    this.draft.set({
+    if (this.form()) return;
+    this.edit({
       id: '',
       name: '',
       position: '',
@@ -272,20 +285,22 @@ export class StaffPage {
     );
   }
 
-  protected edit(id: string): void {
-    this.editing.set(id);
-    this.focus(`[data-staff="${id}"] input`);
+  protected edit(person: AppointmentStaff, onlyHours = false): void {
+    this.onlyHours.set(onlyHours);
+    this.inHours.set(onlyHours);
+    this.form.set(person);
   }
 
-  /** Closes the card and leaves the focus on it. */
-  protected leave(id: string): void {
-    this.editing.set('');
-    this.focus(`[data-staff="${id}"] .open`);
-  }
-
-  protected save(person: AppointmentStaff): void {
-    this.leave(person.id);
-    this.set(person);
+  /** From the form, the hours wait there to be saved with the rest. */
+  protected saveHours(modal: CardModal): void {
+    const person = this.hours()!.result();
+    if (this.onlyHours()) {
+      this.set(person);
+      modal.close();
+      return;
+    }
+    this.fields()!.patch({ week: person.week, exceptions: person.exceptions });
+    this.inHours.set(false);
   }
 
   protected set(person: AppointmentStaff): void {
@@ -295,7 +310,8 @@ export class StaffPage {
   }
 
   protected remove(person: AppointmentStaff): void {
-    this.editing.set('');
+    this.question()?.close();
+    this.modal()?.close();
     this.store.save(
       ({ staff }) => ({ staff: staff.filter((p) => p.id !== person.id) }),
       () => this.notices.done(`${person.name} ya no está en el personal.`),
@@ -306,8 +322,8 @@ export class StaffPage {
     return cardMenu({
       index,
       count: this.people().length,
-      edit: () => this.edit(person.id),
-      extra: [{ label: 'Horario', icon: 'clock', command: () => this.hoursOf.set(person) }],
+      edit: () => this.edit(person),
+      extra: [{ label: 'Horario', icon: 'clock', command: () => this.edit(person, true) }],
       move: (to) =>
         this.store.save(({ staff }) => {
           const from = staff.findIndex((p) => p.id === person.id);

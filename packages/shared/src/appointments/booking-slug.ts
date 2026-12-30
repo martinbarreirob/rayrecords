@@ -111,9 +111,9 @@ export function bookingSlugProblem(slug: string, username: string): string | nul
     return `Entre ${BOOKING_SLUG_MIN} y ${BOOKING_SLUG_MAX} caracteres`;
   }
   if (!BOOKING_SLUG_RE.test(slug)) return 'Solo minúsculas sin acentos, números y guiones';
-  if (isReservedSlug(slug)) return 'Esa dirección está reservada';
+  if (isReservedSlug(slug)) return 'Ese enlace está reservado';
   if (slug === username.toLowerCase()) {
-    return 'No puede ser tu nombre de usuario: elige una distinta para proteger tu cuenta';
+    return 'No puede ser tu nombre de usuario: elige otro para proteger tu cuenta';
   }
   return null;
 }

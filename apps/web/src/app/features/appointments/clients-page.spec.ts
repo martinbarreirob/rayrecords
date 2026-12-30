@@ -1,3 +1,4 @@
+import { gone, modalSave } from '../../core/ui/modal.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -122,12 +123,14 @@ describe('ClientsPage', () => {
     const erase = async () => {
       button('Borrar sus datos').click();
       await fixture.whenStable();
-      button('Sí, borrar').click();
+      modalSave('¿Borrar').click();
       await fixture.whenStable();
     };
     await erase();
+    await gone(fixture);
     expect(root.querySelector('app-client-card')?.textContent).toContain(message);
     await erase();
+    await gone(fixture);
     expect(root.querySelector('table')?.textContent).not.toContain('Iria');
     fixture.destroy();
   });

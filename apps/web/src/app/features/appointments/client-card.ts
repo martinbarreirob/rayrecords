@@ -86,10 +86,6 @@ import { visitLabel } from './clients-logic';
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-
-    .start {
-      margin-right: auto;
-    }
   `,
   template: `
     @let c = client();
@@ -97,6 +93,12 @@ import { visitLabel } from './clients-logic';
       #modal
       [heading]="c.name"
       [label]="'Ficha de ' + c.name"
+      [guarded]="note().trim() !== c.note"
+      [error]="error()"
+      saveLabel="Guardar"
+      [saveDisabled]="saving() || note().trim() === c.note"
+      [cancelLabel]="note().trim() === c.note ? 'Cerrar' : 'Cancelar'"
+      (confirmed)="save()"
       (closed)="closed.emit()"
     >
       <div class="contact">
@@ -169,31 +171,28 @@ import { visitLabel } from './clients-logic';
         <p class="muted" role="status">Cargando sus citas…</p>
       }
 
-      <div foot class="dialog-foot">
-        @if (error(); as message) {
-          <p class="alert" role="alert">{{ message }}</p>
-        }
-        @if (erasing()) {
-          <span class="start">¿Borrar su nombre, contacto y notas? No se puede deshacer.</span>
-          <button type="button" class="btn" (click)="erasing.set(false)">No</button>
-          <button type="button" class="btn danger" [disabled]="saving()" (click)="erase()">
-            Sí, borrar
-          </button>
-        } @else {
-          <button type="button" class="btn ghost danger start" (click)="erasing.set(true)">
-            <app-icon name="trash" /> Borrar sus datos
-          </button>
-          <button
-            type="button"
-            class="btn primary"
-            [disabled]="saving() || note().trim() === c.note"
-            (click)="save()"
-          >
-            Guardar
-          </button>
-        }
-      </div>
+      <button foot type="button" class="btn ghost danger start" (click)="erasing.set(true)">
+        <app-icon name="trash" /> Borrar sus datos
+      </button>
     </app-card-modal>
+
+    @if (erasing()) {
+      <app-card-modal
+        #question
+        role="alertdialog"
+        short
+        detached
+        [width]="440"
+        heading="¿Borrar sus datos?"
+        saveLabel="Borrar"
+        saveTone="danger"
+        [saveDisabled]="saving()"
+        (confirmed)="erase()"
+        (closed)="erasing.set(false)"
+      >
+        <p class="muted">Se borran su nombre, su contacto y tus notas. No se puede deshacer.</p>
+      </app-card-modal>
+    }
   `,
 })
 export class ClientCard {
@@ -201,6 +200,7 @@ export class ClientCard {
   private readonly notices = inject(NoticeService);
   protected readonly auth = inject(AuthStore);
   private readonly modal = viewChild.required<CardModal>('modal');
+  private readonly question = viewChild<CardModal>('question');
 
   readonly client = input.required<AppointmentClient>();
   /** Its note, once saved. */
@@ -253,6 +253,7 @@ export class ClientCard {
     this.error.set('');
     this.api.eraseClient(this.id()).subscribe({
       next: () => {
+        this.question()?.close();
         this.notices.done('Datos borrados. Sus citas quedan sin nombre.');
         this.erased.emit();
         this.modal().close();

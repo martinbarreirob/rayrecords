@@ -208,6 +208,8 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
 
     /* As the client sees it, but nothing in it can be pressed. */
     .preview {
+      --control: var(--page-control);
+
       display: grid;
       gap: var(--space-4);
       padding: 20px var(--space-4);
@@ -263,6 +265,10 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
     }
 
     @include bp.below(tablet) {
+      .save {
+        flex: 1 1 auto;
+      }
+
       .fields {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -287,7 +293,7 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
       <button
         type="submit"
         form="public-page-form"
-        class="btn primary"
+        class="btn primary save"
         [disabled]="!dirty() || saving() || slugProblem() !== ''"
       >
         <app-icon name="device-floppy" /> {{ saving() ? 'Guardando…' : 'Guardar' }}
@@ -317,7 +323,7 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
           aria-label="Página pública"
           (submit)="$event.preventDefault(); save()"
         >
-          <section class="card fields" aria-label="Lo que ve tu cliente">
+          <section class="card fields field-rows" aria-label="Lo que ve tu cliente">
             <label class="switch-row wide">
               <span
                 ><strong>Aceptar reservas online</strong><br />
@@ -334,7 +340,7 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
               />
             </label>
             <label class="field">
-              <span>Nombre del negocio</span>
+              <span>Nombre</span>
               <input
                 id="page-name"
                 class="input"
@@ -355,7 +361,7 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
               />
             </label>
             <div class="field wide">
-              <label for="page-slug">Dirección de la página</label>
+              <label for="page-slug">Enlace</label>
               <label class="input address">
                 <span>{{ root }}</span>
                 <input
@@ -375,11 +381,11 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
                 }
               </label>
               <p id="slug-hint" class="hint" [class.problem]="slugProblem() !== ''">
-                {{ slugProblem() || 'Si la cambias, la anterior seguirá llevando aquí.' }}
+                {{ slugProblem() || 'Si lo cambias, el anterior seguirá llevando aquí.' }}
               </p>
             </div>
             <label class="field">
-              <span>Dónde estás</span>
+              <span>Dirección</span>
               <input
                 id="page-address"
                 class="input"
@@ -389,7 +395,7 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
               />
             </label>
             <label class="field">
-              <span>Email para los avisos</span>
+              <span>Email</span>
               <input
                 id="page-email"
                 class="input"
@@ -405,8 +411,9 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
               quien responda a su confirmación.
             </p>
             <label class="field wide">
-              <span>Presentación (opcional)</span>
+              <span>Descripción</span>
               <textarea
+                placeholder="Opcional"
                 id="page-intro"
                 class="textarea"
                 rows="2"
@@ -482,9 +489,9 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
                   }
                 </p>
               </div>
-              <div class="fields">
+              <div class="fields field-rows">
                 <label class="field">
-                  <span>Titular del negocio</span>
+                  <span>Titular</span>
                   <input
                     id="page-legal-name"
                     class="input"
@@ -558,7 +565,7 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
               </div>
             </div>
           } @else {
-            <p class="none">Elige una dirección y guarda para tener el enlace y su QR.</p>
+            <p class="none">Escribe tu enlace y guarda para poder compartirlo con su QR.</p>
           }
         </aside>
       </div>
@@ -641,8 +648,7 @@ export class PublicPagePage {
     this.settings
       .value()
       .services.filter((s) => s.online)
-      .slice(0, PREVIEWED)
-      .map((s) => ({ ...s, next: null })),
+      .slice(0, PREVIEWED),
   );
 
   protected readonly suggestion = computed(
@@ -650,11 +656,11 @@ export class PublicPagePage {
   );
   protected readonly slugProblem = computed(() => {
     const { slug, enabled } = this.draft();
-    if (!slug) return enabled || this.saved().slug ? 'Elige una dirección' : '';
+    if (!slug) return enabled || this.saved().slug ? 'Elige un enlace' : '';
     const problem = bookingSlugProblem(slug, this.auth.user()?.username ?? '');
     return (
       problem ??
-      (this.asked()?.slug === slug && !this.asked()!.free ? 'Ya la usa otro negocio' : '')
+      (this.asked()?.slug === slug && !this.asked()!.free ? 'Ya lo usa otro negocio' : '')
     );
   });
   private readonly slug = computed(() => this.draft().slug);

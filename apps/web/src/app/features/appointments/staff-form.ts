@@ -5,19 +5,19 @@ import { Dropdown } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
 import { AppointmentSettingsStore } from './appointment-settings.store';
 import { ColorDiscs } from './color-discs';
-import { StaffHours } from './staff-hours';
 import { WeekChart } from './week-chart';
 import { restLabel, weekTotal } from './week-groups';
 
 let forms = 0;
 
 /**
- * Somebody of the team: what they are called, what they do and when. The same form fills their card
- * while it is edited and the modal of a new one (`isNew`): it keeps what is typed until it is saved.
+ * Somebody of the team, new or not: what they are called, what they do and when, for the modal that
+ * sends it (`staff-form`) and shows their hours as its next step (`hours`). It keeps what is typed
+ * until it is saved.
  */
 @Component({
   selector: 'app-staff-form',
-  imports: [ColorDiscs, Dropdown, Icon, StaffHours, WeekChart],
+  imports: [ColorDiscs, Dropdown, Icon, WeekChart],
   styles: `
     :host {
       display: flex;
@@ -72,16 +72,6 @@ let forms = 0;
       cursor: pointer;
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-      margin-top: auto;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
-    }
-
     .alert,
     .note {
       margin: 0;
@@ -93,12 +83,7 @@ let forms = 0;
     }
   `,
   template: `
-    <form
-      novalidate
-      [attr.aria-label]="isNew() ? 'Nueva persona' : 'Editar a ' + person().name"
-      (submit)="submit($event)"
-      (keydown.escape)="escape($event)"
-    >
+    <form id="staff-form" class="field-rows" novalidate (submit)="submit($event)">
       <label class="field">
         <span>Nombre</span>
         <input
@@ -216,7 +201,7 @@ let forms = 0;
             <br /><span class="note">{{ text }}</span>
           }
         </span>
-        <button type="button" class="btn sm" (click)="hours.set(true)">Cambiar</button>
+        <button type="button" class="btn sm" (click)="hours.emit()">Cambiar</button>
       </div>
       <label class="switch">
         Reserva online
@@ -230,49 +215,25 @@ let forms = 0;
       @if (note(); as text) {
         <p class="note">{{ text }}</p>
       }
-      @if (tried() && problem()) {
-        <p class="alert" role="alert">{{ problem() }}</p>
-      }
-      <div class="foot">
-        @if (isNew()) {
-          <span class="spacer"></span>
-          <button type="button" class="btn" (click)="cancelled.emit()">Cancelar</button>
-          <button type="submit" class="btn primary">Añadir</button>
-        } @else {
-          <button type="button" class="btn danger" (click)="removed.emit()">
-            <app-icon name="trash" /> Borrar
-          </button>
-          <span class="spacer"></span>
-          <button type="submit" class="btn primary">Listo</button>
-        }
-      </div>
     </form>
-
-    @if (hours()) {
-      <app-staff-hours
-        [person]="fields()"
-        (saved)="patch({ week: $event.week, exceptions: $event.exceptions })"
-        (closed)="hours.set(false)"
-      />
-    }
   `,
 })
 export class StaffForm {
   private readonly store = inject(AppointmentSettingsStore);
 
   readonly person = input.required<AppointmentStaff>();
-  readonly isNew = input(false);
   /** Something to know before saving. */
   readonly note = input('');
   readonly saved = output<AppointmentStaff>();
-  readonly removed = output<void>();
-  readonly cancelled = output<void>();
+  /** Their hours are asked for. */
+  readonly hours = output<void>();
 
   protected readonly id = `staff-${forms++}`;
-  protected readonly fields = linkedSignal(() => this.person());
+  readonly fields = linkedSignal(() => this.person());
+  /** Something was changed in it. */
+  readonly dirty = signal(false);
   protected readonly writing = signal(false);
-  protected readonly hours = signal(false);
-  protected readonly tried = signal(false);
+  private readonly tried = signal(false);
 
   protected readonly services = computed(() => this.store.value().services);
   protected readonly week = computed(() => this.fields().week ?? this.store.value().week);
@@ -286,7 +247,7 @@ export class StaffForm {
     }
     return [...names].map(([name, who]) => ({ name, who: joinSpanish(who) }));
   });
-  protected readonly problem = computed(() => {
+  private readonly problem = computed(() => {
     const { name, serviceIds } = this.fields();
     if (!name.trim()) return 'Escribe su nombre';
     return serviceIds?.length === 0 && this.services().length > 0
@@ -294,7 +255,11 @@ export class StaffForm {
       : '';
   });
 
-  protected patch(patch: Partial<AppointmentStaff>): void {
+  /** What is wrong with it, once it was tried to be saved. */
+  readonly error = computed(() => (this.tried() ? this.problem() : ''));
+
+  patch(patch: Partial<AppointmentStaff>): void {
+    this.dirty.set(true);
     this.fields.update((f) => ({ ...f, ...patch }));
   }
 
@@ -316,14 +281,7 @@ export class StaffForm {
   protected ownWeek(): void {
     if (this.fields().week) return;
     this.patch({ week: structuredClone(this.store.value().week) });
-    this.hours.set(true);
-  }
-
-  /** Leaves the card as it was; the modal of a new one closes by itself. */
-  protected escape(event: Event): void {
-    if (this.isNew()) return;
-    event.stopPropagation();
-    this.cancelled.emit();
+    this.hours.emit();
   }
 
   protected submit(event: Event): void {

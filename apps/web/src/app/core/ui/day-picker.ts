@@ -202,7 +202,7 @@ import { longDayLabel, monthTitle, shortDayLabel } from '../day-labels';
         class="btn ghost icon"
         [attr.aria-label]="week() ? 'Semana anterior' : 'Día anterior'"
         [title]="week() ? 'Semana anterior' : 'Día anterior'"
-        (click)="shift(week() ? -7 : -1)"
+        (click)="step(-1)"
       >
         <app-icon name="chevron-left" />
       </button>
@@ -223,7 +223,7 @@ import { longDayLabel, monthTitle, shortDayLabel } from '../day-labels';
         class="btn ghost icon"
         [attr.aria-label]="week() ? 'Semana siguiente' : 'Día siguiente'"
         [title]="week() ? 'Semana siguiente' : 'Día siguiente'"
-        (click)="shift(week() ? 7 : 1)"
+        (click)="step(1)"
       >
         <app-icon name="chevron-right" />
       </button>
@@ -333,8 +333,10 @@ export class DayPicker {
     return Number(date.slice(8));
   }
 
-  protected shift(days: number): void {
-    this.valueChange.emit(addDays(this.value(), days));
+  /** The next day, or the Monday of the next week. */
+  protected step(by: -1 | 1): void {
+    const next = this.week() ? addDays(mondayOf(this.value()), 7 * by) : addDays(this.value(), by);
+    this.valueChange.emit(next);
   }
 
   protected toggle(): void {

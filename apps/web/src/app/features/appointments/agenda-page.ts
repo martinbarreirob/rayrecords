@@ -37,7 +37,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { IfCan } from '../../core/auth/if-can';
 import { apiErrorMessage } from '../../core/api/errors';
 import {
-  capital,
+  dayInWeek,
   dayParts,
   dayTitle,
   durationLabel,
@@ -90,7 +90,6 @@ import {
   type NewAppointment,
 } from './appointment-dialog';
 import { AppointmentSettingsStore } from './appointment-settings.store';
-import { AppointmentSheet } from './appointment-sheet';
 import { CloseDays } from './close-days';
 import { DayHours } from './day-hours';
 import { HourCellView } from './hour-cell';
@@ -136,7 +135,6 @@ interface Column {
     AddButton,
     AgendaDay,
     AppointmentDialog,
-    AppointmentSheet,
     CardModal,
     CloseDays,
     DayHours,
@@ -215,8 +213,6 @@ export class AgendaPage {
 
   /** What is open over the agenda. */
   protected readonly dialog = signal<AppointmentDraft | null>(null);
-  /** An appointment pressed on a phone. */
-  protected readonly sheet = signal<Appointment | null>(null);
   /** The hour of the week of a team that is open. */
   protected readonly hourOpen = signal<{ day: string; hour: number } | null>(null);
   protected readonly menuDay = signal('');
@@ -227,6 +223,11 @@ export class AgendaPage {
   protected readonly slot = signal<Slot | null>(null);
   /** «Nueva cita» without a slot: it offers the next free times. */
   protected readonly quick = signal(false);
+  /** The quick form is in the frame of an appointment, and not drawn on the grid. */
+  protected readonly modalQuick = computed(
+    () => this.quick() || (this.slot() !== null && !this.ghost()),
+  );
+  private readonly card = viewChild(AppointmentDialog);
   /** The press that closes what was open over the grid starts nothing on it. */
   private dismissing = false;
 
@@ -621,8 +622,13 @@ export class AgendaPage {
 
   /** The whole dialog, with what was written in the quick form. */
   protected writeMore(draft: NewAppointment): void {
-    this.leaveQuick();
+    if (!this.modalQuick()) this.leaveQuick();
     this.dialog.set(draft);
+  }
+
+  protected leaveDialog(): void {
+    this.dialog.set(null);
+    this.leaveQuick();
   }
 
   protected leaveQuick(): void {
@@ -653,17 +659,6 @@ export class AgendaPage {
 
   protected openItem(event: Event, item: Appointment): void {
     event.stopPropagation();
-    this.dialog.set({ item });
-  }
-
-  /** On a phone, what is done most is at one press; the rest is in the dialog. */
-  protected tapItem(item: Appointment): void {
-    if (item.kind === 'appointment' && item.status !== 'cancelled') this.sheet.set(item);
-    else this.dialog.set({ item });
-  }
-
-  protected editSheet(item: Appointment): void {
-    this.sheet.set(null);
     this.dialog.set({ item });
   }
 
@@ -731,9 +726,9 @@ export class AgendaPage {
   }
 
   protected saved(day: string | null): void {
-    this.dialog.set(null);
-    this.sheet.set(null);
-    this.leaveQuick();
+    // The frame says when it is gone, and stays when there is still something to read in it.
+    if (!this.card()) this.leaveQuick();
+    else if (!this.dialog()) this.card()!.close();
     this.reloadOn(day && !this.days().includes(day) ? day : this.date());
   }
 
@@ -743,10 +738,4 @@ export class AgendaPage {
     const price = item.priceCents === undefined ? '' : formatCents(item.priceCents);
     return [item.phone, price].filter(Boolean).join('  ·  ');
   }
-}
-
-/** «Jueves 7», for a day whose month is already on screen. */
-function dayInWeek(date: string): string {
-  const { weekday, day } = dayParts(date);
-  return `${capital(weekday)} ${day}`;
 }

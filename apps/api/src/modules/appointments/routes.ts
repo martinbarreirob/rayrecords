@@ -242,7 +242,7 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
       const problem = slug
         ? bookingSlugProblem(slug, user.username)
         : fields.enabled || current?.slugs
-          ? 'Elige una dirección'
+          ? 'Elige un enlace'
           : null;
       const details = [
         ...(problem ? [{ path: 'slug', message: problem }] : []),
@@ -269,7 +269,7 @@ export const appointmentsRoutes: FastifyPluginAsyncZod = async (app) => {
         return toPage(doc!);
       } catch (error) {
         if (!isDuplicateKey(error, 'slugs_unique')) throw error;
-        throw new ApiError(409, 'slug_taken', 'Esa dirección ya la usa otro negocio');
+        throw new ApiError(409, 'slug_taken', 'Ese enlace ya lo usa otro negocio');
       }
     },
   );

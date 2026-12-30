@@ -36,6 +36,12 @@ import {
     <app-card-modal
       [heading]="first() ? '¿Cuándo trabajas?' : 'Horario habitual'"
       label="Horario habitual"
+      [guarded]="dirty()"
+      [error]="problem() || store.error()"
+      [saveLabel]="first() ? 'Empezar' : 'Guardar'"
+      [saveWide]="first()"
+      [saveDisabled]="problem() !== null || store.saving()"
+      (confirmed)="save()"
       (closed)="closed.emit()"
     >
       <p class="intro">
@@ -48,23 +54,10 @@ import {
       <app-week-editor [(groups)]="groups" />
       <app-different-days [exceptions]="left()" [today]="today()" (removed)="remove($event)" />
 
-      <div foot class="dialog-foot wide">
-        @if (problem() || store.error(); as message) {
-          <p class="alert" role="alert">{{ message }}</p>
-        }
-        <span class="sum"
-          >{{ closedDays() ? closedDays() + ' · ' : ''
-          }}<strong>{{ total() }} a la semana</strong></span
-        >
-        <button
-          type="button"
-          class="btn primary"
-          [disabled]="problem() !== null || store.saving()"
-          (click)="save()"
-        >
-          {{ first() ? 'Empezar' : 'Guardar' }}
-        </button>
-      </div>
+      <span foot class="sum"
+        >{{ closedDays() ? closedDays() + ' · ' : ''
+        }}<strong>{{ total() }} a la semana</strong></span
+      >
     </app-card-modal>
   `,
 })
@@ -89,6 +82,11 @@ export class WeekHours {
   protected readonly closedDays = computed(() => closedLabel(this.week()));
   protected readonly total = computed(() => weekTotal(this.week()));
   protected readonly problem = computed(() => groupsProblem(this.groups()));
+
+  protected readonly dirty = computed(
+    () =>
+      this.removed().length > 0 || JSON.stringify(this.week()) !== JSON.stringify(this.before.week),
+  );
 
   protected remove(exception: ScheduleException): void {
     this.removed.update((removed) => [...removed, exception]);

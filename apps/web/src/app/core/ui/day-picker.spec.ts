@@ -75,7 +75,8 @@ describe('DayPicker', () => {
     await settle(fixture);
     button(fixture, 'Semana siguiente')!.click();
     await settle(fixture);
-    expect(fixture.componentInstance.date()).toBe('2026-12-17');
+    // From its Monday, whatever day it came from.
+    expect(fixture.componentInstance.date()).toBe('2026-12-14');
     trigger(fixture).click();
     await settle(fixture);
     const picked = [...el(fixture).querySelectorAll<HTMLElement>('.day[aria-pressed="true"]')];

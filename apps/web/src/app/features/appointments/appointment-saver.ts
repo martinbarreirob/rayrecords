@@ -25,13 +25,20 @@ export function injectAppointmentSaver<Day extends string | null>(options: {
   /** The API found another appointment there: the next save goes over it. */
   const clash = signal(false);
 
-  const run = (request: Observable<unknown>, done: string, day: Day) => {
+  const run = <T>(
+    request: Observable<T>,
+    done: string,
+    day: Day,
+    /** What to do with what the API answers. */
+    then?: (value: T) => void,
+  ) => {
     saving.set(true);
     error.set('');
     request.subscribe({
-      next: () => {
+      next: (value) => {
         saving.set(false);
         notices.done(done);
+        then?.(value);
         saved(day);
       },
       error: (cause: unknown) => {

@@ -17,8 +17,8 @@ const STEP = APPOINTMENT_STEP_MINUTES;
 let forms = 0;
 
 /**
- * The fields of a service. The same form fills its card while it is edited and the modal of a new
- * one (`isNew`): it keeps what is typed until it is saved whole.
+ * The fields of a service, new or not, for the modal that sends them (`service-form`). It keeps what
+ * is typed until it is saved whole.
  */
 @Component({
   selector: 'app-service-form',
@@ -109,27 +109,12 @@ let forms = 0;
       }
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-      margin-top: auto;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
-    }
-
     .alert {
       margin: 0;
     }
   `,
   template: `
-    <form
-      novalidate
-      [attr.aria-label]="isNew() ? 'Nuevo servicio' : 'Editar ' + service().name"
-      (submit)="submit($event)"
-      (keydown.escape)="escape($event)"
-    >
+    <form id="service-form" class="field-rows" novalidate (submit)="submit($event)">
       <label class="field">
         <span>Nombre</span>
         <input
@@ -142,7 +127,7 @@ let forms = 0;
           (input)="patch({ name: $any($event.target).value })"
         />
       </label>
-      <div class="pair">
+      <div class="pair field-rows">
         <div class="field">
           <label [for]="id + '-minutes'">Duración</label>
           <div class="stepper">
@@ -226,40 +211,14 @@ let forms = 0;
           </select>
         </label>
       }
-      @if (tried() && problem()) {
-        <p class="alert" role="alert">{{ problem() }}</p>
-      }
-      <div class="foot">
-        @if (isNew()) {
-          <span class="spacer"></span>
-          <button type="button" class="btn" (click)="cancelled.emit()">Cancelar</button>
-          <button type="submit" class="btn primary">Añadir servicio</button>
-        } @else if (removing()) {
-          <span>¿Borrar el servicio?</span>
-          <span class="spacer"></span>
-          <button type="button" class="btn" (click)="removing.set(false)">No</button>
-          <button type="button" class="btn danger" (click)="removed.emit()">Sí, borrar</button>
-        } @else {
-          <button type="button" class="btn danger" (click)="removing.set(true)">
-            <app-icon name="trash" /> Borrar
-          </button>
-          <span class="spacer"></span>
-          <button type="submit" class="btn primary">Listo</button>
-        }
-      </div>
     </form>
   `,
 })
 export class ServiceForm {
   readonly service = input.required<AppointmentService>();
-  readonly isNew = input(false);
   /** What the till can charge it as; none, and the form does not ask. */
   readonly products = input<readonly Pick<Product, 'id' | 'name'>[]>([]);
-  /** Starts at the question of deleting it, for whoever asked for that in its menu. */
-  readonly askRemove = input(false);
   readonly saved = output<AppointmentService>();
-  readonly removed = output<void>();
-  readonly cancelled = output<void>();
 
   protected readonly id = `service-${forms++}`;
 
@@ -268,10 +227,11 @@ export class ServiceForm {
     ...this.service(),
     price: priceField(this.service().priceCents),
   }));
-  protected readonly removing = linkedSignal(() => this.askRemove());
-  protected readonly tried = signal(false);
+  /** Something was changed in it. */
+  readonly dirty = signal(false);
+  private readonly tried = signal(false);
 
-  protected readonly problem = computed(() => {
+  private readonly problem = computed(() => {
     const { name, minutes, price } = this.fields();
     if (!name.trim()) return 'Escribe el nombre del servicio';
     if (minutes < STEP || minutes > MAX_APPOINTMENT_MINUTES || minutes % STEP !== 0) {
@@ -282,7 +242,11 @@ export class ServiceForm {
     return '';
   });
 
+  /** What is wrong with it, once it was tried to be saved. */
+  readonly error = computed(() => (this.tried() ? this.problem() : ''));
+
   protected patch(patch: Partial<ReturnType<typeof this.fields>>): void {
+    this.dirty.set(true);
     this.fields.update((f) => ({ ...f, ...patch }));
   }
 
@@ -292,13 +256,6 @@ export class ServiceForm {
     const next =
       by > 0 ? Math.floor(minutes / STEP) * STEP + by : Math.ceil(minutes / STEP) * STEP + by;
     this.patch({ minutes: Math.min(MAX_APPOINTMENT_MINUTES, Math.max(STEP, next)) });
-  }
-
-  /** Leaves the card as it was; the modal of a new one closes by itself. */
-  protected escape(event: Event): void {
-    if (this.isNew()) return;
-    event.stopPropagation();
-    this.cancelled.emit();
   }
 
   protected submit(event: Event): void {

@@ -25,7 +25,6 @@ import { apiErrorMessage } from '../../core/api/errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { durationLabel, relativeDayWord, weekDayLabel } from '../../core/day-labels';
 import { DateField } from '../../core/ui/date-field';
-import { Icon } from '../../core/ui/icon';
 import { TimeField } from '../../core/ui/time-field';
 import {
   STAFF_STATE_LABELS,
@@ -46,8 +45,7 @@ import { StaffAvatar } from './staff-avatar';
 /** How far ahead the next free times are looked for. */
 const AHEAD_DAYS = 14;
 
-/** Services shown before «Más», and clients suggested for what is being typed. */
-const SHOWN = 5;
+/** Clients suggested for what is being typed. */
 const SUGGESTED = 4;
 
 /** Where the agenda was pressed. */
@@ -69,7 +67,7 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
  */
 @Component({
   selector: 'app-quick-appointment',
-  imports: [DateField, Icon, StaffAvatar, TimeField],
+  imports: [DateField, StaffAvatar, TimeField],
   styles: `
     @use '../../core/ui/breakpoints' as bp;
 
@@ -86,16 +84,6 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-2);
-
-      small {
-        color: inherit;
-        font-size: var(--text-sm);
-        font-weight: 400;
-      }
-    }
-
-    [aria-pressed='true'] > .hue-dot {
-      box-shadow: 0 0 0 2px currentcolor;
     }
 
     .label {
@@ -117,8 +105,12 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
         line-height: 18px;
       }
 
+      > .service,
       > .wide {
         grid-column: 1 / -1;
+      }
+
+      > .wide {
         padding: 0;
       }
     }
@@ -243,16 +235,21 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
   `,
   template: `
     <form novalidate (submit)="submit($event)">
-      <div class="pair">
-        <div class="field">
-          <label for="quick-time">Hora</label>
-          <app-time-field
-            inputId="quick-time"
-            [required]="true"
-            [value]="when().time"
-            (valueChange)="move({ time: $event })"
-          />
-        </div>
+      <div class="pair field-rows">
+        <label class="field service">
+          <span>Servicio</span>
+          <select
+            id="quick-service"
+            class="select"
+            (change)="serviceId.set($any($event.target).value)"
+          >
+            @for (s of services(); track s.id) {
+              <option [value]="s.id" [selected]="s.id === service()?.id">
+                {{ s.name }} · {{ duration(s.minutes) }}
+              </option>
+            }
+          </select>
+        </label>
         @if (!pinned()) {
           <div class="field">
             <label for="quick-date">Día</label>
@@ -264,6 +261,15 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
             />
           </div>
         }
+        <div class="field">
+          <label for="quick-time">Hora</label>
+          <app-time-field
+            inputId="quick-time"
+            [required]="true"
+            [value]="when().time"
+            (valueChange)="move({ time: $event })"
+          />
+        </div>
         @if (fit()) {
           <p class="muted fit" [class.wide]="!pinned()" role="status">{{ fit() }}</p>
         }
@@ -291,31 +297,6 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
         </div>
       }
 
-      <div>
-        <span class="label" id="quick-service">Servicio</span>
-        <div class="chips" role="group" aria-labelledby="quick-service">
-          @for (s of shownServices(); track s.id) {
-            <button
-              type="button"
-              class="chip"
-              [class]="'hue-' + s.color"
-              [attr.aria-pressed]="s.id === service()?.id"
-              (click)="serviceId.set(s.id)"
-            >
-              @if (!store.team()) {
-                <span class="hue-dot" aria-hidden="true"></span>
-              }
-              {{ s.name }} <small>{{ duration(s.minutes) }}</small>
-            </button>
-          }
-          @if (services().length > shownServices().length) {
-            <button type="button" class="chip" (click)="allServices.set(true)">
-              Más <app-icon name="chevron-down" />
-            </button>
-          }
-        </div>
-      </div>
-
       @if (store.team()) {
         <div>
           <span class="label" id="quick-staff">Con quién</span>
@@ -338,7 +319,7 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
         </div>
       }
 
-      <div class="pair client">
+      <div class="pair client field-rows">
         <label class="field">
           <span>Nombre</span>
           <input
@@ -364,8 +345,9 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
           </div>
         }
         <label class="field">
-          <span>Teléfono (opcional)</span>
+          <span>Teléfono</span>
           <input
+            placeholder="Opcional"
             id="quick-phone"
             class="input"
             type="tel"
@@ -418,12 +400,6 @@ export class QuickAppointment {
   protected readonly duration = durationLabel;
   protected readonly states: Readonly<Record<StaffState, string>> = STAFF_STATE_LABELS;
   protected readonly services = computed(() => this.store.value().services);
-  protected readonly allServices = signal(false);
-  protected readonly shownServices = computed(() => {
-    const all = this.services();
-    // One more than what is shown is drawn too: «Más» would take its place.
-    return this.allServices() || all.length <= SHOWN + 1 ? all : all.slice(0, SHOWN);
-  });
   protected readonly serviceId = signal('');
   protected readonly picked = signal('');
   /** Whoever was picked, or whose column or agenda it is. */

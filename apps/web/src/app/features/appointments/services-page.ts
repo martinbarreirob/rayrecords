@@ -144,105 +144,88 @@ import { StaffAvatar } from './staff-avatar';
       } @else {
         <ul #list class="cards">
           @for (s of services(); track s.id; let i = $index) {
-            <li
-              class="card entry"
-              [class.editing]="editing() === s.id"
-              [class.lifted]="drag()?.id === s.id"
-              [attr.data-service]="s.id"
-            >
-              @if (editing() === s.id) {
-                <app-service-form
-                  class="form"
-                  [products]="products()"
-                  [service]="s"
-                  [askRemove]="askingRemove()"
-                  (saved)="save($event)"
-                  (removed)="remove(s)"
-                  (cancelled)="leave(s.id)"
-                />
-              } @else {
-                <div class="top">
-                  @let icon = iconOf(s.name);
-                  <span
-                    [class]="'disc face hue-' + s.color"
-                    [class.letter]="!icon"
-                    aria-hidden="true"
-                  >
-                    @if (icon) {
-                      <app-icon [name]="icon" />
-                    } @else {
-                      {{ s.name[0]?.toUpperCase() }}
-                    }
-                  </span>
-                  <div class="what">
-                    <h2>
-                      <button
-                        type="button"
-                        class="open truncate"
-                        [attr.aria-label]="'Editar ' + s.name"
-                        (click)="edit(s.id)"
-                      >
-                        {{ s.name }}
-                      </button>
-                    </h2>
-                    <p class="muted num">
-                      {{ duration(s.minutes) }}
-                      <span class="short">{{ price(s) ? '· ' + price(s) : '' }}</span>
-                    </p>
-                  </div>
-                  <div class="tools">
-                    <button
-                      type="button"
-                      class="btn ghost icon sm grip wide-only"
-                      [attr.aria-label]="
-                        'Mover ' + s.name + ', puesto ' + (i + 1) + '. Usa las flechas'
-                      "
-                      title="Arrastra para ordenar"
-                      (pointerdown)="lift($event, s.id)"
-                      (keydown)="moveByKey($event, i)"
-                    >
-                      <app-icon name="grip-vertical" />
-                    </button>
-                    <button
-                      type="button"
-                      class="btn ghost icon sm"
-                      aria-haspopup="menu"
-                      [attr.aria-label]="'Opciones de ' + s.name"
-                      (click)="menu.toggle($event, options(s, i))"
-                    >
-                      <app-icon name="dots" />
-                    </button>
-                  </div>
-                </div>
-                <p class="price num wide-only" [class.none]="s.priceCents === null">
-                  @if (s.priceCents === null) {
-                    Sin precio a la vista
+            <li class="card entry" [class.lifted]="drag()?.id === s.id" [attr.data-service]="s.id">
+              <div class="top">
+                @let icon = iconOf(s.name);
+                <span
+                  [class]="'disc face hue-' + s.color"
+                  [class.letter]="!icon"
+                  aria-hidden="true"
+                >
+                  @if (icon) {
+                    <app-icon [name]="icon" />
                   } @else {
-                    @if (s.fromPrice) {
-                      <small>desde</small>
-                    }
-                    {{ cents(s.priceCents) }}
+                    {{ s.name[0]?.toUpperCase() }}
                   }
-                </p>
-                @if (doneBy().get(s.id); as who) {
-                  <p class="who wide-only" [class.nobody]="who.people.length === 0">
-                    @for (p of who.people.slice(0, 4); track p.id) {
-                      <app-staff-avatar [person]="p" />
-                    }
-                    <span class="truncate">{{ who.text }}</span>
+                </span>
+                <div class="what">
+                  <h2>
+                    <button
+                      type="button"
+                      class="open truncate"
+                      [attr.aria-label]="'Editar ' + s.name"
+                      (click)="form.set(s)"
+                    >
+                      {{ s.name }}
+                    </button>
+                  </h2>
+                  <p class="muted num">
+                    {{ duration(s.minutes) }}
+                    <span class="short">{{ price(s) ? '· ' + price(s) : '' }}</span>
                   </p>
-                }
-                <div class="bottom">
-                  <span>{{ s.online ? 'Reserva online' : 'Solo la apuntas tú' }}</span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    [attr.aria-label]="'Reserva online de ' + s.name"
-                    [checked]="s.online"
-                    (change)="set(s.id, { online: $any($event.target).checked })"
-                  />
                 </div>
+                <div class="tools">
+                  <button
+                    type="button"
+                    class="btn ghost icon sm grip wide-only"
+                    [attr.aria-label]="
+                      'Mover ' + s.name + ', puesto ' + (i + 1) + '. Usa las flechas'
+                    "
+                    title="Arrastra para ordenar"
+                    (pointerdown)="lift($event, s.id)"
+                    (keydown)="moveByKey($event, i)"
+                  >
+                    <app-icon name="grip-vertical" />
+                  </button>
+                  <button
+                    type="button"
+                    class="btn ghost icon sm"
+                    aria-haspopup="menu"
+                    [attr.aria-label]="'Opciones de ' + s.name"
+                    (click)="menu.toggle($event, options(s, i))"
+                  >
+                    <app-icon name="dots" />
+                  </button>
+                </div>
+              </div>
+              <p class="price num wide-only" [class.none]="s.priceCents === null">
+                @if (s.priceCents === null) {
+                  Sin precio a la vista
+                } @else {
+                  @if (s.fromPrice) {
+                    <small>desde</small>
+                  }
+                  {{ cents(s.priceCents) }}
+                }
+              </p>
+              @if (doneBy().get(s.id); as who) {
+                <p class="who wide-only" [class.nobody]="who.people.length === 0">
+                  @for (p of who.people.slice(0, 4); track p.id) {
+                    <app-staff-avatar [person]="p" />
+                  }
+                  <span class="truncate">{{ who.text }}</span>
+                </p>
               }
+              <div class="bottom">
+                <span>{{ s.online ? 'Reserva online' : 'Solo la apuntas tú' }}</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  [attr.aria-label]="'Reserva online de ' + s.name"
+                  [checked]="s.online"
+                  (change)="set(s.id, { online: $any($event.target).checked })"
+                />
+              </div>
             </li>
           }
           @if (services().length < most) {
@@ -260,20 +243,44 @@ import { StaffAvatar } from './staff-avatar';
 
     <app-row-menu #menu />
 
-    @if (draft(); as fresh) {
+    @if (form(); as s) {
       <app-card-modal
         #modal
-        heading="Nuevo servicio"
-        label="Nuevo servicio"
-        (closed)="draft.set(null)"
+        [heading]="s.id ? 'Editar servicio' : 'Nuevo servicio'"
+        [guarded]="fields.dirty()"
+        [error]="fields.error()"
+        [saveLabel]="s.id ? 'Guardar' : 'Añadir servicio'"
+        saveForm="service-form"
+        (closed)="form.set(null)"
       >
         <app-service-form
+          #fields
           [products]="products()"
-          [service]="fresh"
-          [isNew]="true"
-          (saved)="create($event); modal.close()"
-          (cancelled)="modal.close()"
+          [service]="s"
+          (saved)="s.id ? save($event) : create($event); modal.close()"
         />
+        @if (s.id) {
+          <button foot type="button" class="btn ghost danger start" (click)="removing.set(s)">
+            <app-icon name="trash" /> Borrar servicio
+          </button>
+        }
+      </app-card-modal>
+    }
+
+    @if (removing(); as s) {
+      <app-card-modal
+        #question
+        role="alertdialog"
+        short
+        detached
+        [width]="440"
+        [heading]="'¿Borrar «' + s.name + '»?'"
+        saveLabel="Borrar"
+        saveTone="danger"
+        (confirmed)="remove(s)"
+        (closed)="removing.set(null)"
+      >
+        <p class="muted">Deja de ofrecerse. Las citas que ya lo tienen se quedan como están.</p>
       </app-card-modal>
     }
   `,
@@ -315,9 +322,11 @@ export class ServicesPage {
       }),
     );
   });
-  protected readonly editing = signal('');
-  protected readonly askingRemove = signal(false);
-  protected readonly draft = signal<AppointmentService | null>(null);
+  /** The one in the form, without `id` while it is new. */
+  protected readonly form = signal<AppointmentService | null>(null);
+  private readonly modal = viewChild<CardModal>('modal');
+  private readonly question = viewChild<CardModal>('question');
+  protected readonly removing = signal<AppointmentService | null>(null);
   private stopDrag: (() => void) | undefined;
 
   /** What a service can be in the till: only what does not work with stock. */
@@ -335,8 +344,8 @@ export class ServicesPage {
   }
 
   protected add(): void {
-    if (this.draft()) return;
-    this.draft.set({
+    if (this.form()) return;
+    this.form.set({
       id: '',
       name: '',
       minutes: 30,
@@ -358,20 +367,7 @@ export class ServicesPage {
     this.write(() => structuredClone(SAMPLE_SALON_SERVICES));
   }
 
-  protected edit(id: string, remove = false): void {
-    this.askingRemove.set(remove);
-    this.editing.set(id);
-    this.focus(`[data-service="${id}"] ${remove ? '.foot .btn' : 'input'}`);
-  }
-
-  /** Closes the card and leaves the focus on it. */
-  protected leave(id: string): void {
-    this.editing.set('');
-    this.focus(`[data-service="${id}"] .open`);
-  }
-
   protected save(service: AppointmentService): void {
-    this.leave(service.id);
     // Whole, not merged: what the form left out (the product of the till) is gone.
     this.write((services) => services.map((s) => (s.id === service.id ? service : s)));
   }
@@ -381,7 +377,8 @@ export class ServicesPage {
   }
 
   protected remove(service: AppointmentService): void {
-    this.editing.set('');
+    this.question()?.close();
+    this.modal()?.close();
     this.write(
       (services) => services.filter((s) => s.id !== service.id),
       `Servicio «${service.name}» borrado.`,
@@ -392,9 +389,9 @@ export class ServicesPage {
     return cardMenu({
       index,
       count: this.services().length,
-      edit: () => this.edit(service.id),
+      edit: () => this.form.set(service),
       move: (to) => this.move(service.id, to),
-      remove: () => this.edit(service.id, true),
+      remove: () => this.removing.set(service),
     });
   }
 

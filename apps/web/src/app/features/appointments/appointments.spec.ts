@@ -1,3 +1,4 @@
+import { gone, modal, modalSave } from '../../core/ui/modal.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -341,24 +342,20 @@ describe('WeekHours', () => {
 });
 
 describe('AppointmentDialog', () => {
-  afterEach(() => document.querySelectorAll('.p-dialog-mask').forEach((el) => el.remove()));
-
   it('leads to the till when the service says what it is there, and to the ticket after', async () => {
     const links = async (
       item: Appointment,
       services = [{ ...corte, productId: 'c'.repeat(24) }],
     ) => {
       TestBed.resetTestingModule();
-      configure({});
+      configure(settingsApi(settings));
       const fixture = TestBed.createComponent(AppointmentDialog);
+      fixture.componentRef.setInput('today', today);
       fixture.componentRef.setInput('draft', { item });
       fixture.componentRef.setInput('services', services);
       await fixture.whenStable();
-      const hrefs = [...document.querySelectorAll('.state a:not(.call)')].map((a) =>
-        a.getAttribute('href'),
-      );
+      const hrefs = [...document.querySelectorAll('.acts a')].map((a) => a.getAttribute('href'));
       fixture.destroy();
-      document.querySelectorAll('.p-dialog-mask').forEach((el) => el.remove());
       return hrefs;
     };
     const booked = { ...cita, serviceId: 'corte' };
@@ -371,6 +368,74 @@ describe('AppointmentDialog', () => {
     ]);
   });
 
+  it('opens to be read with its name and time, and is edited in the same frame', async () => {
+    const updateAppointment = vi.fn(() => of({ ...cita, name: 'Noa' }));
+    configure({ ...settingsApi(settings), updateAppointment });
+    const fixture = TestBed.createComponent(AppointmentDialog);
+    fixture.componentRef.setInput('today', today);
+    fixture.componentRef.setInput('draft', { item: { ...cita, date: today } });
+    fixture.componentRef.setInput('services', [corte]);
+    await fixture.whenStable();
+    const frame = modal(cita.name)!;
+    expect(frame.querySelector('.titles')?.textContent).toContain(`Hoy, de ${cita.time} a`);
+    buttonIn(document, 'Editar la cita').click();
+    await fixture.whenStable();
+    expect(modal('Editar cita')).toBe(frame);
+    type(document.querySelector('#appointment-name')!, 'Noa');
+    await fixture.whenStable();
+    document.querySelector('#appointment-form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(updateAppointment).toHaveBeenCalled();
+    expect(modal('Noa')).toBe(frame);
+    fixture.destroy();
+  });
+
+  it('goes back to be read after an edit, though a change of status failed before', async () => {
+    const setAppointmentStatus = vi.fn(() => throwError(() => refusal('internal')));
+    const updateAppointment = vi.fn(() => of({ ...cita, name: 'Noa' }));
+    configure({ ...settingsApi(settings), setAppointmentStatus, updateAppointment });
+    const fixture = TestBed.createComponent(AppointmentDialog);
+    fixture.componentRef.setInput('today', today);
+    fixture.componentRef.setInput('draft', { item: { ...cita, date: today } });
+    fixture.componentRef.setInput('services', [corte]);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    await fixture.whenStable();
+    document.querySelector<HTMLButtonElement>('.acts button:last-of-type')!.click();
+    await fixture.whenStable();
+    expect(setAppointmentStatus).toHaveBeenCalled();
+    buttonIn(document, 'Editar la cita').click();
+    await fixture.whenStable();
+    type(document.querySelector('#appointment-name')!, 'Noa');
+    await fixture.whenStable();
+    document.querySelector('#appointment-form')!.dispatchEvent(new Event('submit'));
+    await gone(fixture);
+    expect(modal('Noa')).not.toBeNull();
+    expect(closed).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('asks before cancelling, and only the answer cancels it', async () => {
+    const setAppointmentStatus = vi.fn(() => of({ ...cita, status: 'cancelled' }));
+    configure({ ...settingsApi(settings), setAppointmentStatus });
+    const fixture = TestBed.createComponent(AppointmentDialog);
+    fixture.componentRef.setInput('today', today);
+    fixture.componentRef.setInput('draft', { item: cita });
+    fixture.componentRef.setInput('services', [corte]);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    await fixture.whenStable();
+    buttonIn(document, 'Cancelar la cita').click();
+    await fixture.whenStable();
+    expect(setAppointmentStatus).not.toHaveBeenCalled();
+    modalSave('¿Cancelar la cita?').click();
+    await gone(fixture);
+    expect(setAppointmentStatus).toHaveBeenCalledWith(cita.id, 'cancelled');
+    expect(modal('¿Cancelar la cita?')).toBeNull();
+    expect(closed).toHaveBeenCalled();
+    fixture.destroy();
+  });
+
   it('goes over another appointment only on a second press', async () => {
     const createAppointment = vi
       .fn()
@@ -378,6 +443,7 @@ describe('AppointmentDialog', () => {
       .mockReturnValue(of(cita));
     configure({ createAppointment });
     const fixture = TestBed.createComponent(AppointmentDialog);
+    fixture.componentRef.setInput('today', today);
     fixture.componentRef.setInput('draft', { date: today, time: '11:00' });
     fixture.componentRef.setInput('services', [corte]);
     const saved = vi.fn();
@@ -416,14 +482,14 @@ describe('ServicesPage', () => {
     const { api, fixture, root } = await open();
     buttonIn(root, 'Añadir servicio').click();
     await fixture.whenStable();
-    const modal = document.querySelector('app-card-modal')!;
+    const form = modal()!;
     // Nothing without a name is saved.
-    buttonIn(modal, 'Añadir servicio').click();
+    buttonIn(form, 'Añadir servicio').click();
     await fixture.whenStable();
-    expect(modal.textContent).toContain('Escribe el nombre del servicio');
-    type(field(modal, 'name'), 'Corte');
-    type(field(modal, 'price'), '8,50');
-    buttonIn(modal, 'Añadir servicio').click();
+    expect(form.textContent).toContain('Escribe el nombre del servicio');
+    type(field(form, 'name'), 'Corte');
+    type(field(form, 'price'), '8,50');
+    buttonIn(form, 'Añadir servicio').click();
     await fixture.whenStable();
     const saved = api.saveAppointmentSettings.mock.calls[0]![0];
     expect(Object.keys(saved)).toEqual(['services']);
@@ -432,25 +498,27 @@ describe('ServicesPage', () => {
     fixture.destroy();
   });
 
-  it('edits a card in place, switches it and deletes it after asking', async () => {
+  it('edits one in the same modal, switches it and deletes it after asking', async () => {
     const { api, fixture, root } = await open();
     const last = () => api.saveAppointmentSettings.mock.lastCall![0].services!;
     root.querySelector<HTMLElement>('.open')!.click();
     await fixture.whenStable();
     root.querySelector<HTMLElement>('[aria-label="Cinco minutos más"]')!.click();
     await fixture.whenStable();
-    buttonIn(root, 'Listo').click();
+    buttonIn(root, 'Guardar').click();
     await fixture.whenStable();
     expect(last()[0]!.minutes).toBe(35);
+    await gone(fixture);
     root.querySelector<HTMLElement>('[role="switch"]')!.click();
     await fixture.whenStable();
     expect(last()[0]!.online).toBe(false);
     root.querySelector<HTMLElement>('.open')!.click();
     await fixture.whenStable();
-    buttonIn(root, 'Borrar').click();
+    buttonIn(root, 'Borrar servicio').click();
     await fixture.whenStable();
     expect(api.saveAppointmentSettings).toHaveBeenCalledTimes(2);
-    buttonIn(root, 'Sí, borrar').click();
+    expect(modal('¿Borrar «')).not.toBeNull();
+    modalSave().click();
     await fixture.whenStable();
     expect(last()).toEqual([]);
     fixture.destroy();
@@ -493,7 +561,7 @@ describe('PublicPagePage', () => {
     type(root.querySelector('#page-slug')!, 'lua-nova');
     await vi.waitFor(() => expect(root.querySelector('.free')).not.toBeNull());
     type(root.querySelector('#page-slug')!, 'pepe');
-    await vi.waitFor(() => expect(root.textContent).toContain('Ya la usa otro negocio'));
+    await vi.waitFor(() => expect(root.textContent).toContain('Ya lo usa otro negocio'));
     type(root.querySelector('#page-slug')!, 'martin');
     await fixture.whenStable();
     expect(root.querySelector('#page-slug')?.getAttribute('aria-invalid')).toBe('true');

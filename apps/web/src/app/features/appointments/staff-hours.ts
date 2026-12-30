@@ -22,7 +22,6 @@ import {
 } from '@rayrecords/shared';
 import { ApiClient } from '../../core/api/api-client';
 import { countLabel } from '../../core/format';
-import { CardModal } from '../../core/ui/card-modal';
 import { DateField } from '../../core/ui/date-field';
 import { Icon } from '../../core/ui/icon';
 import { AppointmentSettingsStore } from './appointment-settings.store';
@@ -37,12 +36,8 @@ import { groupWeek, groupsProblem, restLabel, weekOf, weekTotal } from './week-g
  */
 @Component({
   selector: 'app-staff-hours',
-  imports: [CardModal, DateField, DifferentDays, Icon, WeekChart, WeekEditor],
+  imports: [DateField, DifferentDays, Icon, WeekChart, WeekEditor],
   styles: `
-    app-card-modal {
-      --modal-width: 600px;
-    }
-
     .segmented {
       margin-bottom: var(--space-4);
     }
@@ -73,93 +68,71 @@ import { groupWeek, groupsProblem, restLabel, weekOf, weekTotal } from './week-g
     }
   `,
   template: `
-    <app-card-modal
-      [heading]="person().name ? 'Horario de ' + person().name : 'Su horario'"
-      label="Horario"
-      (closed)="closed.emit()"
-    >
-      <div class="segmented fill" role="group" aria-label="Qué horario tiene">
-        <button type="button" [attr.aria-pressed]="!own()" (click)="own.set(false)">
-          El del negocio
-        </button>
-        <button type="button" [attr.aria-pressed]="own()" (click)="own.set(true)">Propio</button>
-      </div>
-      @if (own()) {
-        <app-week-editor idPrefix="staff-group" [(groups)]="groups" />
-      } @else {
-        <app-week-chart [week]="week()" [color]="person().color" />
-      }
+    <div class="segmented fill" role="group" aria-label="Qué horario tiene">
+      <button type="button" [attr.aria-pressed]="!own()" (click)="own.set(false)">
+        El del negocio
+      </button>
+      <button type="button" [attr.aria-pressed]="own()" (click)="own.set(true)">Propio</button>
+    </div>
+    @if (own()) {
+      <app-week-editor idPrefix="staff-group" [(groups)]="groups" />
+    } @else {
+      <app-week-chart [week]="week()" [color]="person().color" />
+    }
 
-      <app-different-days
-        none="Libra"
-        [exceptions]="exceptions()"
-        [today]="now().date"
-        (removed)="remove($event)"
-      />
-      @if (adding()) {
-        <div class="off" role="group" aria-label="Días libres">
-          <label class="field">
-            <span>Desde</span>
-            <app-date-field inputId="staff-off-from" [min]="now().date" [(value)]="from" />
-          </label>
-          <label class="field">
-            <span>Hasta</span>
-            <app-date-field inputId="staff-off-to" [min]="from()" [(value)]="to" />
-          </label>
-          <label class="field wide">
-            <span>Motivo (solo lo ves tú)</span>
-            <input
-              id="staff-off-reason"
-              class="input"
-              maxlength="60"
-              [value]="reason()"
-              (input)="reason.set($any($event.target).value)"
-            />
-          </label>
-          @if (offProblem() || offWarning(); as text) {
-            <p class="alert warning wide" role="status">{{ text }}</p>
-          }
-          <div class="ends wide">
-            <button type="button" class="btn" (click)="adding.set(false)">Dejarlo</button>
-            <button
-              type="button"
-              class="btn"
-              [disabled]="!from() || !to() || !!offProblem()"
-              (click)="addOff()"
-            >
-              Añadir
-            </button>
-          </div>
-        </div>
-      } @else {
-        <button type="button" class="btn ghost add" (click)="startOff()">
-          <app-icon name="plus" /> Días libres o vacaciones
-        </button>
-      }
-
-      <div foot class="dialog-foot wide">
-        @if (problem(); as message) {
-          <p class="alert" role="alert">{{ message }}</p>
+    <app-different-days
+      none="Libra"
+      [exceptions]="exceptions()"
+      [today]="now().date"
+      (removed)="remove($event)"
+    />
+    @if (adding()) {
+      <div class="off field-rows" role="group" aria-label="Días libres">
+        <label class="field">
+          <span>Desde</span>
+          <app-date-field inputId="staff-off-from" [min]="now().date" [(value)]="from" />
+        </label>
+        <label class="field">
+          <span>Hasta</span>
+          <app-date-field inputId="staff-off-to" [min]="from()" [(value)]="to" />
+        </label>
+        <label class="field wide">
+          <span>Motivo (solo lo ves tú)</span>
+          <input
+            id="staff-off-reason"
+            class="input"
+            maxlength="60"
+            [value]="reason()"
+            (input)="reason.set($any($event.target).value)"
+          />
+        </label>
+        @if (offProblem() || offWarning(); as text) {
+          <p class="alert warning wide" role="status">{{ text }}</p>
         }
-        <span class="sum"
-          >{{ rest() ? rest() + ' · ' : '' }}<strong>{{ total() }} a la semana</strong></span
-        >
-        <button type="button" class="btn" (click)="modal().close()">Cancelar</button>
-        <button type="button" class="btn primary" [disabled]="!!problem()" (click)="save()">
-          Guardar
-        </button>
+        <div class="ends wide">
+          <button type="button" class="btn" (click)="adding.set(false)">Dejarlo</button>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="!from() || !to() || !!offProblem()"
+            (click)="addOff()"
+          >
+            Añadir
+          </button>
+        </div>
       </div>
-    </app-card-modal>
+    } @else {
+      <button type="button" class="btn ghost add" (click)="startOff()">
+        <app-icon name="plus" /> Días libres o vacaciones
+      </button>
+    }
   `,
 })
 export class StaffHours {
   private readonly api = inject(ApiClient);
   private readonly store = inject(AppointmentSettingsStore);
-  protected readonly modal = viewChild.required(CardModal);
 
   readonly person = input.required<AppointmentStaff>();
-  readonly saved = output<AppointmentStaff>();
-  readonly closed = output<void>();
 
   protected readonly now = signal(wallTimeIn(DEFAULT_TIME_ZONE, new Date()));
   protected readonly own = linkedSignal(() => this.person().week !== null);
@@ -171,8 +144,9 @@ export class StaffHours {
   protected readonly week = computed(() =>
     this.own() ? weekOf(this.groups()) : this.store.value().week,
   );
-  protected readonly rest = computed(() => restLabel(this.week()));
-  protected readonly total = computed(() => weekTotal(this.week()));
+  /** What they add up to, to be told at the foot. */
+  readonly rest = computed(() => restLabel(this.week()));
+  readonly total = computed(() => weekTotal(this.week()));
 
   protected readonly adding = signal(false);
   protected readonly from = signal('');
@@ -197,7 +171,7 @@ export class StaffHours {
       ? `Tiene ${countLabel(own, 'cita', 'citas')} esos días. No se cancelan: pásalas a otra persona desde la agenda.`
       : '';
   });
-  protected readonly problem = computed(() => (this.own() ? groupsProblem(this.groups()) : null));
+  readonly problem = computed(() => (this.own() ? groupsProblem(this.groups()) : null));
 
   constructor() {
     effect((onCleanup) => {
@@ -228,12 +202,11 @@ export class StaffHours {
     this.exceptions.update((exceptions) => clearDays(exceptions, from, to));
   }
 
-  protected save(): void {
-    this.saved.emit({
-      ...this.person(),
-      week: this.own() ? weekOf(this.groups()) : null,
-      exceptions: this.exceptions(),
-    });
-    this.modal().close();
-  }
+  /** Them, with these hours. */
+  readonly result = computed<AppointmentStaff>(() => ({
+    ...this.person(),
+    week: this.own() ? weekOf(this.groups()) : null,
+    exceptions: this.exceptions(),
+  }));
+  readonly dirty = computed(() => JSON.stringify(this.result()) !== JSON.stringify(this.person()));
 }

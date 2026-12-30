@@ -1,7 +1,18 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import {
-  APPOINTMENT_STATUS_LABELS,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
+  viewChild,
+  type TemplateRef,
+} from '@angular/core';
+import {
   APPOINTMENT_STEP_MINUTES,
   MAX_APPOINTMENT_MINUTES,
   MAX_BLOCK_MINUTES,
@@ -11,15 +22,15 @@ import {
   type AppointmentStaff,
   type AppointmentStatus,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { ApiClient } from '../../core/api/api-client';
-import { AuthStore } from '../../core/auth/auth.store';
-import { durationLabel } from '../../core/day-labels';
-import { formatCents, telHref } from '../../core/format';
+import { dayTitle, durationLabel, relativeDayWord } from '../../core/day-labels';
+import { CardModal } from '../../core/ui/card-modal';
 import { DateField } from '../../core/ui/date-field';
 import { Icon } from '../../core/ui/icon';
 import { TimeField } from '../../core/ui/time-field';
-import { clientProblem, hasProduct, nextStatuses, whenProblem } from './agenda-logic';
+import { injectIsPhone } from '../../core/ui/viewport';
+import { clientProblem, endTime, whenProblem } from './agenda-logic';
+import { AppointmentDetails } from './appointment-details';
 import { injectAppointmentSaver } from './appointment-saver';
 
 /** A new appointment, with whatever is known of it. */
@@ -51,12 +62,20 @@ interface Fields {
 }
 
 /**
- * An appointment or a blocked stretch: creates it, edits it and moves its status. Over another
- * appointment the API refuses once and the button becomes «Guardar igualmente».
+ * What the frame shows: the quick form of a new one, the appointment to be read, only its time to
+ * be changed, or everything.
+ */
+type View = 'quick' | 'read' | 'move' | 'write';
+
+/**
+ * An appointment or a blocked stretch, whatever is done with it: one frame that goes from one state
+ * to another. A new one may start with the `quick` form, with no `draft` until «Más opciones». One of
+ * the agenda opens to be read, and is edited in the same frame. Over another appointment the API
+ * refuses once and the button becomes «Guardar igualmente».
  */
 @Component({
   selector: 'app-appointment-dialog',
-  imports: [DateField, DialogModule, Icon, RouterLink, TimeField],
+  imports: [AppointmentDetails, CardModal, DateField, Icon, NgTemplateOutlet, TimeField],
   styles: `
     @use '../../core/ui/breakpoints' as bp;
 
@@ -66,32 +85,16 @@ interface Fields {
       gap: var(--space-3) var(--space-4);
     }
 
+    .two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .wide {
       grid-column: 1 / -1;
     }
 
     .segmented {
       justify-self: start;
-    }
-
-    .state {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-      margin-bottom: var(--space-4);
-    }
-
-    .call {
-      margin-left: auto;
-    }
-
-    .state + .alert {
-      margin-bottom: var(--space-4);
-    }
-
-    .start {
-      margin-right: auto;
     }
 
     @include bp.below(tablet) {
@@ -105,210 +108,202 @@ interface Fields {
     }
   `,
   template: `
-    <p-dialog
-      [header]="title()"
-      [visible]="true"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="!dirty()"
-      [style]="{ width: 'min(620px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      [width]="540"
+      [heading]="heading()"
+      [subheading]="when()"
+      [back]="steps()"
+      [freeBack]="!item()"
+      (backed)="goBack()"
+      [guarded]="guarded()"
+      [locked]="saving()"
+      [error]="shownError()"
+      [saveLabel]="saveLabel()"
+      saveForm="appointment-form"
+      [saveDisabled]="saving() || (!!item() && !dirty())"
+      (closed)="closed.emit()"
     >
-      @if (item(); as a) {
-        @if (a.kind === 'appointment') {
-          <div class="state">
-            <span
-              class="badge"
-              [class.warning]="a.status === 'pending'"
-              [class.success]="a.status === 'done'"
-              [class.danger]="a.status === 'no_show'"
-              >{{ labels[a.status] }}</span
-            >
-            @if (a.source === 'online') {
-              <span class="badge">Reserva online</span>
-            }
-            @if (a.priceCents !== undefined) {
-              <span class="num">{{ price(a.priceCents) }}</span>
-            }
-            @if (a.ticketId) {
-              <a
-                class="btn sm"
-                [routerLink]="auth.link('/gestion/tickets')"
-                [queryParams]="{ ticket: a.ticketId }"
-                ><app-icon name="receipt" />
-                {{ auth.can('management.tickets') ? 'Ver el ticket' : 'Cobrada' }}</a
+      @if (quick(); as form) {
+        <div [hidden]="view() !== 'quick'">
+          <ng-container [ngTemplateOutlet]="form" />
+        </div>
+      }
+      @if (view() === 'read') {
+        <app-appointment-details
+          [item]="item()!"
+          [services]="services()"
+          [saving]="saving()"
+          (status)="setStatus(item()!, $event)"
+          (move)="view.set('move')"
+          (edit)="view.set('write')"
+          (cancel)="cancelling.set(true)"
+        />
+      } @else if (view() !== 'quick') {
+        <form
+          id="appointment-form"
+          class="grid field-rows"
+          [class.two]="view() === 'move'"
+          novalidate
+          (submit)="submit($event)"
+        >
+          @if (!item()) {
+            <div class="segmented wide" role="group" aria-label="Qué se añade">
+              <button
+                type="button"
+                [attr.aria-pressed]="!isBlock()"
+                (click)="patch({ kind: 'appointment' })"
               >
-            } @else if (chargeable()) {
-              <a class="btn sm" routerLink="/gestion/ventas" [queryParams]="{ cita: a.id }"
-                ><app-icon name="cash-banknote" /> Cobrar</a
+                Cita
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="isBlock()"
+                (click)="patch({ kind: 'block' })"
               >
-            }
-            @if (a.phone) {
-              <a class="btn sm call" [href]="tel(a.phone)"
-                ><app-icon name="phone" /> {{ a.phone }}</a
-              >
-            }
-          </div>
-          @if (a.emailFailed) {
-            <p class="alert warning state" role="alert">
-              No se pudo enviar el último email a {{ a.email }}: avisa por teléfono.
-            </p>
+                Bloquear tiempo
+              </button>
+            </div>
           }
-        }
+          @if (!isBlock() && view() === 'write') {
+            <label class="field wide">
+              <span>Servicio</span>
+              <select
+                id="appointment-service"
+                class="select"
+                [value]="fields().serviceId"
+                (change)="pickService($any($event.target).value)"
+              >
+                @if (!fields().serviceId) {
+                  <option value="" selected>Elige un servicio</option>
+                }
+                @for (s of options(); track s.id) {
+                  <option [value]="s.id" [selected]="s.id === fields().serviceId">
+                    {{ s.name }} · {{ duration(s.minutes) }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+          @if (people().length > 0 && view() === 'write') {
+            <label class="field wide">
+              <span>Con quién</span>
+              <select
+                id="appointment-staff"
+                class="select"
+                (change)="patch({ staffId: $any($event.target).value })"
+              >
+                @if (!known()) {
+                  <option [value]="fields().staffId" selected>
+                    {{ item()?.staffName ?? 'Elige quién' }}
+                  </option>
+                }
+                @for (p of people(); track p.id) {
+                  <option [value]="p.id" [selected]="p.id === fields().staffId">
+                    {{ p.name }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+          <div class="field when-date">
+            <label for="appointment-date">Día</label>
+            <app-date-field
+              inputId="appointment-date"
+              [required]="true"
+              [value]="fields().date"
+              (valueChange)="patch({ date: $event })"
+            />
+          </div>
+          <div class="field">
+            <label for="appointment-time">Hora</label>
+            <app-time-field
+              inputId="appointment-time"
+              [value]="fields().time"
+              (valueChange)="patch({ time: $event })"
+            />
+          </div>
+          @if (view() === 'write') {
+            <label class="field">
+              <span>Minutos</span>
+              <input
+                id="appointment-minutes"
+                class="input"
+                type="number"
+                min="5"
+                step="5"
+                [max]="maxMinutes()"
+                [value]="fields().minutes || ''"
+                (input)="patch({ minutes: +$any($event.target).value })"
+              />
+            </label>
+            <label class="field wide">
+              <span>{{ isBlock() ? 'Motivo' : 'Nombre' }}</span>
+              <input
+                id="appointment-name"
+                [placeholder]="isBlock() ? 'Opcional' : ''"
+                class="input"
+                maxlength="80"
+                autocomplete="off"
+                [value]="fields().name"
+                (input)="patch({ name: $any($event.target).value })"
+              />
+            </label>
+            @if (!isBlock()) {
+              <label class="field">
+                <span>Teléfono</span>
+                <input
+                  placeholder="Opcional"
+                  id="appointment-phone"
+                  class="input"
+                  type="tel"
+                  maxlength="32"
+                  autocomplete="off"
+                  [value]="fields().phone"
+                  (input)="patch({ phone: $any($event.target).value })"
+                />
+              </label>
+              <label class="field" style="grid-column: span 2">
+                <span>Email</span>
+                <input
+                  placeholder="Opcional"
+                  id="appointment-email"
+                  class="input"
+                  type="email"
+                  maxlength="254"
+                  autocomplete="off"
+                  [value]="fields().email"
+                  (input)="patch({ email: $any($event.target).value })"
+                />
+              </label>
+              <label class="field wide">
+                <span>Notas internas</span>
+                <textarea
+                  placeholder="Opcional"
+                  id="appointment-notes"
+                  class="textarea"
+                  rows="2"
+                  maxlength="500"
+                  [value]="fields().notes"
+                  (input)="patch({ notes: $any($event.target).value })"
+                ></textarea>
+              </label>
+              @if (fields().email.trim()) {
+                <p class="hint wide">
+                  Si la cita aún no ha pasado, el cliente recibe un email cuando se crea, se cambia
+                  de hora o se cancela.
+                </p>
+              }
+            }
+          }
+        </form>
       }
 
-      <form id="appointment-form" class="grid" novalidate (submit)="submit($event)">
-        @if (!item()) {
-          <div class="segmented wide" role="group" aria-label="Qué se añade">
-            <button
-              type="button"
-              [attr.aria-pressed]="!isBlock()"
-              (click)="patch({ kind: 'appointment' })"
-            >
-              Cita
+      @if (hasFoot()) {
+        <ng-container foot>
+          @if (phone() && clash()) {
+            <button type="submit" form="appointment-form" class="btn primary" [disabled]="saving()">
+              Guardar igualmente
             </button>
-            <button
-              type="button"
-              [attr.aria-pressed]="isBlock()"
-              (click)="patch({ kind: 'block' })"
-            >
-              Bloquear tiempo
-            </button>
-          </div>
-        }
-        @if (!isBlock()) {
-          <label class="field wide">
-            <span>Servicio</span>
-            <select
-              id="appointment-service"
-              class="select"
-              [value]="fields().serviceId"
-              (change)="pickService($any($event.target).value)"
-            >
-              @if (!fields().serviceId) {
-                <option value="" selected>Elige un servicio</option>
-              }
-              @for (s of options(); track s.id) {
-                <option [value]="s.id" [selected]="s.id === fields().serviceId">
-                  {{ s.name }} · {{ duration(s.minutes) }}
-                </option>
-              }
-            </select>
-          </label>
-        }
-        @if (people().length > 0) {
-          <label class="field wide">
-            <span>Con quién</span>
-            <select
-              id="appointment-staff"
-              class="select"
-              (change)="patch({ staffId: $any($event.target).value })"
-            >
-              @if (!known()) {
-                <option [value]="fields().staffId" selected>
-                  {{ item()?.staffName ?? 'Elige quién' }}
-                </option>
-              }
-              @for (p of people(); track p.id) {
-                <option [value]="p.id" [selected]="p.id === fields().staffId">{{ p.name }}</option>
-              }
-            </select>
-          </label>
-        }
-        <div class="field when-date">
-          <label for="appointment-date">Día</label>
-          <app-date-field
-            inputId="appointment-date"
-            [required]="true"
-            [value]="fields().date"
-            (valueChange)="patch({ date: $event })"
-          />
-        </div>
-        <div class="field">
-          <label for="appointment-time">Hora</label>
-          <app-time-field
-            inputId="appointment-time"
-            [value]="fields().time"
-            (valueChange)="patch({ time: $event })"
-          />
-        </div>
-        <label class="field">
-          <span>Minutos</span>
-          <input
-            id="appointment-minutes"
-            class="input"
-            type="number"
-            min="5"
-            step="5"
-            [max]="maxMinutes()"
-            [value]="fields().minutes || ''"
-            (input)="patch({ minutes: +$any($event.target).value })"
-          />
-        </label>
-        <label class="field wide">
-          <span>{{ isBlock() ? 'Motivo (opcional)' : 'Nombre' }}</span>
-          <input
-            id="appointment-name"
-            class="input"
-            maxlength="80"
-            autocomplete="off"
-            [value]="fields().name"
-            (input)="patch({ name: $any($event.target).value })"
-          />
-        </label>
-        @if (!isBlock()) {
-          <label class="field">
-            <span>Teléfono (opcional)</span>
-            <input
-              id="appointment-phone"
-              class="input"
-              type="tel"
-              maxlength="32"
-              autocomplete="off"
-              [value]="fields().phone"
-              (input)="patch({ phone: $any($event.target).value })"
-            />
-          </label>
-          <label class="field" style="grid-column: span 2">
-            <span>Email (opcional)</span>
-            <input
-              id="appointment-email"
-              class="input"
-              type="email"
-              maxlength="254"
-              autocomplete="off"
-              [value]="fields().email"
-              (input)="patch({ email: $any($event.target).value })"
-            />
-          </label>
-          <label class="field wide">
-            <span>Notas internas (opcional)</span>
-            <textarea
-              id="appointment-notes"
-              class="textarea"
-              rows="2"
-              maxlength="500"
-              [value]="fields().notes"
-              (input)="patch({ notes: $any($event.target).value })"
-            ></textarea>
-          </label>
-          @if (fields().email.trim()) {
-            <p class="hint wide">
-              Si la cita aún no ha pasado, el cliente recibe un email cuando se crea, se cambia de
-              hora o se cancela.
-            </p>
-          }
-        }
-      </form>
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (problem() && touched()) {
-            <p class="alert" role="alert">{{ problem() }}</p>
-          }
-          @if (error(); as message) {
-            <p class="alert" role="alert">{{ message }}</p>
           }
           @if (item(); as a) {
             @if (a.kind === 'block') {
@@ -320,107 +315,96 @@ interface Fields {
               >
                 <app-icon name="trash" /> Quitar bloqueo
               </button>
-            } @else if (confirmingCancel()) {
-              <span class="start">¿Cancelar la cita?</span>
-              <button type="button" class="btn" (click)="confirmingCancel.set(false)">No</button>
-              <button
-                type="button"
-                class="btn danger"
-                [disabled]="saving()"
-                (click)="setStatus(a, 'cancelled')"
-              >
-                Sí, cancelar
-              </button>
-            } @else if (a.status === 'cancelled') {
-              <button
-                type="button"
-                class="btn"
-                [disabled]="saving()"
-                (click)="setStatus(a, 'confirmed')"
-              >
-                <app-icon name="arrow-back-up" /> Recuperar la cita
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="btn ghost danger start"
-                (click)="confirmingCancel.set(true)"
-              >
-                Cancelar cita
-              </button>
-              @for (next of nextStatuses(); track next.status) {
-                <button
-                  type="button"
-                  class="btn"
-                  [disabled]="saving() || dirty()"
-                  (click)="setStatus(a, next.status)"
-                >
-                  {{ next.label }}
-                </button>
-              }
             }
-          } @else {
-            <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
           }
-          @if (editable() && !confirmingCancel()) {
-            <button
-              type="submit"
-              form="appointment-form"
-              class="btn primary"
-              [disabled]="saving() || (item() && !dirty())"
-            >
-              {{ clash() ? 'Guardar igualmente' : item() ? 'Guardar' : 'Añadir' }}
-            </button>
-          }
-        </div>
-      </ng-template>
-    </p-dialog>
+        </ng-container>
+      }
+    </app-card-modal>
+
+    @if (cancelling()) {
+      <app-card-modal
+        role="alertdialog"
+        short
+        detached
+        [width]="440"
+        heading="¿Cancelar la cita?"
+        saveLabel="Cancelar la cita"
+        saveTone="danger"
+        cancelLabel="Volver"
+        [saveDisabled]="saving()"
+        (confirmed)="setStatus(item()!, 'cancelled')"
+        (closed)="cancelling.set(false)"
+      >
+        <p class="muted">
+          {{
+            item()!.email ? 'Se avisa por email a ' + item()!.email + '.' : 'Su hora queda libre.'
+          }}
+        </p>
+      </app-card-modal>
+    }
   `,
 })
 export class AppointmentDialog {
   private readonly api = inject(ApiClient);
-  protected readonly auth = inject(AuthStore);
 
-  readonly draft = input.required<AppointmentDraft>();
+  /** With no draft, a new one that is still in the `quick` form. */
+  readonly draft = input.required<AppointmentDraft | null>();
+  readonly quick = input<TemplateRef<unknown> | null>(null);
+  readonly quickHeading = input('Nueva cita');
+  readonly today = input.required<string>();
   readonly services = input.required<readonly AppointmentService[]>();
   /** The people of a team; without them nothing is asked. */
   readonly people = input<readonly AppointmentStaff[]>([]);
   /** Something changed; the day to show, or `null` to stay where the agenda is. */
   readonly saved = output<string | null>();
   readonly closed = output<void>();
+  /** Back to the quick form, as it was left. */
+  readonly requick = output<void>();
 
-  protected readonly labels = APPOINTMENT_STATUS_LABELS;
+  protected readonly phone = injectIsPhone();
+  private readonly modal = viewChild.required(CardModal);
+
   protected readonly duration = durationLabel;
-  protected readonly price = formatCents;
-  protected readonly tel = telHref;
 
   protected readonly fields = signal<Fields>(blank());
   private readonly initial = signal('');
   protected readonly touched = signal(false);
-  protected readonly confirmingCancel = signal(false);
+  /** «¿Cancelar la cita?», over it. */
+  protected readonly cancelling = signal(false);
   private readonly saver = injectAppointmentSaver<string | null>({
-    saved: (day) => this.saved.emit(day),
+    saved: (day) => {
+      this.cancelling.set(false);
+      this.saved.emit(day);
+      if (this.view() !== 'read' || this.leaves) this.close();
+    },
     // Only a save can go over another one; a recovered appointment cannot.
     canForce: () => this.editable(),
-    failed: () => this.confirmingCancel.set(false),
+    failed: () => {
+      this.cancelling.set(false);
+      this.leaves = false;
+    },
   });
+  /** What is being saved is all there was to do with it. */
+  private leaves = false;
   protected readonly saving = this.saver.saving.asReadonly();
   protected readonly error = this.saver.error;
   protected readonly clash = this.saver.clash;
 
+  /** As it was given, and as it is once something of it is saved. */
+  private readonly current = linkedSignal(() => this.draft());
   protected readonly item = computed(() => {
-    const draft = this.draft();
-    return 'item' in draft ? draft.item : null;
+    const draft = this.current();
+    return draft && 'item' in draft ? draft.item : null;
   });
-  /** Its service says what it is in the till, and the user may sell. */
-  protected readonly chargeable = computed(() => {
-    const item = this.item();
-    return (
-      this.auth.can('management.sales') &&
-      !this.dirty() &&
-      item !== null &&
-      hasProduct(item, this.services())
-    );
+  /** Whether it opens to be read; what is new or blocks time is a form from the start. */
+  private readonly reads = computed(() => this.item()?.kind === 'appointment');
+  protected readonly view = linkedSignal<View>(() =>
+    this.draft() === null ? 'quick' : untracked(this.reads) ? 'read' : 'write',
+  );
+  /** It came from another state, and can go back to it. */
+  protected readonly steps = computed(() => {
+    if (this.view() === 'quick' || this.view() === 'read') return false;
+    return this.item() ? this.reads() : this.quick() !== null;
   });
   /** Whether who gives it is still in the team. */
   protected readonly known = computed(() =>
@@ -432,9 +416,42 @@ export class AppointmentDialog {
   );
   protected readonly editable = computed(() => this.item()?.status !== 'cancelled');
   protected readonly dirty = computed(() => JSON.stringify(this.fields()) !== this.initial());
-  protected readonly title = computed(() => {
-    if (!this.item()) return this.isBlock() ? 'Bloquear tiempo' : 'Nueva cita';
-    return this.isBlock() ? 'Tiempo bloqueado' : 'Cita';
+  protected readonly heading = computed(() => {
+    const view = this.view();
+    const item = this.item();
+    if (view === 'quick') return this.quickHeading();
+    if (view === 'read') return item!.name || 'Cita';
+    if (view === 'move') return 'Cambiar hora';
+    if (!item) return this.isBlock() ? 'Bloquear tiempo' : 'Nueva cita';
+    if (this.isBlock()) return 'Tiempo bloqueado';
+    return 'Editar cita';
+  });
+  /** «Hoy, de 16:45 a 17:05», under the name of who comes. */
+  protected readonly when = computed(() => {
+    const item = this.item();
+    if (this.view() !== 'read' || !item) return '';
+    const day = relativeDayWord(item.date, this.today()) || dayTitle(item.date);
+    return `${day}, de ${item.time} a ${endTime(item)}`;
+  });
+  protected readonly saveLabel = computed(() => {
+    const view = this.view();
+    if (view === 'quick' || view === 'read' || !this.editable()) {
+      return '';
+    }
+    if (this.clash()) return 'Guardar igualmente';
+    return this.item() ? 'Guardar' : 'Añadir';
+  });
+  /** What is done with an appointment is where it is read. */
+  protected readonly hasFoot = computed(
+    () => (this.phone() && this.clash()) || (this.item() !== null && this.isBlock()),
+  );
+  protected readonly shownError = computed(() =>
+    this.view() === 'quick' ? '' : this.error() || (this.touched() ? this.problem() : ''),
+  );
+  /** What was written in the quick form is there too, though the whole one has not changed. */
+  protected readonly guarded = computed(() => {
+    if (this.view() === 'quick') return null;
+    return this.view() !== 'read' && (this.dirty() || (!this.item() && this.quick() !== null));
   });
   /** The services on offer, and the one booked even if it is no longer among them. */
   protected readonly options = computed(() => {
@@ -449,7 +466,6 @@ export class AppointmentDialog {
     }
     return services;
   });
-  protected readonly nextStatuses = computed(() => nextStatuses(this.item()?.status));
 
   /** What stops the form from being saved, if anything. */
   protected readonly problem = computed(() => {
@@ -470,25 +486,50 @@ export class AppointmentDialog {
 
   constructor() {
     effect(() => {
-      const draft = this.draft();
-      const fields: Fields =
-        'item' in draft
-          ? {
-              kind: draft.item.kind,
-              date: draft.item.date,
-              time: draft.item.time,
-              minutes: draft.item.minutes,
-              staffId: draft.item.staffId,
-              serviceId: draft.item.serviceId ?? '',
-              name: draft.item.name,
-              phone: draft.item.phone ?? '',
-              email: draft.item.email ?? '',
-              notes: draft.item.notes ?? '',
-            }
-          : { ...blank(), ...draft };
-      this.fields.set(fields);
-      this.initial.set(JSON.stringify(fields));
+      this.current();
+      untracked(() => this.fill());
     });
+  }
+
+  /** The fields as they are in what it opened with. */
+  private fill(): void {
+    const draft = this.current();
+    if (!draft) return;
+    const fields: Fields =
+      'item' in draft
+        ? {
+            kind: draft.item.kind,
+            date: draft.item.date,
+            time: draft.item.time,
+            minutes: draft.item.minutes,
+            staffId: draft.item.staffId,
+            serviceId: draft.item.serviceId ?? '',
+            name: draft.item.name,
+            phone: draft.item.phone ?? '',
+            email: draft.item.email ?? '',
+            notes: draft.item.notes ?? '',
+          }
+        : { ...blank(), ...draft };
+    this.fields.set(fields);
+    this.initial.set(JSON.stringify(fields));
+    this.touched.set(false);
+    this.error.set('');
+    this.clash.set(false);
+  }
+
+  /** Closes it as if it had been closed by hand. */
+  close(): void {
+    this.modal().close();
+  }
+
+  /** What was being changed is left as it was. */
+  protected goBack(): void {
+    if (!this.item()) {
+      this.requick.emit();
+      return;
+    }
+    this.fill();
+    this.view.set('read');
   }
 
   protected patch(patch: Partial<Fields>): void {
@@ -532,7 +573,18 @@ export class AppointmentDialog {
             // Only a new service: the one booked may no longer be on offer.
             ...(f.serviceId !== item.serviceId && { serviceId: f.serviceId }),
           };
-      this.saver.run(this.api.updateAppointment(item.id, input), 'Cambios guardados.', f.date);
+      // From where it was being read, it goes back there with the changes.
+      const back = this.steps();
+      this.saver.run(
+        this.api.updateAppointment(item.id, input),
+        'Cambios guardados.',
+        f.date,
+        (saved) => {
+          if (!back) return;
+          this.current.set({ item: saved });
+          this.view.set('read');
+        },
+      );
     } else if (this.isBlock()) {
       const staff = team ? { staffId: f.staffId } : {};
       const input = { kind: 'block' as const, ...when, ...staff, ...(name && { name }) };
@@ -553,6 +605,7 @@ export class AppointmentDialog {
   }
 
   protected setStatus(item: Appointment, status: AppointmentStatus): void {
+    this.leaves = true;
     this.saver.setStatus(item, status, null);
   }
 
