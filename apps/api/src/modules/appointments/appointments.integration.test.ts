@@ -204,7 +204,6 @@ describe.skipIf(!h)('appointments (integration)', () => {
       expect(body.today).toEqual([{ start: '10:00', end: '14:00' }]);
       for (const service of body.services) {
         expect(service).not.toHaveProperty('color');
-        expect(service.next.time).toMatch(/^1[0-3]:/);
       }
     });
 

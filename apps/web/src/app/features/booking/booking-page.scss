@@ -1,88 +1,250 @@
+@use '../../core/ui/breakpoints' as bp;
 @use '../../core/ui/surface';
 @use './booking' as booking;
 
 @include booking.frame;
 
-section {
+.booking {
+  transition: transform booking.$travel var(--ease-glide);
+
+  // A sheet is over it: the page steps back.
+  &.behind {
+    transform: scale(0.95);
+  }
+}
+
+.btn {
+  @include booking.press;
+}
+
+.about,
+.choose,
+.choose > section,
+.form {
   display: flex;
   flex-direction: column;
+}
+
+.about,
+.form {
+  gap: var(--space-4);
+}
+
+.choose {
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.choose > section {
   gap: var(--space-3);
 }
 
-.picked {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
+.choose,
+.form {
+  @include booking.entrance;
+}
 
-  div {
+// It comes from the foot of the page, whole.
+.form > .trip {
+  animation: none;
+}
+
+.choosing {
+  // What the card at the foot covers.
+  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+
+  .about {
+    @include booking.come-up;
+  }
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  h2 {
+    flex: 1;
+  }
+}
+
+.picked {
+  @include surface.card(var(--space-3) var(--card-pad));
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 72px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+
+  > span {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  app-icon {
+    color: var(--muted);
+    font-size: 20px;
+  }
+}
+
+button.picked {
+  @include booking.press(0.985);
+
+  cursor: pointer;
+
+  &:hover {
+    background: var(--page-control-hover);
+  }
+}
+
+app-free-times {
+  transition: opacity var(--motion);
+
+  &.waiting {
+    opacity: 0.5;
   }
 }
 
 .status {
   text-align: center;
-
-  &:empty {
-    display: none;
-  }
+  min-height: 18px;
+  margin-top: var(--space-2);
 }
 
-h2,
-h3 {
-  scroll-margin-top: var(--space-4);
+.alert .btn {
+  margin-left: var(--space-2);
 }
 
-h3 {
-  margin: var(--space-4) 0 var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
+.when {
   font-size: var(--text-lg);
   font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 22px;
+}
 
-  &::first-letter {
-    text-transform: uppercase;
+.form {
+  width: 100%;
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  h1 {
+    outline: none;
+  }
+
+  .when {
+    margin-bottom: 2px;
+
+    span {
+      white-space: nowrap;
+    }
+
+    font-size: 20px;
+    line-height: 26px;
   }
 }
 
-.times {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: var(--space-2);
+.bar {
+  position: fixed;
+  z-index: var(--z-nav);
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 620px;
+  min-height: 80px;
+  margin: 0 auto;
+  padding: 12px 12px 12px 24px;
+  border-radius: 40px;
+  background: var(--surface);
+  box-shadow: var(--float-shadow);
+  transition:
+    transform booking.$travel var(--ease-glide),
+    visibility 0s;
+
+  &.gone {
+    visibility: hidden;
+    transform: translateY(calc(100% + 48px));
+    transition:
+      transform var(--motion-slow) ease-in,
+      visibility 0s var(--motion-slow);
+  }
+
+  // On a narrow phone its lines wrap: neither the time nor the price may be cut.
+  .text {
+    flex: 1;
+    min-width: 0;
+    text-wrap: balance;
+  }
+
+  .when {
+    animation: rise-in var(--motion-glide) var(--ease-glide);
+    --from-y: 12px;
+  }
 
   .btn {
-    padding: 0;
+    min-height: 56px;
+    font-size: var(--text-md);
   }
 }
 
-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+.calendar {
+  --modal-width: 460px;
+}
 
-  // Under 16px a phone zooms the page in when the field takes the focus.
-  .input {
-    font-size: 16px;
+// In a sheet the services are a list on its surface, with no card of their own.
+.in-sheet {
+  --control: transparent;
+}
+
+@include bp.from(tablet) {
+  .booking.behind {
+    transform: scale(0.985);
+  }
+
+  .bar {
+    bottom: 24px;
+
+    .btn {
+      padding-inline: var(--space-6);
+    }
+  }
+
+  .choosing {
+    max-width: 640px;
+    padding-bottom: 136px;
   }
 }
 
-.problem {
-  color: var(--danger);
-  font-size: var(--text-sm);
+// The business at one side and what is chosen at the other.
+@include bp.from(laptop) {
+  .choosing {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    grid-template-columns: 320px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-5) var(--space-6);
+    max-width: 1120px;
+    padding: 48px var(--space-5) 136px;
 
-  &:empty {
-    display: none;
+    .foot {
+      grid-column: 1 / -1;
+    }
   }
-}
-
-.trap {
-  position: absolute;
-  left: -9999px;
-}
-
-.summary {
-  @include surface.inset;
-
-  line-height: 22px;
 }

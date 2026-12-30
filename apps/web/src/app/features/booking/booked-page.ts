@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   APPOINTMENT_STATUS_LABELS,
   LIVE_APPOINTMENT_STATUSES,
@@ -21,6 +21,62 @@ import { Icon } from '../../core/ui/icon';
     @use './booking' as booking;
 
     @include booking.frame;
+
+    .btn {
+      @include booking.press;
+    }
+
+    .booked {
+      @include booking.entrance;
+
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+
+      > .btn {
+        margin-top: var(--space-2);
+      }
+
+      /* It comes from the button, whole. */
+      > .seal {
+        animation: none;
+      }
+    }
+
+    /* The button that booked it lands here, and then the tick draws itself. */
+    .seal {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--on-accent);
+
+      svg {
+        width: 32px;
+        height: 32px;
+        fill: none;
+        stroke: currentcolor;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 1;
+        animation: draw 0.4s var(--ease) var(--motion-glide) backwards;
+      }
+
+      &::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+        border-radius: inherit;
+        background: var(--accent);
+        opacity: 0;
+        animation: ring 0.7s ease-out var(--motion-glide) backwards;
+      }
+    }
 
     .card {
       display: flex;
@@ -82,75 +138,82 @@ import { Icon } from '../../core/ui/icon';
         }
         @case ('ready') {
           @let a = appointment()!;
-          <h1 role="status">{{ heading() }}</h1>
-          @if (nueva() && a.status !== 'cancelled') {
-            <p>
-              Te hemos enviado un email con estos datos. Guarda esta página o el email por si
-              necesitas cancelarla.
-            </p>
-          }
-          <section class="card" aria-label="Datos de la cita">
-            <dl>
-              <dt>Día</dt>
-              <dd>{{ longDay(a.date) }}</dd>
-              <dt>Hora</dt>
-              <dd class="num">{{ a.time }} ({{ duration(a.minutes) }})</dd>
-              <dt>Servicio</dt>
-              <dd>
-                {{ a.serviceName
-                }}{{ a.priceCents !== undefined ? ' · ' + price(a.priceCents) : '' }}
-              </dd>
-              @if (a.staffName) {
-                <dt>Con</dt>
-                <dd>{{ a.staffName }}</dd>
-              }
-              <dt>Dónde</dt>
-              <dd>{{ a.businessName }}{{ a.address ? ', ' + a.address : '' }}</dd>
-              <dt>A nombre de</dt>
-              <dd>{{ a.name }}</dd>
-            </dl>
-            @if (error()) {
-              <p class="alert" role="alert">{{ error() }}</p>
+          <div class="booked">
+            @if (nueva() && upcoming()) {
+              <span class="seal" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12l5 5l10 -10" /></svg>
+              </span>
             }
-            <div class="actions">
-              @if (upcoming()) {
-                <a class="btn" [href]="calendarUrl()" download="cita.ics">
-                  <app-icon name="calendar-plus" /> Añadir al calendario
-                </a>
+            <h1 role="status">{{ heading() }}</h1>
+            @if (nueva() && a.status !== 'cancelled') {
+              <p>
+                Te hemos enviado un email con estos datos. Guarda esta página o el email por si
+                necesitas cancelarla.
+              </p>
+            }
+            <section class="card" aria-label="Datos de la cita">
+              <dl>
+                <dt>Día</dt>
+                <dd>{{ longDay(a.date) }}</dd>
+                <dt>Hora</dt>
+                <dd class="num">{{ a.time }} ({{ duration(a.minutes) }})</dd>
+                <dt>Servicio</dt>
+                <dd>
+                  {{ a.serviceName
+                  }}{{ a.priceCents !== undefined ? ' · ' + price(a.priceCents) : '' }}
+                </dd>
+                @if (a.staffName) {
+                  <dt>Con</dt>
+                  <dd>{{ a.staffName }}</dd>
+                }
+                <dt>Dónde</dt>
+                <dd>{{ a.businessName }}{{ a.address ? ', ' + a.address : '' }}</dd>
+                <dt>A nombre de</dt>
+                <dd>{{ a.name }}</dd>
+              </dl>
+              @if (error()) {
+                <p class="alert" role="alert">{{ error() }}</p>
               }
-              @if (a.phone) {
-                <a class="btn" [href]="tel(a.phone)"> <app-icon name="phone" /> Llamar </a>
-              }
-              @if (a.canCancel && !confirming()) {
-                <button type="button" class="btn ghost danger" (click)="confirming.set(true)">
-                  Cancelar la cita
-                </button>
-              }
-            </div>
-            @if (confirming()) {
-              <div role="group" aria-label="Confirmar la cancelación">
-                <p>¿Seguro que quieres cancelarla? La hora quedará libre para otra persona.</p>
-                <div class="actions" style="margin-top: var(--space-3)">
-                  <button type="button" class="btn" (click)="confirming.set(false)">
-                    No, mantenerla
+              <div class="actions">
+                @if (upcoming()) {
+                  <a class="btn" [href]="calendarUrl()" download="cita.ics">
+                    <app-icon name="calendar-plus" /> Añadir al calendario
+                  </a>
+                }
+                @if (a.phone) {
+                  <a class="btn" [href]="tel(a.phone)"> <app-icon name="phone" /> Llamar </a>
+                }
+                @if (a.canCancel && !confirming()) {
+                  <button type="button" class="btn ghost danger" (click)="confirming.set(true)">
+                    Cancelar la cita
                   </button>
-                  <button
-                    type="button"
-                    class="btn danger"
-                    [disabled]="cancelling()"
-                    (click)="cancel()"
-                  >
-                    {{ cancelling() ? 'Cancelando…' : 'Sí, cancelar' }}
-                  </button>
-                </div>
+                }
               </div>
-            } @else if (a.canCancel) {
-              <p class="muted">Puedes cancelarla aquí hasta el {{ until() }}.</p>
-            } @else if (upcoming()) {
-              <p class="muted">Ya no se puede cancelar online: llama al negocio.</p>
-            }
-          </section>
-          <a class="btn main-action" [routerLink]="pagePath()">Pedir otra cita</a>
+              @if (confirming()) {
+                <div role="group" aria-label="Confirmar la cancelación">
+                  <p>¿Seguro que quieres cancelarla? La hora quedará libre para otra persona.</p>
+                  <div class="actions" style="margin-top: var(--space-3)">
+                    <button type="button" class="btn" (click)="confirming.set(false)">
+                      No, mantenerla
+                    </button>
+                    <button
+                      type="button"
+                      class="btn danger"
+                      [disabled]="cancelling()"
+                      (click)="cancel()"
+                    >
+                      {{ cancelling() ? 'Cancelando…' : 'Sí, cancelar' }}
+                    </button>
+                  </div>
+                </div>
+              } @else if (a.canCancel) {
+                <p class="muted">Puedes cancelarla aquí hasta el {{ until() }}.</p>
+              } @else if (upcoming()) {
+                <p class="muted">Ya no se puede cancelar online: llama al negocio.</p>
+              }
+            </section>
+            <a class="btn main-action" [routerLink]="pagePath()">Pedir otra cita</a>
+          </div>
         }
       }
       <p class="foot">Reservas con RayRecords</p>
@@ -199,9 +262,19 @@ export class BookedPage {
   );
 
   constructor() {
+    // Just booked: the form hands it over, so the page is whole from the first moment.
+    const info = inject(Router).currentNavigation()?.extras.info as
+      { appointment?: PublicAppointment } | undefined;
+    let booked = info?.appointment;
     effect(() => {
       const [slug, token] = [this.slug(), this.token()];
-      untracked(() => this.load(slug, token));
+      untracked(() => {
+        if (booked) {
+          this.appointment.set(booked);
+          this.state.set('ready');
+        } else this.load(slug, token);
+        booked = undefined;
+      });
     });
   }
 

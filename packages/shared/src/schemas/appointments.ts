@@ -299,12 +299,7 @@ export const PublicBookingPageSchema = z.object({
   address: z.string(),
   phone: z.string(),
   logo: z.string(),
-  services: z.array(
-    AppointmentServiceSchema.omit({ online: true, color: true, productId: true }).extend({
-      /** The first free time, if there is one in the next weeks. */
-      next: z.object({ date: DateOnlySchema, time: TimeSchema }).nullable(),
-    }),
-  ),
+  services: z.array(AppointmentServiceSchema.omit({ online: true, color: true, productId: true })),
   /** The opening hours of today, `from`; `null` until the business says when it works. */
   today: DayRanges.nullable(),
   /** The days that may be booked. */

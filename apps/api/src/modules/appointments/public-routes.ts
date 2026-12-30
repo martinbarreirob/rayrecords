@@ -52,9 +52,6 @@ const WRITE_LIMIT = { max: 10, timeWindow: '15 minutes' };
 const read = { public: true, rateLimit: READ_LIMIT };
 const write = { public: true, rateLimit: WRITE_LIMIT };
 
-/** How far ahead the page looks for the first free time of each service. */
-const NEXT_DAYS = 31;
-
 function toPublicAppointment(
   doc: AppointmentDoc,
   page: BookingPageDoc,
@@ -118,35 +115,6 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
     return freeTimesByStaff({ ...business, can: does(service), date, minutes, busy, now, offer });
   }
 
-  /** The services as a client sees them, each with its first free time. */
-  async function withNext(
-    data: Collections,
-    business: { settings: AppointmentSettings; people: readonly AppointmentStaff[] },
-    services: readonly AppointmentService[],
-  ) {
-    const { settings, people } = business;
-    const now = new Date();
-    const { from, to } = bookingWindow(settings, now);
-    const offer = bookingOffer(settings, now);
-    const last = [to, addDays(from, NEXT_DAYS)].sort()[0]!;
-    const busy = services.length > 0 ? await busyByDay(data, from, last) : new Map();
-    const nextFor = (service: AppointmentService) => {
-      for (let date = from; date <= last; date = addDays(date, 1)) {
-        const [time] = timesOf(business, service, date, busy.get(date), now, offer).keys();
-        if (time) return { date, time };
-      }
-      return null;
-    };
-    // Few differ in their length and in who does them: the rest share their first free time.
-    const next = new Map<string, ReturnType<typeof nextFor>>();
-    return services.map((service) => {
-      const key = [service.minutes, ...people.filter(does(service)).map((p) => p.id)].join();
-      if (!next.has(key)) next.set(key, nextFor(service));
-      const { online, color, productId, ...shown } = service;
-      return { ...shown, next: next.get(key)! };
-    });
-  }
-
   async function findByToken(data: Collections, token: string): Promise<AppointmentDoc> {
     const doc = await data.appointments.findOne({ token });
     if (!doc) throw new ApiError(404, 'not_found', 'No existe esa cita');
@@ -157,9 +125,7 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
     '/book/:slug',
     { config: read, schema: { params: SlugParams, response: { 200: PublicBookingPageSchema } } },
     async (request) => {
-      const { page, user, data, demo, settings, people, accepting } = await open(
-        request.params.slug,
-      );
+      const { page, user, demo, settings, people, accepting } = await open(request.params.slug);
       const window = bookingWindow(settings, new Date());
       const online = accepting
         ? settings.services.filter((s) => s.online && (people.length === 0 || people.some(does(s))))
@@ -171,7 +137,7 @@ export const bookRoutes: FastifyPluginAsyncZod = async (app) => {
         address: page.address,
         phone: page.phone,
         logo: toBusiness(user.business).logo,
-        services: await withNext(data, { settings, people }, online),
+        services: online.map(({ online: _, color, productId, ...shown }) => shown),
         today: settings.scheduled ? [...openingHours(settings, window.from)] : null,
         ...window,
         autoConfirm: settings.rules.autoConfirm,

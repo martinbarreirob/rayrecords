@@ -1,4 +1,9 @@
-<div class="booking">
+<div
+  class="booking"
+  [class.choosing]="choosing()"
+  [class.behind]="behind()"
+  [style.transform-origin]="middle()"
+>
   @switch (state()) {
     @case ('loading') {
       <p class="muted" role="status">Cargando…</p>
@@ -16,181 +21,213 @@
     }
     @case ('ready') {
       @let business = page()!;
-      <app-business-head [business]="business" />
-
-      @if (business.demo) {
-        <p class="alert warning">
-          Es una página de demostración: no escribas datos reales. No se envía ningún email.
-        </p>
-      }
-
-      @if (!business.accepting || business.services.length === 0) {
-        <p class="alert info">
-          Ahora mismo no se puede reservar online.
-          {{ business.phone ? 'Llama por teléfono para pedir cita.' : '' }}
-        </p>
+      @if (step() === 'form' && lastChoice(); as chosen) {
+        <div class="form">
+          <header>
+            <button
+              type="button"
+              class="btn icon"
+              aria-label="Volver a las horas"
+              (click)="toTimes()"
+            >
+              <app-icon name="arrow-left" />
+            </button>
+            <h1 data-step tabindex="-1">Tus datos</h1>
+          </header>
+          <section class="card trip" aria-label="Tu cita">
+            <p class="when">
+              {{ chosen.day }}, <span>a las {{ chosen.time }}</span>
+            </p>
+            <p class="muted">{{ chosen.what }}</p>
+          </section>
+          <app-client-form
+            [business]="business"
+            [privacyPath]="privacyPath()"
+            [sending]="sending()"
+            [error]="error()"
+            [(contact)]="contact"
+            (send)="send()"
+          />
+        </div>
       } @else {
-        @if (service(); as chosen) {
-          <section class="card picked" aria-label="Servicio elegido">
-            <div>
-              <strong>{{ chosen.name }}</strong>
-              <span class="muted"
-                >{{ duration(chosen.minutes)
-                }}{{ price(chosen) ? ' · ' + price(chosen) : '' }}</span
-              >
-            </div>
-            @if (business.services.length > 1) {
-              <button type="button" class="btn" (click)="changeService()">Cambiar</button>
-            }
-          </section>
-
-          <section aria-labelledby="when-title">
-            <h2 id="when-title">¿Cuándo te viene bien?</h2>
-            <div class="card" [attr.aria-busy]="loadingDays()">
-              <app-month-calendar
-                [month]="month()"
-                [from]="business.from"
-                [to]="business.to"
-                [free]="free()"
-                [value]="date()"
-                (picked)="pickDay($event)"
-                (monthChange)="turnMonth($event)"
-              />
-              <p class="muted status" role="status">
-                @if (loadingDays()) {
-                  Buscando horas libres…
-                } @else if (days().length === 0) {
-                  No quedan horas libres este mes.
-                }
-              </p>
-              @if (date() && !loadingDays()) {
-                <h3 id="times-title">{{ dayTitle(date()) }}</h3>
-                @if (times().length > 0) {
-                  <div class="times" role="group" aria-labelledby="times-title">
-                    @for (t of times(); track t) {
-                      <button
-                        type="button"
-                        class="btn num"
-                        [class.primary]="t === time()"
-                        [attr.aria-pressed]="t === time()"
-                        (click)="pickTime(t)"
-                      >
-                        {{ t }}
-                      </button>
-                    }
-                  </div>
-                } @else {
-                  <p class="muted">Ese día ya no quedan horas: elige otro.</p>
-                }
-              }
-            </div>
-          </section>
-
-          @if (error()) {
-            <p class="alert" role="alert">{{ error() }}</p>
+        <div class="about">
+          <app-business-head [business]="business" [aside]="wide() && bookable()" />
+          @if (business.demo) {
+            <p class="alert warning">
+              Es una página de demostración: no escribas datos reales. No se envía ningún email.
+            </p>
           }
+          @if (!bookable()) {
+            <p class="alert info">Ahora mismo no se puede reservar online. {{ callInstead() }}</p>
+          }
+        </div>
 
-          @if (time()) {
-            <section aria-labelledby="who-title">
-              <h2 id="who-title">Tus datos</h2>
-              <form class="card" novalidate (submit)="submit($event)">
-                <label class="field">
-                  <span>Nombre</span>
-                  <input
-                    id="booking-name"
-                    class="input"
-                    name="name"
-                    autocomplete="name"
-                    maxlength="80"
-                    aria-describedby="booking-name-problem"
-                    [attr.aria-invalid]="tried() && nameProblem() !== ''"
-                    [value]="name()"
-                    (input)="name.set($any($event.target).value)"
-                  />
-                  <span id="booking-name-problem" class="problem">{{
-                    tried() ? nameProblem() : ''
-                  }}</span>
-                </label>
-                <label class="field">
-                  <span>Teléfono</span>
-                  <input
-                    id="booking-phone"
-                    class="input"
-                    type="tel"
-                    name="tel"
-                    autocomplete="tel"
-                    maxlength="32"
-                    aria-describedby="booking-phone-problem"
-                    [attr.aria-invalid]="tried() && phoneProblem() !== ''"
-                    [value]="phone()"
-                    (input)="phone.set($any($event.target).value)"
-                  />
-                  <span id="booking-phone-problem" class="problem">{{
-                    tried() ? phoneProblem() : ''
-                  }}</span>
-                </label>
-                <label class="field">
-                  <span>Email (te enviamos ahí la cita y el enlace para cancelarla)</span>
-                  <input
-                    id="booking-email"
-                    class="input"
-                    type="email"
-                    name="email"
-                    autocomplete="email"
-                    maxlength="254"
-                    aria-describedby="booking-email-problem"
-                    [attr.aria-invalid]="tried() && emailProblem() !== ''"
-                    [value]="email()"
-                    (input)="email.set($any($event.target).value)"
-                  />
-                  <span id="booking-email-problem" class="problem">{{
-                    tried() ? emailProblem() : ''
-                  }}</span>
-                </label>
-                <!-- Out of sight and of the keyboard: only a robot fills it in. -->
-                <label class="trap" aria-hidden="true"
-                  >Web
-                  <input
-                    name="website"
-                    tabindex="-1"
-                    autocomplete="off"
-                    [value]="website()"
-                    (input)="website.set($any($event.target).value)"
-                  />
-                </label>
-                <p class="summary">
-                  <strong>{{ chosen.name }}</strong
-                  ><br />{{ dayTitle(date()) }} a las {{ time() }}
-                </p>
-                <button type="submit" class="btn primary main-action" [disabled]="sending()">
-                  {{
-                    sending()
-                      ? 'Reservando…'
-                      : business.autoConfirm
-                        ? 'Reservar cita'
-                        : 'Pedir cita'
-                  }}
+        @if (bookable() && service(); as chosen) {
+          <div class="choose">
+            <section aria-labelledby="service-title">
+              <h2 id="service-title">¿Qué necesitas?</h2>
+              @if (business.services.length === 1) {
+                <p class="picked"><ng-container [ngTemplateOutlet]="picked" /></p>
+              } @else if (phone()) {
+                <button
+                  type="button"
+                  class="picked"
+                  aria-haspopup="dialog"
+                  aria-describedby="service-title"
+                  (click)="openSheet('service')"
+                >
+                  <ng-container [ngTemplateOutlet]="picked" />
+                  <app-icon name="selector" />
                 </button>
-                @if (!business.autoConfirm) {
-                  <p class="muted">
-                    Te guardamos la hora y te avisamos por email cuando la confirmemos.
-                  </p>
-                }
-                <p class="muted">
-                  {{ business.name }} usará estos datos solo para gestionar tu cita.
-                  <a [routerLink]="privacyPath()">Qué se hace con tus datos</a>
-                </p>
-              </form>
+              } @else {
+                <app-service-offers
+                  [services]="business.services"
+                  [value]="chosen.id"
+                  (picked)="pickService($event)"
+                />
+              }
+              <ng-template #picked>
+                <span>
+                  <strong>{{ chosen.name }}</strong>
+                  <span class="muted num">{{ detail() }}</span>
+                </span>
+              </ng-template>
             </section>
-          }
-        } @else {
-          <section aria-labelledby="service-title">
-            <h2 id="service-title">¿Qué necesitas?</h2>
-            <app-service-offers [services]="business.services" (picked)="pickService($event)" />
-          </section>
+
+            <section aria-labelledby="when-title" [attr.aria-busy]="loading()">
+              <div class="title">
+                <h2 id="when-title">¿Cuándo te viene bien?</h2>
+                @if (!phone()) {
+                  <button
+                    type="button"
+                    class="btn icon"
+                    aria-label="Días anteriores"
+                    [disabled]="strip() <= business.from"
+                    (click)="turn(-1)"
+                  >
+                    <app-icon name="chevron-left" />
+                  </button>
+                  <button
+                    type="button"
+                    class="btn icon"
+                    aria-label="Días siguientes"
+                    [disabled]="lastStrip()"
+                    (click)="turn(1)"
+                  >
+                    <app-icon name="chevron-right" />
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn icon"
+                  aria-label="Elegir otro día en el calendario"
+                  title="Calendario"
+                  aria-haspopup="dialog"
+                  (click)="openSheet('calendar')"
+                >
+                  <app-icon name="calendar" />
+                </button>
+              </div>
+              <app-day-strip
+                [start]="strip()"
+                [today]="business.from"
+                [free]="free()"
+                [value]="shown()?.date ?? ''"
+                [attr.inert]="loading() ? '' : null"
+                (picked)="pickDay($event)"
+              />
+              @if (problem()) {
+                <p class="alert" role="alert">
+                  {{ problem() }}
+                  @if (!shown() && !loading()) {
+                    <button type="button" class="btn sm" (click)="refresh()">
+                      Volver a intentarlo
+                    </button>
+                  }
+                </p>
+              }
+              @if (shown(); as day) {
+                <app-free-times
+                  [class.waiting]="loading()"
+                  [shown]="day"
+                  [today]="business.from"
+                  [value]="time()"
+                  [attr.inert]="loading() ? '' : null"
+                  (picked)="pickTime($event)"
+                />
+              } @else if (loading()) {
+                <p class="empty" role="status">Buscando horas libres…</p>
+              } @else if (!problem()) {
+                <p class="empty" role="status">
+                  No quedan horas libres para este servicio. {{ callInstead() }}
+                </p>
+              }
+            </section>
+          </div>
         }
       }
     }
   }
   <p class="foot">Reservas con RayRecords</p>
 </div>
+
+@if (choosing()) {
+  <!-- Up once the service, the day and the time are chosen; it leaves when one is missing. -->
+  <section
+    class="bar"
+    aria-label="Tu cita"
+    [class.gone]="!choice()"
+    [class.trip]="choice()"
+    [attr.inert]="choice() ? null : ''"
+  >
+    @if (lastChoice(); as chosen) {
+      <div class="text" aria-live="polite">
+        @for (when of [chosen.when]; track when) {
+          <p class="when">{{ when }}</p>
+        }
+        <p class="muted num">{{ chosen.what }}</p>
+      </div>
+      <button type="button" class="btn primary" data-step (click)="toForm()">Continuar</button>
+    }
+  </section>
+}
+
+@if (sheet() === 'service') {
+  <app-card-modal
+    #services
+    label="Elegir el servicio"
+    heading="¿Qué necesitas?"
+    (closing)="behind.set(false)"
+    (closed)="sheet.set('')"
+  >
+    <app-service-offers
+      class="in-sheet"
+      [services]="page()!.services"
+      [value]="service()!.id"
+      (picked)="pickService($event); services.close()"
+    />
+  </app-card-modal>
+}
+
+@if (sheet() === 'calendar') {
+  <app-card-modal
+    #calendar
+    class="calendar"
+    label="Elegir el día"
+    heading="Elige el día"
+    short
+    (closing)="behind.set(false)"
+    (closed)="sheet.set('')"
+  >
+    <app-month-calendar
+      [month]="month()"
+      [from]="page()!.from"
+      [to]="page()!.to"
+      [free]="pickable()"
+      [value]="shown()?.date ?? ''"
+      (picked)="pickDay($event); calendar.close()"
+      (monthChange)="turnMonth($event)"
+    />
+    <p class="muted status" role="status">{{ monthStatus() }}</p>
+  </app-card-modal>
+}
