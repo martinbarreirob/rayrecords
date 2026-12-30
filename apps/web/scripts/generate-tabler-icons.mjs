@@ -89,6 +89,8 @@ const UI_ICONS = [
   'calendar-off',
   'calendar-plus',
   'map-pin',
+  'selector',
+  'sunset-2',
   // The disc of a service (features/appointments/service-look.ts).
   'droplet',
   'mood-kid',

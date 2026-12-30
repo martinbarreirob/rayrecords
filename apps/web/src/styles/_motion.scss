@@ -39,6 +39,51 @@
   }
 }
 
+/* What has just been pressed to choose it: it gives under the finger and comes back. */
+@keyframes press-in {
+  from {
+    transform: scale(0.86);
+  }
+}
+
+/* A bar that grows from its base; the component says where that is (`transform-origin`). */
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes grow-right {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A stroke with `pathLength="1"` and `stroke-dasharray: 1` draws itself. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* A ring that opens around something done. */
+@keyframes ring {
+  from {
+    opacity: 0.5;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /* A press during one still reaches the page under it. */
 ::view-transition {
   pointer-events: none;
@@ -139,6 +184,47 @@
 [data-moves='agenda-previous'] {
   --from-x: -32px;
   --to-x: 32px;
+}
+
+/*
+ * The booking page: the rest leaves at once and what comes enters by itself, while the card with what is
+ * chosen (`.trip`) goes from the foot to the top of the form and back, and the button that sends it
+ * (`.seal`) becomes the disc of the booked appointment.
+ */
+[data-moves='booking'] {
+  .trip {
+    view-transition-name: booking-trip;
+  }
+
+  .seal {
+    view-transition-name: booking-seal;
+  }
+
+  /* Whatever was there is soon gone from over what comes. */
+  &::view-transition-old(*) {
+    z-index: 1;
+    animation: fade-out var(--motion-fast) ease-in forwards;
+    mix-blend-mode: normal;
+  }
+
+  &::view-transition-new(*) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  &::view-transition-group(booking-trip),
+  &::view-transition-group(booking-seal) {
+    z-index: 2;
+    animation-duration: calc(var(--motion-glide) * 1.4);
+    animation-timing-function: var(--ease-glide);
+  }
+
+  /* Each picture of the card at its own size. */
+  &::view-transition-old(booking-trip),
+  &::view-transition-new(booking-trip) {
+    width: auto;
+    height: auto;
+  }
 }
 
 /* What is waiting for its data. */

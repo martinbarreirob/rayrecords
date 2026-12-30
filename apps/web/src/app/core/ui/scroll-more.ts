@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, booleanAttribute, input } from '@angular/core';
 import { Icon } from './icon';
 import { ScrollFade } from './scroll-fade';
 
@@ -55,7 +55,7 @@ import { ScrollFade } from './scroll-fade';
       type="button"
       aria-label="Bajar para ver más"
       title="Hay más contenido: bajar"
-      [disabled]="!of().bottom()"
+      [disabled]="over() ? !of().far() : !of().bottom()"
       (mousedown)="$event.preventDefault()"
       (click)="of().down()"
     >
@@ -66,4 +66,6 @@ import { ScrollFade } from './scroll-fade';
 export class ScrollMore {
   /** The box it moves. */
   readonly of = input.required<ScrollFade>();
+  /** It is drawn over the end of the box: only when it hides nothing that cannot be scrolled. */
+  readonly over = input(false, { transform: booleanAttribute });
 }

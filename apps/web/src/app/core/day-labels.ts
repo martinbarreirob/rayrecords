@@ -47,6 +47,12 @@ export function weekDayLabel(date: string): string {
   return `${weekdayShort} ${day}`;
 }
 
+/** «Jueves 7», for a day whose month is already on screen. */
+export function dayInWeek(date: string): string {
+  const { weekday, day } = dayParts(date);
+  return `${capital(weekday)} ${day}`;
+}
+
 /** «jueves 10 de diciembre de 2026»: what a day of a calendar reads aloud. */
 export function longDayLabel(date: string): string {
   const { weekday, day, month, year } = dayParts(date);

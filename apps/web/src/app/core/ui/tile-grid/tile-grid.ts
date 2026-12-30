@@ -105,6 +105,7 @@ interface Gesture<T extends GridTile> {
           [attr.data-tile]="cell.tile.id"
           [style.grid-column]="cell.column"
           [style.--row]="cell.row"
+          [style.--order]="cell.order"
           [style.transform]="lifted() === cell.tile.id ? liftTransform() : null"
           [class.lifted]="lifted() === cell.tile.id"
           [class.landing]="landing() === cell.tile.id"
@@ -182,6 +183,8 @@ export class TileGrid<T extends GridTile> implements OnDestroy {
         name,
         column: `${tile.col + 1} / span ${tile.w}`,
         row: `${tile.row + 1} / span ${tile.h}`,
+        // From the top left corner on: what a screen may bring its tiles in by.
+        order: tile.row + tile.col,
         help: `${name}, tamaño ${size}. Flechas para cambiar el orden, Mayúsculas y flechas para cambiar el tamaño${this.removable() ? ', Suprimir para quitarlo' : ''}.`,
       };
     }),

@@ -7,3 +7,8 @@ export const PAGE_SCROLLER_ID = 'app-content';
 export function pageScrollTop(): number {
   return document.getElementById(PAGE_SCROLLER_ID)?.scrollTop ?? 0;
 }
+
+export function scrollPageTo(top: number): void {
+  const page = document.getElementById(PAGE_SCROLLER_ID);
+  if (page) page.scrollTop = top;
+}

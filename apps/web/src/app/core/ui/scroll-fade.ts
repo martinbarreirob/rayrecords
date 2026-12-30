@@ -10,6 +10,8 @@ import {
 
 /** Scrolled distances under this many pixels count as being at the edge. */
 const EDGE = 2;
+/** From here on there is more than the button over it would cover. */
+const FAR = 72;
 /** How much of what is in sight `down` moves: the last lines stay, to keep the place. */
 const STEP = 0.8;
 
@@ -42,6 +44,8 @@ export class ScrollFade {
   protected readonly top = signal(false);
   /** There is more below (or on the right). */
   readonly bottom = signal(false);
+  /** And enough of it to give up some room to a button that says so. */
+  readonly far = signal(false);
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -83,5 +87,6 @@ export class ScrollFade {
       : [box.scrollTop, box.scrollHeight, box.clientHeight];
     this.top.set(gone > EDGE);
     this.bottom.set(all - seen - gone > EDGE);
+    this.far.set(all - seen - gone > FAR);
   }
 }

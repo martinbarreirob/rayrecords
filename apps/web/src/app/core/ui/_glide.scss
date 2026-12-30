@@ -1,0 +1,95 @@
+// The mark of the chosen one in a group of cards (days, services), which glides from one to the next:
+// a single box anchored to the chosen card, under its text and over the surface of the rest, so no
+// screen has to measure anything. Without anchors each card fills itself.
+//
+//   @use '../../core/ui/glide';
+//   .days { @include glide.group(var(--radius-lg)); }     // the box of the cards
+//   .day { @include glide.card(var(--radius-lg)); }       // each one; chosen: aria-pressed="true"
+
+/// The mark itself, over whatever carries the anchor `$name` inside its `anchor-scope`.
+@mixin mark($name, $radius, $fill) {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: anchor($name top) anchor($name right) anchor($name bottom) anchor($name left);
+  border-radius: $radius;
+  background: $fill;
+  transition: inset var(--motion-glide) var(--ease-glide);
+}
+
+@mixin group($radius) {
+  position: relative;
+  isolation: isolate;
+
+  @supports (anchor-scope: all) {
+    anchor-scope: --glide;
+
+    &:has([aria-pressed='true'])::before {
+      @include mark(--glide, $radius, var(--accent));
+
+      animation: fade-in var(--motion) var(--ease);
+    }
+  }
+}
+
+@mixin card($radius) {
+  position: relative;
+  border: 0;
+  border-radius: $radius;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  // The text of the new one turns as the mark reaches it, and of the old one as soon as it leaves.
+  transition: color var(--motion-fast);
+
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--control);
+    transition: background-color var(--motion-fast);
+  }
+
+  // Its quiet text, which turns with the rest.
+  > span {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    line-height: 18px;
+    transition: inherit;
+  }
+
+  &:hover::after {
+    background: var(--control-hover);
+  }
+
+  &:disabled {
+    color: var(--muted);
+    cursor: default;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--on-accent);
+    transition-delay: 0.06s;
+
+    > span {
+      color: inherit;
+    }
+
+    @supports (anchor-scope: all) {
+      anchor-name: --glide;
+    }
+
+    @supports not (anchor-scope: all) {
+      &::after {
+        background: var(--accent);
+      }
+    }
+  }
+}
