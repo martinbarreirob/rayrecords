@@ -50,13 +50,17 @@ with their sections, each with an id (`management.stock`) and its label. With it
 `compactSections` (a whole service as its own id: the audit log and the commands), `effectiveSections`
 (what a stored account may use) and `sectionsProblem` (a `user` needs at least one).
 
-| Service        | Label          | Sections (`<service>.<id>`) and their screens                                                                                                                                            |
-| -------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `personal`     | Personal       | `notes` `/notas`, `lists` `/listas`, `calendar` `/calendario`, `expenses` `/gastos`                                                                                                      |
-| `management`   | Gestión        | `dashboard`, `stock`, `sales` `/gestion/ventas`, `tickets`, `cash` `/gestion/caja`, `purchases` `/gestion/compras`, `suppliers` `/gestion/proveedores`, `exports` `/gestion/exportacion` |
-| `restaurant`   | Restauración   | `reservations` `/restauracion/reservas`, `service` `/restauracion/servicio`, `plan` `/restauracion/plano`, `settings` `/restauracion/ajustes`                                            |
-| `appointments` | Citas          | `agenda`, `clients` `/citas/clientes`, `services` `/citas/servicios`, `page` `/citas/pagina`, `exports` `/citas/exportacion`                                                             |
-| (admin)        | Administración | `/admin/usuarios`, `/admin/actividad`                                                                                                                                                    |
+| Service        | Label          | Sections (`<service>.<id>`) and their screens                                                                                                                                                         |
+| -------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personal`     | Personal       | `notes` `/notas`, `lists` `/listas`, `calendar` `/calendario`, `expenses` `/gastos`                                                                                                                   |
+| `management`   | Gestión        | `dashboard` `/dashboard`, `stock`, `sales` `/gestion/ventas`, `tickets`, `cash` `/gestion/caja`, `purchases` `/gestion/compras`, `suppliers` `/gestion/proveedores`, `exports` `/gestion/exportacion` |
+| `restaurant`   | Restauración   | `reservations` `/restauracion/reservas`, `service` `/restauracion/servicio`, `plan` `/restauracion/plano`, `settings` `/restauracion/ajustes`                                                         |
+| `appointments` | Citas          | `dashboard` `/dashboard`, `agenda`, `clients` `/citas/clientes`, `services` `/citas/servicios`, `page` `/citas/pagina`, `exports` `/citas/exportacion`                                                |
+| (admin)        | Administración | `/admin/usuarios`, `/admin/actividad`                                                                                                                                                                 |
+
+The dashboard is one screen for the whole business, in the group «Negocio» of the side bar. Any of its
+sections opens it (`DASHBOARD_SECTIONS`), and each one brings the figures of its own service: somebody
+with Gestión and Citas but only the dashboard of Citas sees nothing of the sales there.
 
 **Adding a section** is one entry in the catalogue, one in `core/nav/areas.ts` (its address and icon)
 and its routes in `ROUTE_ACCESS`. Accounts with a stored list start without it; the rest have it.
@@ -77,10 +81,10 @@ place a reservation. Each section alone opens all its screen needs and no more:
 | `events`                   | calendar, lists                          | calendar, lists                                      |
 | `capture`                  |                                          | notes or lists                                       |
 | `stock/products`           | stock, sales, purchases, suppliers       | stock, purchases (deleting: stock)                   |
-| `stock/categories`         | stock, sales, dashboard                  | stock                                                |
+| `stock/categories`         | stock, sales                             | stock                                                |
 | `tickets`                  | the list: tickets, cash; `lookup`: sales | selling: sales; edit, void, reopen: tickets          |
 | `vouchers`                 | the list: tickets; one by code: + sales  | issuing: sales; voiding: tickets                     |
-| `manufacturers`            | suppliers, stock, purchases, dashboard   | adding: suppliers, stock, purchases; rest: suppliers |
+| `manufacturers`            | suppliers, stock, purchases              | adding: suppliers, stock, purchases; rest: suppliers |
 | `business`                 | everyone (the shell shows name and logo) | tickets                                              |
 | `restaurant/plans`         | plan, reservations, service              | plan (a copy: + service)                             |
 | `restaurant/reservations`  | reservations, service                    | reservations (editing one: + service)                |

@@ -143,7 +143,7 @@ Goal: import the bank statement, categorize it and see where the money goes.
 
 Full contract in [DESIGN.md](DESIGN.md). The look is the one of the redesign of 2026-12-28 (below).
 
-- [x] **Decided**: custom CSS with tokens (`apps/web/src/styles/`) + **PrimeNG 22 only for the complex parts** (`p-table`, `p-select`, `p-datepicker`, `p-dialog`, `p-confirmdialog`, `p-checkbox`, `p-toggleswitch`). PrimeNG is styled with the tokens (`styles/_primeng.scss`) and its configuration is declared **in the routes that use it** (`core/theme/provide-primeng.ts`), not at bootstrap, which keeps it out of the initial bundle.
+- [x] **Decided**: custom CSS with tokens (`apps/web/src/styles/`) + **PrimeNG 22 only for the complex parts** (`p-table`, `p-select`, `p-datepicker`, `p-checkbox`, `p-toggleswitch`). PrimeNG is styled with the tokens (`styles/_primeng.scss`) and its configuration is declared **in the routes that use it** (`core/theme/provide-primeng.ts`), not at bootstrap, which keeps it out of the initial bundle.
 - [x] Self-hosted Inter typeface, light/dark theme saved on the account, light until one is chosen (`ThemeService`, no flash on load), responsive design (under 768 px).
 - [x] Shell: side bar and command palette (Ctrl+K) with real search, commands, quick capture with "/" (preview of the target list) and Shift+N · L · C · G shortcuts (body loaded lazily).
 - [x] Screens: notes (canvas), lists and Kanban (drag with CDK and keyboard), calendar (month/agenda), expenses (category chips, table with in-cell editing and bulk actions, summary, import, rules), accounts and sign-in.
@@ -218,7 +218,7 @@ A third area, «Restauración» (`/restauracion`), for users with the `restauran
 - [x] Ajustes: services, durations, clearances and planner weights.
 - [x] Tables assigned by hand without dragging: a table picker in the reservation dialog and «Asignar mesa» in Servicio (keyboard and touch).
 - [ ] Pinch zoom on the plan (the phone has zoom buttons, and a drag pans also from a table).
-- [ ] A styled unsaved-changes dialog instead of the browser's.
+- [x] A styled unsaved-changes dialog instead of the browser's.
 - [ ] Live updates between devices during service.
 - [ ] From the concept, not built: menu and recipe costing, allergens, open orders on tables, kitchen output, online booking, reminders and customer history.
 
@@ -285,8 +285,12 @@ Full contract in [DESIGN.md](DESIGN.md).
 - [x] Public booking pages at `/:slug`, just the name of the business.
 - [x] Lighter: dialogs load when they are needed, Ventas draws the cards in steps, one set of motion times and keyframes for the whole app.
 - [x] Citas, second version: each day of the agenda carries its hours (the screen Horario is gone), services as cards with a colour, and the public page with its rules and a live preview. See [APPOINTMENTS.md](APPOINTMENTS.md).
+- [x] The public booking page on one screen (service, day and time), with the card at the foot and its motion, on a phone and on a computer.
 - [x] Citas for one person or for a team, chosen in «Usuarios»: people with their hours and services, the agenda by columns and by hours, and a phone version around the day. See [One person or a team](APPOINTMENTS.md#one-person-or-a-team).
 - [x] A demo account per service, and links an admin gives to try one for 20 minutes without a password. See [Demo links](ADMIN.md#demo-links).
+- [x] One dashboard for the whole business (`/dashboard`; `/gestion/dashboard` redirects): its widgets follow the services of the user (new section `appointments.dashboard`), and with Gestión and Citas the income adds both up, counting once an appointment charged at the till. Categories and suppliers come in the same request. Soft entrance, figures that count up and bars that grow. An account whose sections are a stored list needs the new one ticked in «Usuarios». Restauración is left out until it is thought over.
+- [x] Forms after iOS: the name inside the field, grouped rows on a phone, one grey cross to empty what is being written; and the bottom sheet of a product rises to the top, follows the finger and stays over the keyboard. Not tried yet on a real iPhone.
+- [x] One frame for everything that opens (`app-card-modal`): always a sheet on a phone, which changes its state (reading, editing, a step in) and has a way back that asks before losing anything, and a dialog on a computer with the same title and foot. The dialogs and questions of PrimeNG are gone. See [DESIGN.md](DESIGN.md).
 
 ## Phase 7 — Production rollout and operations
 
