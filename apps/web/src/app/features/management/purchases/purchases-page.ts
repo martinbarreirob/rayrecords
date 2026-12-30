@@ -13,7 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DEFAULT_TIME_ZONE, todayIn, type Manufacturer, type Purchase } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../../core/ui/confirm-dialog';
 import { Select } from 'primeng/select';
 import type { Subscription } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
@@ -364,7 +364,7 @@ import { dangerQuestion } from '../../../core/ui/confirmations';
       />
     }
     @defer (on idle) {
-      <p-confirmdialog />
+      <app-confirm-dialog />
     }
   `,
 })

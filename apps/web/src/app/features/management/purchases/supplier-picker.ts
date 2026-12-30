@@ -1,6 +1,6 @@
 import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import type { Manufacturer } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { Icon } from '../../../core/ui/icon';
 import { prefersNativePickers } from '../../../core/ui/native-pickers';
 import { ManufacturerDialog } from '../manufacturers/manufacturer-dialog';
@@ -17,7 +17,7 @@ import { SupplierAvatar } from '../manufacturers/supplier-avatar';
  */
 @Component({
   selector: 'app-supplier-picker',
-  imports: [DialogModule, Icon, SupplierAvatar, ManufacturerDialog],
+  imports: [CardModal, Icon, SupplierAvatar, ManufacturerDialog],
   styles: `
     @use '../../../core/ui/breakpoints' as bp;
 
@@ -127,18 +127,16 @@ import { SupplierAvatar } from '../manufacturers/supplier-avatar';
     }
   `,
   template: `
-    <p-dialog
-      [header]="header()"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      (onShow)="focusSearch()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="true"
-      [closeOnEscape]="!editorOpen()"
-      [style]="{ width: 'min(480px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      styleClass="supplier-picker fill-phone"
+    <app-card-modal
+      [heading]="header()"
+      [open]="open()"
+      [width]="480"
+      [guarded]="false"
+      (shown)="focusSearch()"
+      [saveLabel]="confirmLabel()"
+      saveWide
+      (confirmed)="pick(choice())"
+      (closed)="closed.emit()"
     >
       <div class="body">
         <label class="search">
@@ -223,16 +221,7 @@ import { SupplierAvatar } from '../manufacturers/supplier-avatar';
           }
         </ul>
       </div>
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button type="button" class="btn primary" (click)="pick(choice())">
-            {{ confirmLabel() }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
 
     <app-manufacturer-dialog
       appendTo="body"

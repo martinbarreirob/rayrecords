@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import type { Manufacturer, Product } from '@rayrecords/shared';
 import { NEVER, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { modal, modalSave } from '../../../core/ui/modal.testing';
 import { ApiClient } from '../../../core/api/api-client';
 import { signIn } from '../../../core/auth/sign-in.testing';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
@@ -75,7 +76,7 @@ describe('ManufacturersPage', () => {
     [...el(fixture).querySelectorAll('tbody .c-name .name')].map((node) =>
       node.textContent?.trim(),
     );
-  const dialog = () => document.querySelector<HTMLElement>('.manufacturer-dialog');
+  const dialog = () => modal();
 
   function type(fixture: Fixture, text: string): void {
     const input = el(fixture).querySelector<HTMLInputElement>('.search input')!;
@@ -122,7 +123,7 @@ describe('ManufacturersPage', () => {
   /** Presses the accept button of the confirmation that is open. */
   function accept(fixture: Fixture): void {
     fixture.detectChanges();
-    const button = document.querySelector<HTMLButtonElement>('.p-confirmdialog-accept-button')!;
+    const button = modalSave();
     button.click();
     fixture.detectChanges();
   }
@@ -264,7 +265,7 @@ describe('ManufacturersPage', () => {
     const { fixture, api } = await setup();
     option(fixture, 'Acme', 'Eliminar').click();
     fixture.detectChanges();
-    const message = document.querySelector('.p-confirmdialog')?.textContent ?? '';
+    const message = modal()?.textContent ?? '';
     expect(message).toContain('Sus 2 productos se quedarán sin proveedor');
     expect(message).toContain('Sus compras se conservan');
     expect(api.deleteManufacturer).not.toHaveBeenCalled();

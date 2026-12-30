@@ -170,10 +170,10 @@ describe('TicketFormatPage', () => {
       const controls = [...page(fixture).querySelectorAll('form .input, form .textarea')];
       expect(controls.length).toBeGreaterThan(0);
       for (const control of controls) {
-        expect(control.parentElement?.classList).toContain('float-field');
+        expect(control.parentElement?.classList).toContain('field');
         // A real example as placeholder keeps the label on the top edge from the start.
         expect(control.getAttribute('placeholder')?.trim()).not.toBe('');
-        expect(control.nextElementSibling?.classList).toContain('float-label');
+        expect(control.previousElementSibling?.tagName).toBe('SPAN');
       }
     };
     check();

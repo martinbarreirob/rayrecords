@@ -7,7 +7,7 @@ import {
   type CalendarEvent,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
 import { RefreshBus } from '../../core/refresh';
@@ -35,15 +35,7 @@ interface EditedEvent {
  */
 @Component({
   selector: 'app-events-page',
-  imports: [
-    FormsModule,
-    ConfirmDialogModule,
-    EventDialog,
-    AddButton,
-    PageHeader,
-    FitViewport,
-    Icon,
-  ],
+  imports: [FormsModule, ConfirmDialog, EventDialog, AddButton, PageHeader, FitViewport, Icon],
   providers: [ConfirmationService],
   styles: `
     @use '../../core/ui/fit-viewport';
@@ -211,7 +203,7 @@ interface EditedEvent {
       (saved)="onSaved()"
       (closed)="dialogOpen.set(false)"
     />
-    <p-confirmdialog />
+    <app-confirm-dialog />
   `,
 })
 export class EventsPage {

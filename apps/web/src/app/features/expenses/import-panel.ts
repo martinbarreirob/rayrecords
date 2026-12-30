@@ -16,7 +16,7 @@ import {
   type ImportResult,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import { map, of, switchMap, tap, type Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
@@ -32,7 +32,7 @@ import { dangerQuestion } from '../../core/ui/confirmations';
 
 @Component({
   selector: 'app-import-panel',
-  imports: [CategoryLabel, Icon, RouterLink, ConfirmDialogModule],
+  imports: [CategoryLabel, Icon, RouterLink, ConfirmDialog],
   providers: [ConfirmationService],
   styleUrl: './import-panel.scss',
   template: `
@@ -247,7 +247,7 @@ import { dangerQuestion } from '../../core/ui/confirmations';
       }
     </section>
 
-    <p-confirmdialog defaultFocus="reject" [style]="{ width: 'min(440px, calc(100vw - 32px))' }" />
+    <app-confirm-dialog />
   `,
 })
 export class ImportPanel {

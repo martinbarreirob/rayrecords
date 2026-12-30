@@ -10,7 +10,6 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { EMPTY, tap } from 'rxjs';
 import {
@@ -20,6 +19,7 @@ import {
   type Product,
   type StockCategory,
 } from '@rayrecords/shared';
+import { CardModal } from '../../../core/ui/card-modal';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { eurosToCents, formatCents, formatUnits } from '../../../core/format';
@@ -84,7 +84,7 @@ function lastPick(key: string, known: readonly string[]): string | null {
   selector: 'app-product-form',
   imports: [
     FormsModule,
-    DialogModule,
+    CardModal,
     SelectModule,
     CategorySelect,
     CategoriesDialog,
@@ -178,7 +178,6 @@ function lastPick(key: string, known: readonly string[]): string | null {
     .calculated:hover {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
       background: color-mix(in srgb, var(--control) 50%, transparent);
       color: var(--muted);
     }
@@ -206,7 +205,7 @@ function lastPick(key: string, known: readonly string[]): string | null {
     }
   `,
   template: `
-    <form [id]="formId()" class="grid" novalidate (submit)="save($event)">
+    <form [id]="formId()" class="grid field-rows" novalidate (submit)="save($event)">
       <label class="field two">
         <span class="label-row">
           Nombre
@@ -554,18 +553,20 @@ function lastPick(key: string, known: readonly string[]): string | null {
       (saved)="onManufacturerCreated($event)"
       (closed)="manufacturerOpen.set(false)"
     />
-    <p-dialog
-      header="Nuevo tipo de IVA"
-      [visible]="vatOpen()"
-      (visibleChange)="$event || vatOpen.set(false)"
-      (onShow)="focusNewVat()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="true"
-      [style]="{ width: 'min(340px, 94vw)' }"
-      appendTo="body"
+    <app-card-modal
+      heading="Nuevo tipo de IVA"
+      [open]="vatOpen()"
+      [width]="340"
+      [guarded]="false"
+      detached
+      [error]="newVatInvalid() ? 'El IVA debe ser un número entero de 0 a 100' : ''"
+      saveLabel="Añadir"
+      saveForm="vat-form"
+      [saveDisabled]="!newVat().trim()"
+      (shown)="focusNewVat()"
+      (closed)="vatOpen.set(false)"
     >
-      <form class="vat-form" novalidate (submit)="addVat($event)">
+      <form id="vat-form" class="field-rows" novalidate (submit)="addVat($event)">
         <label class="field">
           <span>Porcentaje (%)</span>
           <input
@@ -583,15 +584,8 @@ function lastPick(key: string, known: readonly string[]): string | null {
             [ngModelOptions]="{ standalone: true }"
           />
         </label>
-        @if (newVatInvalid()) {
-          <p class="alert" role="alert">El IVA debe ser un número entero de 0 a 100</p>
-        }
-        <div class="dialog-foot">
-          <button type="button" class="btn" (click)="vatOpen.set(false)">Cancelar</button>
-          <button type="submit" class="btn primary" [disabled]="!newVat().trim()">Añadir</button>
-        </div>
       </form>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class ProductForm {

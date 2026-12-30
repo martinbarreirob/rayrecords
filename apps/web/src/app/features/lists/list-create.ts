@@ -1,6 +1,7 @@
 import { Component, computed, inject, output, signal } from '@angular/core';
 import type { List } from '@rayrecords/shared';
 import { apiErrorMessage } from '../../core/api/errors';
+import { CardModal } from '../../core/ui/card-modal';
 import { Icon } from '../../core/ui/icon';
 import { ColumnEditor } from './column-editor';
 import {
@@ -19,52 +20,26 @@ import { aliasError, cleanAlias } from './lists-logic';
 import { ListsStore } from './lists.store';
 
 /**
- * The way to a new list, in two steps: what it is (a table, a board or a simple list: three cards,
- * one under the other, near the top) and what it holds. A table asks for its
+ * The way to a new list, two steps of one modal: what it is (a table, a board or a simple list: three
+ * cards, one under the other) and what it holds. A table asks for its
  * columns (their name, kind and, for «Opciones», the options to pick from) and a board for its
  * columns (name and accent colour); both are put in order by dragging the handle on the left.
  */
 @Component({
   selector: 'app-list-create',
-  imports: [Icon, ColumnEditor],
+  imports: [CardModal, Icon, ColumnEditor],
   styles: `
-    @use '../../core/ui/breakpoints' as bp;
     @use '../../core/ui/surface';
 
-    :host {
-      display: block;
-    }
-
-    .back {
-      margin: 0 0 var(--space-3) -16px;
-    }
-
-    /* Step 1: the three cards, centred horizontally and close to the top. */
-    .pick {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--space-5);
-      margin-top: var(--space-6);
-    }
-
-    .pick h2 {
-      font-size: var(--text-xl);
-      font-weight: 700;
-      line-height: 28px;
-      text-align: center;
-    }
-
-    /* Equal rows: the three cards share width and height whatever the text length. */
+    /* Step 1. Equal rows: the three cards share width and height whatever the text length. */
     .types {
       display: grid;
       grid-auto-rows: 1fr;
       gap: var(--space-3);
-      width: min(560px, 100%);
     }
 
     .type {
-      @include surface.card(20px);
+      @include surface.inset;
 
       display: flex;
       align-items: center;
@@ -76,7 +51,7 @@ import { ListsStore } from './lists.store';
       cursor: pointer;
 
       &:hover {
-        background: var(--page-control-hover);
+        background: var(--control-hover);
       }
 
       strong {
@@ -101,7 +76,7 @@ import { ListsStore } from './lists.store';
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      background: var(--control);
+      background: var(--surface);
       font-size: 20px;
     }
 
@@ -110,7 +85,6 @@ import { ListsStore } from './lists.store';
       display: flex;
       flex-direction: column;
       gap: var(--space-4);
-      max-width: 760px;
     }
 
     .step {
@@ -127,27 +101,21 @@ import { ListsStore } from './lists.store';
     .names .field {
       flex: 1 1 240px;
     }
-
-    .actions {
-      display: flex;
-      gap: var(--space-2);
-      align-items: center;
-    }
-
-    @include bp.below(tablet) {
-      .pick {
-        margin-top: var(--space-4);
-      }
-    }
   `,
   template: `
-    <button type="button" class="btn ghost back" (click)="back()">
-      <app-icon name="arrow-left" /> Volver
-    </button>
-
-    @if (step() === 'type') {
-      <section class="pick" aria-labelledby="pick-title">
-        <h2 id="pick-title">¿Qué quieres organizar?</h2>
+    <app-card-modal
+      [heading]="step() === 'type' ? '¿Qué quieres organizar?' : 'Nueva lista'"
+      label="Nueva lista"
+      [width]="step() === 'type' ? 560 : 760"
+      [back]="step() === 'details'"
+      (backed)="step.set('type')"
+      [error]="error()"
+      [saveLabel]="step() === 'details' ? 'Crear lista' : ''"
+      saveForm="list-create-form"
+      [saveDisabled]="!valid() || saving()"
+      (closed)="cancelled.emit()"
+    >
+      @if (step() === 'type') {
         <div class="types">
           <button type="button" class="type" (click)="pick('table')">
             <span class="badge-ico"><app-icon name="layout-grid" /></span>
@@ -177,80 +145,69 @@ import { ListsStore } from './lists.store';
             </span>
           </button>
         </div>
-      </section>
-    } @else {
-      <form class="form" (submit)="create($event)">
-        <span class="step">Paso 2 de 2</span>
+      } @else {
+        <form id="list-create-form" class="form" (submit)="create($event)">
+          <div class="names field-rows">
+            <label class="field">
+              <span>Nombre de la lista</span>
+              <input
+                #nameInput
+                class="input"
+                type="text"
+                autocomplete="off"
+                required
+                maxlength="80"
+                [value]="name()"
+                (input)="name.set(nameInput.value)"
+              />
+            </label>
+            <label class="field">
+              <span>Alias de captura</span>
+              <input
+                #aliasInput
+                class="input"
+                type="text"
+                autocomplete="off"
+                autocapitalize="none"
+                maxlength="20"
+                placeholder="Opcional: sin espacios, p. ej. libro"
+                [attr.aria-invalid]="aliasProblem() ? 'true' : null"
+                [value]="alias()"
+                (input)="alias.set(aliasInput.value)"
+              />
+              @if (aliasProblem(); as problem) {
+                <span class="field-error">{{ problem }}</span>
+              }
+            </label>
+          </div>
 
-        <div class="names">
-          <label class="field">
-            <span>Nombre de la lista</span>
-            <input
-              #nameInput
-              class="input"
-              type="text"
-              autocomplete="off"
-              required
-              maxlength="80"
-              [value]="name()"
-              (input)="name.set(nameInput.value)"
+          @if (type() === 'table') {
+            <app-column-editor
+              mode="table"
+              [rows]="fields()"
+              [min]="0"
+              (rowsChange)="setFields($event)"
+              (add)="addField()"
             />
-          </label>
-          <label class="field">
-            <span>Alias de captura (opcional)</span>
-            <input
-              #aliasInput
-              class="input"
-              type="text"
-              autocomplete="off"
-              autocapitalize="none"
-              maxlength="20"
-              placeholder="Sin espacios, p. ej. libro"
-              [attr.aria-invalid]="aliasProblem() ? 'true' : null"
-              [value]="alias()"
-              (input)="alias.set(aliasInput.value)"
+            <p class="step">
+              Arrastra el asa de una columna para cambiar su posición. Una columna de tipo Fecha
+              hace que cada fila aparezca en el calendario.
+            </p>
+          } @else if (type() === 'board') {
+            <app-column-editor
+              mode="board"
+              [rows]="columns()"
+              (rowsChange)="setColumns($event)"
+              (add)="addColumn()"
             />
-            @if (aliasProblem(); as problem) {
-              <span class="field-error">{{ problem }}</span>
-            }
-          </label>
-        </div>
-
-        @if (type() === 'table') {
-          <app-column-editor
-            mode="table"
-            [rows]="fields()"
-            [min]="0"
-            (rowsChange)="setFields($event)"
-            (add)="addField()"
-          />
-          <p class="step">
-            Arrastra el asa de una columna para cambiar su posición. Una columna de tipo Fecha hace
-            que cada fila aparezca en el calendario.
-          </p>
-        } @else if (type() === 'board') {
-          <app-column-editor
-            mode="board"
-            [rows]="columns()"
-            (rowsChange)="setColumns($event)"
-            (add)="addColumn()"
-          />
-          <p class="step">
-            Arrastra el asa de una columna para cambiar el orden. El círculo es su color de acento.
-          </p>
-        }
-
-        @if (error(); as message) {
-          <p class="alert" role="alert">{{ message }}</p>
-        }
-
-        <div class="actions">
-          <button type="submit" class="btn primary" [disabled]="!valid() || saving()">
-            Crear lista
-          </button>
-        </div>
-      </form>
-    }
+            <p class="step">
+              Arrastra el asa de una columna para cambiar el orden. El círculo es su color de
+              acento.
+            </p>
+          }
+        </form>
+      }
+    </app-card-modal>
   `,
 })
 export class ListCreate {
@@ -258,7 +215,7 @@ export class ListCreate {
 
   /** The list was created: the page opens it. */
   readonly created = output<List>();
-  /** Back out of the first step: the page shows its lists again. */
+  /** Closed without creating it. */
   readonly cancelled = output<void>();
 
   protected readonly step = signal<'type' | 'details'>('type');
@@ -299,11 +256,6 @@ export class ListCreate {
       this.columns.set(DEFAULT_BOARD.map((c) => ({ ...c, id: this.nextId++ })));
     }
     this.step.set('details');
-  }
-
-  protected back(): void {
-    if (this.step() === 'details') this.step.set('type');
-    else this.cancelled.emit();
   }
 
   // Rows: the editor changes them, the screen only adds new ones

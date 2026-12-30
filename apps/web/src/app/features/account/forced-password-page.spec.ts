@@ -67,6 +67,6 @@ describe('ForcedPasswordPage', () => {
       newPassword: 'mi frase nueva y larga',
     });
     expect(auth.user()?.mustChangePassword).toBe(false);
-    expect(navigate).toHaveBeenCalledWith('/gestion/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 });

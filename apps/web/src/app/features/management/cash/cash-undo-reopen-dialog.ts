@@ -1,8 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import type { CashClose } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { formatCents } from '../../../core/format';
-import { Icon } from '../../../core/ui/icon';
 
 /**
  * «Deshacer reapertura»: the reopened close goes back to how it was, with its tickets and its Z,
@@ -10,19 +9,21 @@ import { Icon } from '../../../core/ui/icon';
  */
 @Component({
   selector: 'app-cash-undo-reopen-dialog',
-  imports: [DialogModule, Icon],
+  imports: [CardModal],
   styleUrl: './cash-dialogs.scss',
   template: `
-    <p-dialog
-      [header]="
+    <app-card-modal
+      [heading]="
         close() ? 'Deshacer la reapertura del cierre n.º ' + close()!.number : 'Deshacer reapertura'
       "
-      [visible]="!!close()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(460px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+      [open]="!!close()"
+      [width]="460"
+      [saveLabel]="busy() ? 'Deshaciendo…' : 'Deshacer reapertura'"
+      [saveDisabled]="busy()"
+      saveWide
+      saveIcon="lock"
+      (confirmed)="confirm()"
+      (closed)="closed.emit()"
     >
       @if (close(); as c) {
         <div class="close-body">
@@ -46,15 +47,7 @@ import { Icon } from '../../../core/ui/icon';
           }
         </div>
       }
-
-      <ng-template #footer>
-        <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-        <button type="button" class="btn primary" [disabled]="busy()" (click)="confirm()">
-          <app-icon name="lock" />
-          {{ busy() ? 'Deshaciendo…' : 'Deshacer reapertura' }}
-        </button>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class CashUndoReopenDialog {

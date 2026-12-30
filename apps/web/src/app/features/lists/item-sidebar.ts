@@ -237,6 +237,7 @@ import {
   template: `
     <app-card-modal
       [label]="draft() ? 'Nueva tarjeta' : 'Editar tarjeta'"
+      [guarded]="false"
       (closing)="commit()"
       (closed)="closed.emit()"
     >

@@ -101,6 +101,7 @@ export interface NoteDraft {
   template: `
     <app-card-modal
       [label]="card() ? 'Editar nota' : 'Nueva nota'"
+      [guarded]="false"
       (closing)="saved.emit(draft())"
       (closed)="closed.emit()"
     >

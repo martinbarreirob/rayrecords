@@ -1,3 +1,4 @@
+import { modal, modalSave } from '../../core/ui/modal.testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import {
@@ -155,8 +156,6 @@ describe('UserPage', () => {
     );
     return pair?.querySelector('dd')?.textContent?.trim();
   }
-
-  afterEach(() => document.querySelectorAll('.p-dialog-mask').forEach((node) => node.remove()));
 
   it('shows the user, their state, sessions and recent activity', async () => {
     const { fixture, api } = await setup();
@@ -537,13 +536,13 @@ describe('UserPage', () => {
   });
 
   describe('viewing the app as the user', () => {
-    const confirm = () => document.querySelector<HTMLButtonElement>('.confirm-impersonate')!;
+    const confirm = () => modalSave();
 
     it('opens it read-only by default, after a dialog that explains it', async () => {
       const { fixture, api, reload } = await setup();
       click(fixture, '.impersonate');
       await fixture.whenStable();
-      const dialog = document.querySelector<HTMLElement>('.impersonate-dialog')!;
+      const dialog = modal()!;
       expect(dialog.textContent).toContain('Ana García');
       expect(dialog.textContent).toContain('60 minutos');
       expect(dialog.querySelector<HTMLInputElement>('.allow-writes')!.checked).toBe(false);
@@ -559,7 +558,7 @@ describe('UserPage', () => {
       const { fixture, api } = await setup();
       click(fixture, '.impersonate');
       await fixture.whenStable();
-      const box = document.querySelector<HTMLInputElement>('.impersonate-dialog .allow-writes')!;
+      const box = modal()!.querySelector<HTMLInputElement>('.allow-writes')!;
       box.checked = true;
       box.dispatchEvent(new Event('change'));
       fixture.detectChanges();
@@ -587,8 +586,8 @@ describe('UserPage', () => {
     openTab(fixture, 'seguridad');
     click(fixture, '.delete');
     await fixture.whenStable();
-    const dialog = document.querySelector<HTMLElement>('.delete-user-dialog')!;
-    const confirm = () => document.querySelector<HTMLButtonElement>('.confirm-delete')!;
+    const dialog = modal()!;
+    const confirm = () => modalSave();
     expect(confirm().disabled).toBe(true);
 
     type(dialog, '#delete-confirm', 'otra', fixture);

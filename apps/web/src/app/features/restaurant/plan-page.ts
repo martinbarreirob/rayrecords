@@ -18,7 +18,7 @@ import type {
   TableShape,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import { SelectModule } from 'primeng/select';
 import { apiErrorMessage } from '../../core/api/errors';
 import { FitViewport } from '../../core/ui/fit-viewport';
@@ -92,7 +92,7 @@ const NAME_DIALOG: Record<NameAction, { title: string; action: string }> = {
 function typingTarget(event: KeyboardEvent): boolean {
   const target = event.target as HTMLElement | null;
   return !!target?.closest(
-    'input, textarea, select, [contenteditable="true"], .p-select, .p-dialog, [role="dialog"], [role="menu"]',
+    'input, textarea, select, [contenteditable="true"], .p-select, [role="dialog"], [role="menu"]',
   );
 }
 
@@ -267,6 +267,22 @@ export class PlanPage implements HasUnsavedChanges {
     });
   }
 
+  /** Whether the changes of the plan may be lost. */
+  askToLeave(): Promise<boolean> {
+    return new Promise((answer) =>
+      this.confirmation.confirm(
+        dangerQuestion({
+          header: 'Hay cambios sin guardar',
+          message: 'Se perderán los cambios hechos en el plano.',
+          acceptLabel: 'Descartar los cambios',
+          rejectLabel: 'Seguir editando',
+          accept: () => answer(true),
+          reject: () => answer(false),
+        }),
+      ),
+    );
+  }
+
   hasUnsavedChanges(): boolean {
     return this.store.dirty();
   }
@@ -429,7 +445,7 @@ export class PlanPage implements HasUnsavedChanges {
     const target = event.target as HTMLElement | null;
     // An open dropdown closes its own list first, and a dialog itself.
     if (target?.closest('.p-select')?.querySelector('[aria-expanded="true"]')) return;
-    if (target?.closest('.p-dialog, [role="dialog"], [role="alertdialog"]')) return;
+    if (target?.closest('[role="dialog"], [role="alertdialog"]')) return;
     const menu = this.menu();
     if (menu) {
       this.menu.set(null);
@@ -517,12 +533,9 @@ export class PlanPage implements HasUnsavedChanges {
   }
 
   /** Changing plan with unsaved changes asks first. */
-  protected switchPlan(id: string): void {
+  protected async switchPlan(id: string): Promise<void> {
     if (id === this.store.currentId()) return;
-    if (
-      this.store.dirty() &&
-      !window.confirm('Hay cambios sin guardar. ¿Cambiar de plano sin guardarlos?')
-    ) {
+    if (this.store.dirty() && !(await this.askToLeave())) {
       // Put the picker back on the plan being edited.
       const current = this.store.currentId();
       this.store.currentId.set(null);
@@ -533,10 +546,8 @@ export class PlanPage implements HasUnsavedChanges {
     void this.router.navigate([], { queryParams: { plan: id }, replaceUrl: true });
   }
 
-  protected openName(action: NameAction): void {
-    if (action !== 'rename' && this.store.dirty()) {
-      if (!window.confirm('Hay cambios sin guardar. ¿Seguir sin guardarlos?')) return;
-    }
+  protected async openName(action: NameAction): Promise<void> {
+    if (action !== 'rename' && this.store.dirty() && !(await this.askToLeave())) return;
     this.nameError.set('');
     this.nameAction.set(action);
   }

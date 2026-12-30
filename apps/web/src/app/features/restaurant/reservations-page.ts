@@ -22,7 +22,7 @@ import {
   type RestaurantSettings,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { IfCan } from '../../core/auth/if-can';

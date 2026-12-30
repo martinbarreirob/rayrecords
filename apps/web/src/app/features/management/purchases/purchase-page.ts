@@ -22,7 +22,7 @@ import {
   type UpdatePurchase,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../../core/ui/confirm-dialog';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
@@ -131,7 +131,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
           </section>
 
           <section class="meta">
-            <div class="pair">
+            <div class="pair field-rows">
               <div class="field">
                 <label for="purchase-date">Fecha de compra</label>
                 <app-date-field
@@ -500,7 +500,7 @@ type Suggestion = { kind: 'product'; product: Product } | { kind: 'create'; name
       />
     }
     @defer (on idle) {
-      <p-confirmdialog />
+      <app-confirm-dialog />
     }
   `,
 })

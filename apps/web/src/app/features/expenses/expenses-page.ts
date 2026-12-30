@@ -11,7 +11,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import { PrimeNG } from 'primeng/config';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
@@ -43,7 +43,7 @@ export const VIEW_SWITCH_MS = 300;
   providers: [ConfirmationService],
   imports: [
     CategoriesDialog,
-    ConfirmDialogModule,
+    ConfirmDialog,
     ExpensesSkeleton,
     ImportPanel,
     MovementsPanel,
@@ -147,7 +147,7 @@ export const VIEW_SWITCH_MS = 300;
       (changed)="categoriesChanged()"
       (closed)="store.categoriesOpen.set(false); store.categoryToEdit.set(null)"
     />
-    <p-confirmdialog />
+    <app-confirm-dialog />
   `,
 })
 export class ExpensesPage {

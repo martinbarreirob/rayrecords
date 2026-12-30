@@ -1,3 +1,4 @@
+import { gone, modal } from '../../core/ui/modal.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -118,18 +119,32 @@ describe('tester: PlanPage', () => {
     fixture.destroy();
   });
 
+  /** Presses a button of the question on screen. */
+  async function answer(fixture: ReturnType<typeof setup>['fixture'], text: string) {
+    await settle(fixture);
+    [...modal('Hay cambios sin guardar')!.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === text)!
+      .click();
+    await gone(fixture);
+  }
+
+  /** The question is drawn when the browser is idle. */
+  async function drawQuestions(fixture: ReturnType<typeof setup>['fixture']) {
+    for (const later of await fixture.getDeferBlocks())
+      await later.render(DeferBlockState.Complete);
+  }
+
   it('switching plan with unsaved changes asks, and staying keeps the edits', async () => {
     const { fixture, store } = setup();
     await settle(fixture);
+    await drawQuestions(fixture);
     store.updateRoom({ chairsInventory: 30 });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    fixture.componentInstance['switchPlan'](B);
-    await settle(fixture);
-    expect(confirm).toHaveBeenCalled();
+    void fixture.componentInstance['switchPlan'](B);
+    await answer(fixture, 'Seguir editando');
     expect(store.currentId()).toBe(A);
     expect(store.plan()!.chairsInventory).toBe(30);
-    confirm.mockReturnValue(true);
-    fixture.componentInstance['switchPlan'](B);
+    void fixture.componentInstance['switchPlan'](B);
+    await answer(fixture, 'Descartar los cambios');
     expect(store.currentId()).toBe(B);
     expect(store.dirty()).toBe(false);
     fixture.destroy();
@@ -138,14 +153,15 @@ describe('tester: PlanPage', () => {
   it('the route guard and the tab close ask only with unsaved changes', async () => {
     const { fixture, store } = setup();
     await settle(fixture);
+    await drawQuestions(fixture);
     const page = fixture.componentInstance;
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const run = () =>
       TestBed.runInInjectionContext(() => unsavedChangesGuard(page, null!, null!, null!));
     expect(run()).toBe(true);
-    expect(confirm).not.toHaveBeenCalled();
     store.updateRoom({ chairsInventory: 30 });
-    expect(run()).toBe(false);
+    const leaves = run();
+    await answer(fixture, 'Seguir editando');
+    expect(await leaves).toBe(false);
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);

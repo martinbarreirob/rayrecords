@@ -8,7 +8,7 @@ import {
   type ListTile as Tile,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
 import { RefreshBus } from '../../core/refresh';
@@ -43,154 +43,148 @@ import { dangerQuestion, question } from '../../core/ui/confirmations';
   styleUrl: './lists-page.scss',
   template: `
     <div class="page">
-      @if (creating()) {
-        <app-page-header
-          title="Listas"
-          [eyebrow]="today"
-          [titleLink]="true"
-          (titlePressed)="creating.set(false)"
-        />
-        <!-- The form (and the column editor it brings) is downloaded when it is first opened. -->
-        @defer (when creating()) {
-          <app-list-create (created)="onCreated($event)" (cancelled)="creating.set(false)" />
-        }
-      } @else {
-        <app-page-header title="Listas" [eyebrow]="today">
-          @if (arranging()) {
-            @if (store.layout()?.length) {
-              <button type="button" class="btn ghost" (click)="resetLayout()">Restablecer</button>
-            }
-            <button type="button" class="btn primary" (click)="arranging.set(false)">
-              <app-icon name="check" />
-              Hecho
-            </button>
-          } @else {
-            @if (!showArchived()) {
-              <button type="button" class="btn arrange" (click)="arranging.set(true)">
-                <app-icon name="layout-grid" />
-                Editar distribución
-              </button>
-            }
-            <button
-              type="button"
-              class="btn view-toggle"
-              [attr.aria-pressed]="showArchived()"
-              (click)="toggleArchived()"
-            >
-              {{ showArchived() ? 'Ver activas' : 'Archivadas' }}
-            </button>
-            <app-add-button label="Nueva lista" [iconOnMobile]="true" (pressed)="openCreate()" />
-          }
-        </app-page-header>
-
+      <app-page-header title="Listas" [eyebrow]="today">
         @if (arranging()) {
-          <p class="arrange-hint">
-            Arrastra una tarjeta para cambiarla de sitio y tira de su esquina para cambiar su
-            tamaño. El resto se recoloca solo.
-          </p>
+          @if (store.layout()?.length) {
+            <button type="button" class="btn ghost" (click)="resetLayout()">Restablecer</button>
+          }
+          <button type="button" class="btn primary" (click)="arranging.set(false)">
+            <app-icon name="check" />
+            Hecho
+          </button>
+        } @else {
+          @if (!showArchived()) {
+            <button type="button" class="btn arrange" (click)="arranging.set(true)">
+              <app-icon name="layout-grid" />
+              Editar distribución
+            </button>
+          }
+          <button
+            type="button"
+            class="btn view-toggle"
+            [attr.aria-pressed]="showArchived()"
+            (click)="toggleArchived()"
+          >
+            {{ showArchived() ? 'Ver activas' : 'Archivadas' }}
+          </button>
+          <app-add-button label="Nueva lista" [iconOnMobile]="true" (pressed)="openCreate()" />
         }
+      </app-page-header>
 
-        @if (error(); as message) {
-          <p class="alert" role="alert">{{ message }}</p>
-        }
+      @if (arranging()) {
+        <p class="arrange-hint">
+          Arrastra una tarjeta para cambiarla de sitio y tira de su esquina para cambiar su tamaño.
+          El resto se recoloca solo.
+        </p>
+      }
 
-        @if (store.failed()) {
-          <p class="alert" role="alert">
-            No se pudieron cargar las listas.
-            <button type="button" class="btn sm" (click)="store.load()">Reintentar</button>
-          </p>
-        } @else if (store.lists(); as lists) {
-          @if (showArchived()) {
-            @if (store.archived(); as archived) {
-              @if (archived.length === 0) {
-                <p class="empty">No hay listas archivadas.</p>
+      @if (error(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      @if (store.failed()) {
+        <p class="alert" role="alert">
+          No se pudieron cargar las listas.
+          <button type="button" class="btn sm" (click)="store.load()">Reintentar</button>
+        </p>
+      } @else if (store.lists(); as lists) {
+        @if (showArchived()) {
+          @if (store.archived(); as archived) {
+            @if (archived.length === 0) {
+              <p class="empty">No hay listas archivadas.</p>
+            }
+            <ul class="grid" aria-label="Listas archivadas">
+              @for (list of archived; track list.id) {
+                <li class="card list-card archived">
+                  <div class="name-row">
+                    <h2>
+                      <app-icon class="name-icon" [name]="iconOf(list)" />
+                      {{ list.name }}
+                    </h2>
+                    @if (list.captureAlias) {
+                      <span class="kbd">{{ list.captureAlias }}:</span>
+                    }
+                  </div>
+                  <div class="foot">
+                    <span>{{ countText(list) }}</span>
+                    <div class="foot-actions">
+                      <button
+                        type="button"
+                        class="btn ghost sm restore"
+                        [attr.aria-label]="'Recuperar ' + list.name"
+                        (click)="restore(list)"
+                      >
+                        Recuperar
+                      </button>
+                      <button
+                        type="button"
+                        class="btn ghost danger sm remove"
+                        [attr.aria-label]="'Eliminar ' + list.name"
+                        (click)="askRemove(list)"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </div>
+                </li>
               }
-              <ul class="grid" aria-label="Listas archivadas">
-                @for (list of archived; track list.id) {
-                  <li class="card list-card archived">
-                    <div class="name-row">
-                      <h2>
-                        <app-icon class="name-icon" [name]="iconOf(list)" />
-                        {{ list.name }}
-                      </h2>
-                      @if (list.captureAlias) {
-                        <span class="kbd">{{ list.captureAlias }}:</span>
-                      }
-                    </div>
-                    <div class="foot">
-                      <span>{{ countText(list) }}</span>
-                      <div class="foot-actions">
-                        <button
-                          type="button"
-                          class="btn ghost sm restore"
-                          [attr.aria-label]="'Recuperar ' + list.name"
-                          (click)="restore(list)"
-                        >
-                          Recuperar
-                        </button>
-                        <button
-                          type="button"
-                          class="btn ghost danger sm remove"
-                          [attr.aria-label]="'Eliminar ' + list.name"
-                          (click)="askRemove(list)"
-                        >
-                          Eliminar
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                }
-              </ul>
-            } @else {
-              <app-lists-skeleton variant="grid" message="Cargando listas archivadas…" />
-            }
+            </ul>
           } @else {
-            @if (lists.length === 0) {
-              <p class="empty">Todavía no hay listas. Crea la primera con «Nueva lista».</p>
-            }
-            @if (tiles(); as arrangement) {
-              <app-tile-grid
-                label="Listas"
-                [tiles]="arrangement"
-                [names]="names()"
-                [max]="maxSpan"
-                [rowHeight]="rowHeight"
-                [editing]="arranging()"
-                (tilesChange)="saveLayout($event)"
-              >
-                <ng-template let-tile>
-                  @if (byId().get(tile.id); as list) {
-                    <app-list-tile
-                      [list]="list"
-                      [items]="store.items()[list.id]"
-                      [w]="tile.w"
-                      [h]="tile.h"
-                      [editing]="arranging()"
-                      (archive)="archive(list)"
-                    />
-                  } @else {
-                    <app-events-tile
-                      [events]="events()"
-                      [w]="tile.w"
-                      [h]="tile.h"
-                      [editing]="arranging()"
-                    />
-                  }
-                </ng-template>
-              </app-tile-grid>
-            } @else {
-              <app-lists-skeleton variant="mosaic" message="Cargando listas…" />
-            }
+            <app-lists-skeleton variant="grid" message="Cargando listas archivadas…" />
           }
         } @else {
-          <app-lists-skeleton variant="mosaic" message="Cargando listas…" />
+          @if (lists.length === 0) {
+            <p class="empty">Todavía no hay listas. Crea la primera con «Nueva lista».</p>
+          }
+          @if (tiles(); as arrangement) {
+            <app-tile-grid
+              label="Listas"
+              [tiles]="arrangement"
+              [names]="names()"
+              [max]="maxSpan"
+              [rowHeight]="rowHeight"
+              [editing]="arranging()"
+              (tilesChange)="saveLayout($event)"
+            >
+              <ng-template let-tile>
+                @if (byId().get(tile.id); as list) {
+                  <app-list-tile
+                    [list]="list"
+                    [items]="store.items()[list.id]"
+                    [w]="tile.w"
+                    [h]="tile.h"
+                    [editing]="arranging()"
+                    (archive)="archive(list)"
+                  />
+                } @else {
+                  <app-events-tile
+                    [events]="events()"
+                    [w]="tile.w"
+                    [h]="tile.h"
+                    [editing]="arranging()"
+                  />
+                }
+              </ng-template>
+            </app-tile-grid>
+          } @else {
+            <app-lists-skeleton variant="mosaic" message="Cargando listas…" />
+          }
         }
+      } @else {
+        <app-lists-skeleton variant="mosaic" message="Cargando listas…" />
       }
     </div>
 
+    <!-- The form (and the column editor it brings) is downloaded when it is first opened. -->
+    @defer (when creating()) {
+      @if (creating()) {
+        <app-list-create (created)="onCreated($event)" (cancelled)="creating.set(false)" />
+      }
+    }
+
     <!-- Only needed to archive or delete: it is downloaded right after the page is drawn. -->
     @defer (on immediate) {
-      <p-confirmdialog />
+      <app-confirm-dialog />
     }
   `,
 })

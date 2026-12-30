@@ -1,3 +1,4 @@
+import { gone, lossQuestion, modal } from '../../core/ui/modal.testing';
 import { expandSections } from '@rayrecords/shared';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -44,7 +45,7 @@ describe('UsersPage new user services (tester)', () => {
     return { fixture, api };
   }
 
-  const dialog = () => document.querySelector<HTMLElement>('.new-user-dialog')!;
+  const dialog = () => modal()!;
   const box = (service: string) =>
     dialog().querySelector<HTMLInputElement>(`#new-user-service-${service}`)!;
   const checked = () =>
@@ -69,8 +70,6 @@ describe('UsersPage new user services (tester)', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
-
-  afterEach(() => document.querySelectorAll('.p-dialog-mask').forEach((node) => node.remove()));
 
   it('starts with Personal only, as a user', async () => {
     await setup();
@@ -134,12 +133,12 @@ describe('UsersPage new user services (tester)', () => {
 
   describe('Escape', () => {
     async function escape(fixture: ComponentFixture<UsersPage>): Promise<void> {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
     }
-    const leaving = () => document.querySelector('.new-user-dialog .leaving');
+    const leaving = lossQuestion;
     const isOpen = (fixture: ComponentFixture<UsersPage>) =>
       (fixture.componentInstance as unknown as { dialogOpen(): boolean }).dialogOpen();
 
@@ -160,7 +159,7 @@ describe('UsersPage new user services (tester)', () => {
       expect(isOpen(fixture)).toBe(true);
 
       // «Seguir aquí» keeps the choice.
-      dialog().querySelector<HTMLButtonElement>('.stay')!.click();
+      lossQuestion()!.querySelector<HTMLButtonElement>('.btn:not(.danger)')!.click();
       fixture.detectChanges();
       expect(checked()).toEqual(['personal', 'restaurant']);
     });
@@ -183,6 +182,7 @@ describe('UsersPage new user services (tester)', () => {
       expect(checked()).toEqual(['personal']);
       await escape(fixture);
       expect(leaving()).toBeNull();
+      await gone(fixture);
       expect(isOpen(fixture)).toBe(false);
     });
   });

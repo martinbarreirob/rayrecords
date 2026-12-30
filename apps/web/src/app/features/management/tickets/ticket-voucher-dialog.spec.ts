@@ -2,6 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { Voucher } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { modal } from '../../../core/ui/modal.testing';
 import { ApiClient } from '../../../core/api/api-client';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
 import { TicketVoucherDialog, type VoucherToApply } from './ticket-voucher-dialog';
@@ -45,7 +46,7 @@ describe('TicketVoucherDialog', () => {
     fixture.detectChanges();
   }
 
-  const dialog = () => document.querySelector('.p-dialog')!;
+  const dialog = () => modal()!;
   const applyButton = () =>
     [...dialog().querySelectorAll<HTMLButtonElement>('.btn.primary')].find((node) =>
       node.textContent?.includes('Aplicar vale'),

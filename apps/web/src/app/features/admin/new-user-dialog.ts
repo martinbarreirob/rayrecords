@@ -13,7 +13,6 @@ import {
   type SectionId,
   type UserRole,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, takenField } from '../../core/api/errors';
 import { formatDateTime } from '../../core/format';
@@ -23,6 +22,7 @@ import { CopyField } from './copy-field';
 import { ServiceCards } from './service-cards';
 import { TempPasswordField, temporaryPasswordOk } from './temp-password-field';
 import { generatePassword, sameSections } from './users-logic';
+import { CardModal } from '../../core/ui/card-modal';
 
 /** How the new user gets in: a link to choose their password, or a temporary one. */
 export type AccessMode = 'invite' | 'password';
@@ -60,8 +60,7 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
  */
 @Component({
   selector: 'app-new-user-dialog',
-  host: { '(document:keydown.escape)': 'onEscape($event)' },
-  imports: [DialogModule, FormsModule, CopyField, ServiceCards, TempPasswordField],
+  imports: [CardModal, FormsModule, CopyField, ServiceCards, TempPasswordField],
   styles: `
     form,
     .created {
@@ -86,42 +85,32 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
       margin: 0;
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-2);
-    }
-
-    .foot .alert {
-      flex: 1 1 100%;
-    }
-
     @media (width <= 767px) {
       .grid {
         grid-template-columns: minmax(0, 1fr);
       }
-
-      .foot .btn {
-        flex: 1 1 auto;
-      }
     }
   `,
   template: `
-    <p-dialog
-      [header]="created() ? 'Usuario creado' : 'Nuevo usuario'"
-      [visible]="true"
-      (visibleChange)="$event || close()"
-      (onShow)="focusUsername()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="!guarded()"
-      [closeOnEscape]="false"
-      [style]="{ width: 'min(600px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      appendTo="body"
-      styleClass="new-user-dialog"
+    <app-card-modal
+      [heading]="created() ? 'Usuario creado' : 'Nuevo usuario'"
+      [width]="600"
+      [guarded]="guarded()"
+      detached
+      [error]="error()"
+      errorId="new-user-error"
+      [saveLabel]="created() ? '' : saving() ? 'Creando…' : 'Crear usuario'"
+      saveForm="new-user-form"
+      [saveDisabled]="saving()"
+      [loss]="
+        created()
+          ? 'El enlace o la contraseña no se volverán a mostrar.'
+          : 'Se perderá lo que has rellenado.'
+      "
+      [discardLabel]="created() ? 'Cerrar' : 'Descartar'"
+      [stayLabel]="created() ? 'Seguir aquí' : 'Seguir editando'"
+      (shown)="focusUsername()"
+      (closed)="close()"
     >
       @if (created(); as done) {
         <div class="created">
@@ -150,8 +139,9 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
         </div>
       } @else {
         <form id="new-user-form" novalidate (submit)="save($event)">
-          <div class="grid">
-            <label class="float-field">
+          <div class="grid field-rows">
+            <label class="field">
+              <span>Usuario (para entrar)</span>
               <input
                 id="new-user-username"
                 class="input"
@@ -166,21 +156,21 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
                 [ngModel]="username()"
                 (ngModelChange)="username.set($event ?? '')"
               />
-              <span class="float-label">Usuario (para entrar)</span>
             </label>
-            <label class="float-field">
+            <label class="field">
+              <span>Nombre visible</span>
               <input
                 class="input"
                 name="displayName"
                 autocomplete="off"
-                placeholder="Ana García"
+                placeholder="Opcional"
                 maxlength="80"
                 [ngModel]="displayName()"
                 (ngModelChange)="displayName.set($event ?? '')"
               />
-              <span class="float-label">Nombre visible (opcional)</span>
             </label>
-            <label class="float-field">
+            <label class="field">
+              <span>Correo</span>
               <input
                 class="input"
                 name="email"
@@ -189,30 +179,29 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
                 autocomplete="off"
                 autocapitalize="none"
                 spellcheck="false"
-                placeholder="ana@ejemplo.es"
+                placeholder="Opcional"
                 maxlength="254"
                 [attr.aria-invalid]="invalid() === 'email' ? 'true' : null"
                 [attr.aria-describedby]="invalid() === 'email' ? 'new-user-error' : null"
                 [ngModel]="email()"
                 (ngModelChange)="email.set($event ?? '')"
               />
-              <span class="float-label">Correo (opcional)</span>
             </label>
-            <label class="float-field">
+            <label class="field">
+              <span>Teléfono</span>
               <input
                 class="input"
                 name="phone"
                 type="tel"
                 inputmode="tel"
                 autocomplete="off"
-                placeholder="600 123 456"
+                placeholder="Opcional"
                 maxlength="32"
                 [attr.aria-invalid]="invalid() === 'phone' ? 'true' : null"
                 [attr.aria-describedby]="invalid() === 'phone' ? 'new-user-error' : null"
                 [ngModel]="phone()"
                 (ngModelChange)="phone.set($event ?? '')"
               />
-              <span class="float-label">Teléfono (opcional)</span>
             </label>
           </div>
 
@@ -279,32 +268,10 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
         </form>
       }
 
-      <ng-template #footer>
-        <div class="foot">
-          @if (error(); as message) {
-            <p id="new-user-error" class="alert" role="alert">{{ message }}</p>
-          }
-          @if (leaving()) {
-            <p class="alert leaving" role="alert">
-              {{
-                created()
-                  ? 'El enlace o la contraseña no se volverán a mostrar. ¿Cerrar de todos modos?'
-                  : 'Se perderá lo que has rellenado. ¿Cerrar de todos modos?'
-              }}
-            </p>
-            <button type="button" class="btn stay" (click)="leaving.set(false)">Seguir aquí</button>
-            <button type="button" class="btn danger leave" (click)="close()">Cerrar</button>
-          } @else if (created()) {
-            <button type="button" class="btn primary" (click)="close()">Listo</button>
-          } @else {
-            <button type="button" class="btn" (click)="close()">Cancelar</button>
-            <button type="submit" class="btn primary" form="new-user-form" [disabled]="saving()">
-              {{ saving() ? 'Creando…' : 'Crear usuario' }}
-            </button>
-          }
-        </div>
-      </ng-template>
-    </p-dialog>
+      @if (created()) {
+        <button foot type="button" class="btn primary" (click)="close()">Listo</button>
+      }
+    </app-card-modal>
   `,
 })
 export class NewUserDialog {
@@ -328,8 +295,6 @@ export class NewUserDialog {
   protected readonly access = signal<AccessMode>('invite');
   protected readonly password = signal('');
   protected readonly invalid = signal<Field | null>(null);
-  /** Escape was pressed with something to lose: the footer asks before closing. */
-  protected readonly leaving = signal(false);
   protected readonly error = signal('');
   protected readonly saving = signal(false);
   protected readonly created = signal<Created | null>(null);
@@ -359,17 +324,6 @@ export class NewUserDialog {
 
   /** Closing now would lose typed input or the one-time link: neither Escape nor a click outside do it. */
   protected readonly guarded = computed(() => this.dirty() || this.created() !== null);
-
-  /**
-   * Escape is handled here, not by the dialog (which decides whether to listen when it opens): with
-   * nothing to lose it closes, otherwise the footer asks first.
-   */
-  protected onEscape(event: Event): void {
-    if (this.leaving()) return;
-    event.preventDefault();
-    if (this.guarded()) this.leaving.set(true);
-    else this.close();
-  }
 
   protected focusUsername(): void {
     document.getElementById('new-user-username')?.focus();

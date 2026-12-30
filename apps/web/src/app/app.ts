@@ -1,4 +1,13 @@
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, RoutesRecognized, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -16,6 +25,7 @@ import { Toast } from './core/ui/toast';
 import { adjacentSection } from './core/palette/go-shortcuts';
 import { PaletteService } from './core/palette/palette.service';
 import { ThemeService } from './core/theme/theme.service';
+import { offerFieldClear } from './core/ui/field-clear';
 import { PAGE_SCROLLER_ID } from './core/ui/page-scroll';
 import { shownName } from './core/user-name';
 import { ElementInspector } from './features/inspector/element-inspector';
@@ -112,6 +122,7 @@ export class App {
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
 
   constructor() {
+    inject(DestroyRef).onDestroy(offerFieldClear(document));
     // Paints the theme on every page, also where there is no user menu (login, booking pages).
     inject(ThemeService);
 

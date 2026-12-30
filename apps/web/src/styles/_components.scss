@@ -1,6 +1,7 @@
 // Reusable classes for what does not need PrimeNG. Contract documented in docs/DESIGN.md.
 
 @use '../app/core/ui/breakpoints' as bp;
+@use '../app/core/ui/glide';
 @use '../app/core/ui/surface';
 
 /*
@@ -388,61 +389,6 @@ select:is(.input, .select) {
 
 :where(input[type='checkbox'][role='switch']:not(.p-toggleswitch-input):checked)::after {
   transform: translateX(18px);
-}
-
-/*
- * Float label: the label sits on the top edge of the field and the field holds a placeholder (an
- * example of what goes in it). The control comes first and the label after it:
- *   <label class="float-field"><input class="input" placeholder="Nombre del negocio" /><span class="float-label">Título</span></label>
- */
-.float-field {
-  position: relative;
-  display: block;
-
-  > .input {
-    min-height: 56px;
-    padding-top: 18px;
-    border-radius: var(--radius-md);
-  }
-
-  > .textarea {
-    padding-top: 26px;
-  }
-
-  > .float-label {
-    position: absolute;
-    top: 8px;
-    left: var(--space-4);
-    right: var(--space-4);
-    overflow: hidden;
-    color: var(--muted);
-    font-size: var(--text-2xs);
-    font-weight: 500;
-    line-height: 1.25;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    pointer-events: none;
-  }
-
-  > :focus ~ .float-label {
-    color: var(--accent-text);
-  }
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  font-size: var(--text-base);
-
-  > span:first-child,
-  > label:first-child {
-    color: var(--muted);
-    font-size: var(--text-sm);
-    font-weight: 500;
-    line-height: 18px;
-  }
 }
 
 /* What is wrong with a field, under it. */
@@ -841,14 +787,7 @@ select:is(.input, .select) {
     }
 
     &:has(> :is([aria-pressed='true'], .active))::before {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      inset: anchor(--segment top) anchor(--segment right) anchor(--segment bottom)
-        anchor(--segment left);
-      border-radius: var(--radius-pill);
-      background: var(--thumb);
-      transition: inset var(--motion-glide) var(--ease-glide);
+      @include glide.mark(--segment, var(--radius-pill), var(--thumb));
     }
 
     &:has(> :is([aria-pressed='true'], .active):first-child)::before {
@@ -1230,6 +1169,12 @@ select:is(.input, .select) {
   }
 }
 
+/* At the foot of a sheet there is one thing per row. */
+.sheet-foot > .sum {
+  color: var(--muted);
+  text-align: center;
+}
+
 /* The buttons at the foot of a dialog, at the right; a problem takes a line of its own over them. */
 .dialog-foot {
   display: flex;
@@ -1242,6 +1187,11 @@ select:is(.input, .select) {
   > .alert {
     flex: 1 1 100%;
     margin: 0;
+  }
+
+  /* What takes something away, apart from the rest. */
+  > .start {
+    margin-right: auto;
   }
 
   /* What the dialog adds up to, at the left. */

@@ -1,9 +1,8 @@
 import { Component, input, linkedSignal, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { CashClose } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { formatCents } from '../../../core/format';
-import { Icon } from '../../../core/ui/icon';
 
 /**
  * «Reabrir cierre»: says what reopening the last close does and asks, optionally, why. Its tickets
@@ -11,17 +10,19 @@ import { Icon } from '../../../core/ui/icon';
  */
 @Component({
   selector: 'app-cash-reopen-dialog',
-  imports: [DialogModule, FormsModule, Icon],
+  imports: [CardModal, FormsModule],
   styleUrl: './cash-dialogs.scss',
   template: `
-    <p-dialog
-      [header]="close() ? 'Reabrir el cierre n.º ' + close()!.number : 'Reabrir cierre'"
-      [visible]="!!close()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(460px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      [heading]="close() ? 'Reabrir el cierre n.º ' + close()!.number : 'Reabrir cierre'"
+      [open]="!!close()"
+      [width]="460"
+      [saveLabel]="busy() ? 'Reabriendo…' : 'Reabrir'"
+      [saveDisabled]="busy()"
+      saveWide
+      saveIcon="lock-open"
+      (confirmed)="confirm()"
+      (closed)="closed.emit()"
     >
       @if (close(); as c) {
         <div class="close-body">
@@ -42,12 +43,12 @@ import { Icon } from '../../../core/ui/icon';
             </p>
           }
           <label class="field">
-            <span>Motivo (opcional)</span>
+            <span>Motivo</span>
             <textarea
               class="textarea"
               rows="2"
               maxlength="500"
-              placeholder="Faltaba un ticket, un pago mal marcado…"
+              placeholder="Opcional: faltaba un ticket, un pago mal marcado…"
               [ngModel]="reason()"
               (ngModelChange)="reason.set($event)"
             ></textarea>
@@ -57,15 +58,7 @@ import { Icon } from '../../../core/ui/icon';
           }
         </div>
       }
-
-      <ng-template #footer>
-        <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-        <button type="button" class="btn primary" [disabled]="busy()" (click)="confirm()">
-          <app-icon name="lock-open" />
-          {{ busy() ? 'Reabriendo…' : 'Reabrir' }}
-        </button>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class CashReopenDialog {

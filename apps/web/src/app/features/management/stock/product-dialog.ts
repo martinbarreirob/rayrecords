@@ -1,6 +1,6 @@
 import { Component, input, output, viewChild } from '@angular/core';
+import { CardModal } from '../../../core/ui/card-modal';
 import type { Manufacturer, Product, StockCategory } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { ProductForm } from './product-form';
 
 /**
@@ -10,19 +10,18 @@ import { ProductForm } from './product-form';
  */
 @Component({
   selector: 'app-product-dialog',
-  imports: [DialogModule, ProductForm],
+  imports: [CardModal, ProductForm],
   template: `
-    <p-dialog
-      [header]="product() ? 'Editar producto' : 'Nuevo producto'"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      (onShow)="form()?.focusName()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="!form()?.dirty()"
-      [closeOnEscape]="!form()?.nestedOpen()"
-      [style]="{ width: 'min(640px, 94vw)' }"
-      styleClass="product-dialog"
+    <app-card-modal
+      [heading]="product() ? 'Editar producto' : 'Nuevo producto'"
+      [open]="open()"
+      [guarded]="!!form()?.dirty()"
+      (shown)="form()?.focusName()"
+      [error]="form()?.error() || ''"
+      [saveLabel]="product() ? 'Guardar' : 'Añadir producto'"
+      saveForm="product-form"
+      [saveDisabled]="!!form()?.saving()"
+      (closed)="closed.emit()"
     >
       <app-product-form
         [product]="product()"
@@ -34,24 +33,7 @@ import { ProductForm } from './product-form';
         (categoryCreated)="categoryCreated.emit($event)"
         (manufacturerCreated)="manufacturerCreated.emit($event)"
       />
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (form()?.error(); as message) {
-            <p class="alert" role="alert">{{ message }}</p>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="submit"
-            form="product-form"
-            class="btn primary"
-            [disabled]="form()?.saving()"
-          >
-            {{ product() ? 'Guardar' : 'Añadir producto' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class ProductDialog {

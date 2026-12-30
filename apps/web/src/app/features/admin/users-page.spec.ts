@@ -1,3 +1,4 @@
+import { gone, lossQuestion, modal, modalSave } from '../../core/ui/modal.testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import {
@@ -95,7 +96,7 @@ describe('UsersPage', () => {
   const el = (fixture: Fixture) => fixture.nativeElement as HTMLElement;
   const names = (fixture: Fixture) =>
     [...el(fixture).querySelectorAll('tbody a.name')].map((a) => a.textContent?.trim());
-  const dialog = () => document.querySelector<HTMLElement>('.new-user-dialog');
+  const dialog = () => modal();
 
   /** The menu of filters, opened if it was not. */
   function filters(fixture: Fixture): HTMLElement {
@@ -128,8 +129,6 @@ describe('UsersPage', () => {
     await fixture.whenStable();
     return dialog()!;
   }
-
-  afterEach(() => document.querySelectorAll('.p-dialog-mask').forEach((node) => node.remove()));
 
   it('lists the users, admins first, with their role, services and state', async () => {
     const { fixture } = await setup();
@@ -216,7 +215,7 @@ describe('UsersPage', () => {
 
     typeIn(box, '#new-user-username', 'Rosa', fixture);
     typeIn(box, 'input[name="displayName"]', 'Rosa Pérez', fixture);
-    document.querySelector<HTMLButtonElement>('.new-user-dialog button[type="submit"]')!.click();
+    modalSave().click();
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -235,7 +234,7 @@ describe('UsersPage', () => {
     expect(names(fixture)).toContain('Rosa Pérez');
 
     // «Listo» closes it, and the link is not shown again when it opens.
-    dialog()!.querySelector<HTMLButtonElement>('.foot .btn.primary')!.click();
+    modalSave().click();
     fixture.detectChanges();
     await fixture.whenStable();
     const again = await openDialog(fixture);
@@ -259,7 +258,7 @@ describe('UsersPage', () => {
       'un administrador la tiene siempre',
     );
 
-    document.querySelector<HTMLButtonElement>('.new-user-dialog button[type="submit"]')!.click();
+    modalSave().click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(api.createUser).toHaveBeenCalledWith(
@@ -284,7 +283,7 @@ describe('UsersPage', () => {
     const generated = dialog()!.querySelector<HTMLInputElement>('#new-user-password-input')!.value;
     expect(generated).toMatch(/^[a-zA-Z2-9]{4}(-[a-zA-Z2-9]{4}){3}$/);
 
-    document.querySelector<HTMLButtonElement>('.new-user-dialog button[type="submit"]')!.click();
+    modalSave().click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(api.createUser).toHaveBeenCalledWith(
@@ -297,7 +296,7 @@ describe('UsersPage', () => {
     const { fixture, api } = await setup();
     const box = await openDialog(fixture);
     typeIn(box, '#new-user-username', 'a b', fixture);
-    document.querySelector<HTMLButtonElement>('.new-user-dialog button[type="submit"]')!.click();
+    modalSave().click();
     fixture.detectChanges();
     expect(api.createUser).not.toHaveBeenCalled();
     expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain('El usuario lleva');
@@ -306,7 +305,7 @@ describe('UsersPage', () => {
   it('Escape with something typed asks before closing, and closes empty at once', async () => {
     const { fixture } = await setup();
     const escape = async () => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -315,26 +314,26 @@ describe('UsersPage', () => {
     typeIn(box, '#new-user-username', 'rosa', fixture);
     await escape();
     expect(dialog()).not.toBeNull();
-    expect(dialog()!.querySelector('.leaving')?.textContent).toContain('Se perderá');
+    expect(lossQuestion()?.textContent).toContain('Se perderá');
 
-    // «Seguir aquí» keeps what was typed.
-    dialog()!.querySelector<HTMLButtonElement>('.stay')!.click();
+    // «Seguir editando» keeps what was typed.
+    lossQuestion()!.querySelector<HTMLButtonElement>('.btn:not(.danger)')!.click();
     fixture.detectChanges();
-    expect(dialog()!.querySelector('.leaving')).toBeNull();
+    expect(lossQuestion()).toBeNull();
     expect(dialog()!.querySelector<HTMLInputElement>('#new-user-username')!.value).toBe('rosa');
 
     await escape();
-    dialog()!.querySelector<HTMLButtonElement>('.leave')!.click();
+    lossQuestion()!.querySelector<HTMLButtonElement>('.btn.danger')!.click();
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(document.querySelector('.new-user-dialog .leaving')).toBeNull();
+    await gone(fixture);
+    expect(lossQuestion()).toBeNull();
 
     // Opened again with nothing typed, Escape closes it straight away.
     await openDialog(fixture);
     expect(dialog()!.querySelector<HTMLInputElement>('#new-user-username')!.value).toBe('');
     await escape();
-    expect(document.querySelector('.new-user-dialog .leaving')).toBeNull();
+    expect(lossQuestion()).toBeNull();
+    await gone(fixture);
     expect((fixture.componentInstance as unknown as { dialogOpen(): boolean }).dialogOpen()).toBe(
       false,
     );

@@ -1,11 +1,11 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { IMPERSONATION_MINUTES, type AdminUserDetail } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { AuthStore } from '../../core/auth/auth.store';
 import { Icon } from '../../core/ui/icon';
 import { shownName } from '../../core/user-name';
 import { Pending } from './pending';
 import { impersonationReason } from './users-logic';
+import { CardModal } from '../../core/ui/card-modal';
 
 /**
  * «Ver como este usuario» in the header of the user page: a dialog explains what it does and lets the
@@ -15,14 +15,12 @@ import { impersonationReason } from './users-logic';
  */
 @Component({
   selector: 'app-impersonate-action',
-  imports: [DialogModule, Icon],
+  imports: [CardModal, Icon],
   styles: `
     @use '../../core/ui/breakpoints' as bp;
     @use '../../core/ui/surface';
 
-    /* The dialog opens in the body: its empty element takes no room beside the button. */
-    :host,
-    p-dialog {
+    :host {
       display: contents;
     }
 
@@ -65,16 +63,8 @@ import { impersonationReason } from './users-logic';
       font-size: var(--text-sm);
     }
 
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: var(--space-2);
-    }
-
     @include bp.below(tablet) {
-      .impersonate,
-      .foot .btn {
+      .impersonate {
         flex: 1 1 auto;
       }
     }
@@ -91,16 +81,17 @@ import { impersonationReason } from './users-logic';
       Ver como este usuario
     </button>
 
-    <p-dialog
-      header="Ver como este usuario"
-      [visible]="isOpen()"
-      (visibleChange)="$event || close()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(480px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      appendTo="body"
-      styleClass="impersonate-dialog"
+    <app-card-modal
+      heading="Ver como este usuario"
+      [open]="isOpen()"
+      [width]="480"
+      detached
+      saveLabel="Entrar como {{ name() }}"
+      [saveDisabled]="pending.busy()"
+      saveWide
+      saveIcon="eye"
+      (confirmed)="start()"
+      (closed)="close()"
     >
       <div class="body">
         <p>
@@ -130,21 +121,7 @@ import { impersonationReason } from './users-logic';
           <p class="alert" role="alert">{{ message }}</p>
         }
       </div>
-      <ng-template #footer>
-        <div class="foot">
-          <button type="button" class="btn" (click)="close()">Cancelar</button>
-          <button
-            type="button"
-            class="btn primary confirm-impersonate"
-            [disabled]="pending.busy()"
-            (click)="start()"
-          >
-            <app-icon name="eye" />
-            Entrar como {{ name() }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class ImpersonateAction {

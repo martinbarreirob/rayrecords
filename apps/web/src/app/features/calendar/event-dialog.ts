@@ -51,14 +51,16 @@ import { NoticeService } from '../../core/ui/notice.service';
   template: `
     @if (open()) {
       <app-card-modal
-        #modal
         short
         [heading]="event() ? 'Editar evento' : 'Nuevo evento'"
-        [label]="event() ? 'Editar evento' : 'Nuevo evento'"
         [guarded]="dirty()"
+        [error]="error()"
+        [saveLabel]="event() ? 'Guardar' : 'Añadir'"
+        saveForm="event-form"
+        [saveDisabled]="saving() || !title().trim() || !date()"
         (closed)="closed.emit()"
       >
-        <form id="event-form" class="grid" novalidate (submit)="save($event)">
+        <form id="event-form" class="grid field-rows" novalidate (submit)="save($event)">
           <label class="field wide">
             <span>Título</span>
             <input
@@ -84,21 +86,6 @@ import { NoticeService } from '../../core/ui/notice.service';
             <app-time-field inputId="event-time" [(value)]="time" />
           </div>
         </form>
-
-        <div foot class="dialog-foot">
-          @if (error(); as message) {
-            <p class="alert" role="alert">{{ message }}</p>
-          }
-          <button type="button" class="btn" (click)="modal.close()">Cancelar</button>
-          <button
-            type="submit"
-            form="event-form"
-            class="btn primary"
-            [disabled]="saving() || !title().trim() || !date()"
-          >
-            {{ event() ? 'Guardar' : 'Añadir' }}
-          </button>
-        </div>
       </app-card-modal>
     }
   `,

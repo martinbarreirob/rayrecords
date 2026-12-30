@@ -8,7 +8,7 @@ import {
   type ElementRef,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../core/ui/card-modal';
 
 /**
  * Asks for the name of a plan: a new one, a copy, a rename, or the layout suggested for a service
@@ -16,7 +16,7 @@ import { DialogModule } from 'primeng/dialog';
  */
 @Component({
   selector: 'app-plan-name-dialog',
-  imports: [DialogModule, FormsModule],
+  imports: [CardModal, FormsModule],
   styles: `
     form {
       display: grid;
@@ -24,17 +24,18 @@ import { DialogModule } from 'primeng/dialog';
     }
   `,
   template: `
-    <p-dialog
-      [header]="title()"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      (onShow)="focus()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="true"
-      [style]="{ width: 'min(420px, 94vw)' }"
+    <app-card-modal
+      [heading]="title()"
+      [open]="open()"
+      [width]="420"
+      (shown)="focus()"
+      [saveLabel]="action()"
+      saveForm="plan-name-form"
+      [saveDisabled]="!name().trim() || busy()"
+      saveWide
+      (closed)="closed.emit()"
     >
-      <form id="plan-name-form" (submit)="$event.preventDefault(); submit()">
+      <form class="field-rows" id="plan-name-form" (submit)="$event.preventDefault(); submit()">
         @if (hint()) {
           <p class="muted">{{ hint() }}</p>
         }
@@ -56,20 +57,7 @@ import { DialogModule } from 'primeng/dialog';
           <p class="alert" role="alert">{{ error() }}</p>
         }
       </form>
-      <ng-template #footer>
-        <div class="dialog-foot">
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="submit"
-            form="plan-name-form"
-            class="btn primary"
-            [disabled]="!name().trim() || busy()"
-          >
-            {{ action() }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class PlanNameDialog {

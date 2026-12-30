@@ -1,7 +1,7 @@
 import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { normalizeCode } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { formatCents } from '../../../core/format';
 
 /**
@@ -11,22 +11,25 @@ import { formatCents } from '../../../core/format';
  */
 @Component({
   selector: 'app-voucher-void-dialog',
-  imports: [DialogModule, FormsModule],
+  imports: [CardModal, FormsModule],
   styles: `
     @use './dialogs';
 
     @include dialogs.void;
   `,
   template: `
-    <p-dialog
-      header="Anular vale"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(440px, 94vw)' }"
+    <app-card-modal
+      heading="Anular vale"
+      [open]="open()"
+      [width]="440"
+      [error]="error()"
+      [saveLabel]="saving() ? 'Anulando…' : 'Anular vale'"
+      saveForm="voucher-void-form"
+      [saveDisabled]="!matches() || saving()"
+      saveTone="danger"
+      (closed)="closed.emit()"
     >
-      <form id="voucher-void-form" novalidate (submit)="submit($event)">
+      <form class="field-rows" id="voucher-void-form" novalidate (submit)="submit($event)">
         <div class="code">
           <span class="muted">Le quedan {{ money(balanceCents()) }}</span>
           <strong>{{ code() }}</strong>
@@ -52,24 +55,7 @@ import { formatCents } from '../../../core/format';
           />
         </label>
       </form>
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (error(); as text) {
-            <p class="alert" role="alert">{{ text }}</p>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="submit"
-            form="voucher-void-form"
-            class="btn danger"
-            [disabled]="!matches() || saving()"
-          >
-            {{ saving() ? 'Anulando…' : 'Anular vale' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class VoucherVoidDialog {

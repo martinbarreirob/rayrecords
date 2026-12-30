@@ -1258,14 +1258,18 @@ export class SalesPage {
   }
 
   /**
-   * Compares what the categories need with the whole bar, not with the strip: the strip gets
-   * narrower when the arrows appear, and measuring it would make them flicker at the limit.
+   * Compares what the categories take, from the first to the last, with the whole bar. Never with
+   * the strip: it gets narrower when the arrows appear, and its `scrollWidth` is its own width when
+   * everything fits, so the arrows would come and go each time this is measured.
    */
   protected measureStrip(): void {
     const strip = this.strip()?.nativeElement;
     const bar = strip?.parentElement;
-    if (!strip || !bar) return;
-    this.stripOverflows.set(strip.scrollWidth > bar.clientWidth + 1);
+    const first = strip?.firstElementChild as HTMLElement | null | undefined;
+    const last = strip?.lastElementChild as HTMLElement | null | undefined;
+    if (!bar || !first || !last) return;
+    const needed = last.offsetLeft + last.offsetWidth - first.offsetLeft;
+    this.stripOverflows.set(needed > bar.clientWidth);
   }
 
   private load(): void {

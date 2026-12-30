@@ -1,3 +1,4 @@
+import { gone, modalSave } from '../../core/ui/modal.testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { Item, List, UpdateList } from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
@@ -91,7 +92,7 @@ describe('ListSettings', () => {
   }
 
   async function save(fixture: ComponentFixture<ListSettings>) {
-    q('.save').click();
+    modalSave().click();
     await settle(fixture);
   }
 
@@ -125,7 +126,7 @@ describe('ListSettings', () => {
   it('disables Save until something changes', async () => {
     const fixture = setup(kanban);
     await settle(fixture);
-    expect((q('.save') as HTMLButtonElement).disabled).toBe(true);
+    expect(modalSave().disabled).toBe(true);
   });
 
   it('saves a renamed column with its key, a new colour and a new column, keeping fieldDefs', async () => {
@@ -210,8 +211,8 @@ describe('ListSettings', () => {
     fail = true;
     await type(fixture, q('.form input.input') as HTMLInputElement, 'Otro nombre');
     await save(fixture);
-    expect(q('.dialog-foot .alert').textContent).toBeTruthy();
-    expect(q('.save')).not.toBeNull();
+    expect(q('footer .alert').textContent).toBeTruthy();
+    expect(modalSave()).not.toBeNull();
   });
 
   it('emits closed on Cancel and reports unsaved changes', async () => {
@@ -221,9 +222,8 @@ describe('ListSettings', () => {
     fixture.componentInstance.closed.subscribe(() => closed++);
     await type(fixture, q('.form input.input') as HTMLInputElement, 'Otro');
     expect(fixture.componentInstance['dirty']()).toBe(true);
-    (
-      all('.dialog-foot .btn').find((b) => b.textContent!.includes('Cancelar')) as HTMLElement
-    ).click();
+    (all('footer .btn').find((b) => b.textContent!.includes('Cancelar')) as HTMLElement).click();
+    await gone(fixture);
     expect(closed).toBe(1);
   });
 
@@ -264,7 +264,7 @@ describe('ListSettings', () => {
     await settle(fixture);
     await type(fixture, q('.alias') as HTMLInputElement, '1abc');
     expect(q('.field-error').textContent).toContain('Debe empezar por una letra');
-    expect((q('.save') as HTMLButtonElement).disabled).toBe(true);
+    expect(modalSave().disabled).toBe(true);
     await save(fixture);
     expect(updates).toEqual([]);
   });
@@ -277,7 +277,7 @@ describe('ListSettings', () => {
     await settle(fixture);
     fail = true;
     await save(fixture);
-    expect(q('.dialog-foot .alert')).not.toBeNull();
+    expect(q('footer .alert')).not.toBeNull();
     expect(q('.alias')).not.toBeNull();
   });
 
@@ -332,6 +332,6 @@ describe('ListSettings', () => {
     fail = true;
     q('.confirm-delete').click();
     await settle(fixture);
-    expect(q('.dialog-foot .alert')).not.toBeNull();
+    expect(q('footer .alert')).not.toBeNull();
   });
 });

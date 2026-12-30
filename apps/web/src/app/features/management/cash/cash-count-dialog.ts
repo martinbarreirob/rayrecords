@@ -1,5 +1,5 @@
 import { Component, computed, input, model, output } from '@angular/core';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { CashBalance } from './cash-balance';
 import { CashCountGrid } from './cash-count-grid';
 import { countedOf, type CountState } from './cash-logic';
@@ -13,17 +13,17 @@ import { CashOpeningField } from './cash-opening-field';
  */
 @Component({
   selector: 'app-cash-count-dialog',
-  imports: [DialogModule, CashBalance, CashCountGrid, CashOpeningField],
+  imports: [CardModal, CashBalance, CashCountGrid, CashOpeningField],
   styleUrl: './cash-dialogs.scss',
   template: `
-    <p-dialog
-      header="Contar efectivo"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(620px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      heading="Contar efectivo"
+      [open]="open()"
+      [width]="620"
+      [guarded]="false"
+      saveLabel="Guardar recuento"
+      (confirmed)="saved.emit()"
+      (closed)="closed.emit()"
     >
       <app-cash-count-grid
         [counts]="counts()"
@@ -43,17 +43,10 @@ import { CashOpeningField } from './cash-opening-field';
       <app-cash-balance [expected]="expectedCents()" [counted]="counted()">
         <small expectedNote class="sum-hint">(fondo + efectivo ± movimientos)</small>
       </app-cash-balance>
-
-      <ng-template #footer>
-        <button type="button" class="btn ghost zero" [disabled]="!counted()" (click)="reset()">
-          Poner a cero
-        </button>
-        <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-        <button type="button" class="btn primary" id="cash-count-save" (click)="saved.emit()">
-          Guardar recuento
-        </button>
-      </ng-template>
-    </p-dialog>
+      <button foot type="button" class="btn ghost start" [disabled]="!counted()" (click)="reset()">
+        Poner a cero
+      </button>
+    </app-card-modal>
   `,
 })
 export class CashCountDialog {

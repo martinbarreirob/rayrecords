@@ -72,7 +72,7 @@ const MATCH_LABELS: Record<RuleMatchType, string> = {
     @if (adding()) {
       <form id="rule-form" class="add card" (submit)="addRule($event)" novalidate>
         <h3>Nueva regla</h3>
-        <div class="grid">
+        <div class="grid field-rows">
           <label class="field pattern-field">
             <span>Patrón</span>
             <input

@@ -11,6 +11,7 @@ import { tableChoiceLabel, type TableChoice } from './reservations-logic';
  */
 @Component({
   selector: 'app-table-picker',
+  host: { class: 'is-pick' },
   imports: [FormsModule, SelectModule],
   template: `
     <p-select

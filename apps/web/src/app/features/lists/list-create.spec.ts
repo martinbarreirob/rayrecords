@@ -1,3 +1,4 @@
+import { gone, modal } from '../../core/ui/modal.testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { CreateList, List } from '@rayrecords/shared';
 import { of } from 'rxjs';
@@ -123,14 +124,13 @@ describe('ListCreate', () => {
     expect(el(fixture).querySelector('form')).toBeNull();
   });
 
-  it('the back button of the first step cancels, and there is no title or bottom Atrás button', async () => {
+  it('the first step has a cross and nothing to save, and closing it cancels', async () => {
     const fixture = setup();
     let cancelled = 0;
     fixture.componentInstance.cancelled.subscribe(() => cancelled++);
-    expect(el(fixture).querySelector('h1')).toBeNull();
-    await click(fixture, '.back');
+    expect(modal()!.querySelector('.back, footer .btn')).toBeNull();
+    modal()!.querySelector<HTMLElement>('[aria-label="Cerrar"]')!.click();
+    await gone(fixture);
     expect(cancelled).toBe(1);
-    await click(fixture, '.type', 2);
-    expect(el(fixture).querySelector('.actions')!.textContent).not.toContain('Atrás');
   });
 });

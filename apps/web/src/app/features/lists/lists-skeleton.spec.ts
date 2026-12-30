@@ -1,3 +1,4 @@
+import { gone, modal } from '../../core/ui/modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { Item, List, ListTile, ListsLayout } from '@rayrecords/shared';
@@ -330,7 +331,7 @@ describe('ListsPage: creating', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('keeps the Listas header without the add button, and both ways back return to the lists', async () => {
+  it('is asked for in a modal over the lists, which are still there when it closes', async () => {
     const { fixture, el } = render();
     el.querySelector<HTMLElement>('app-add-button button')!.click();
     fixture.detectChanges();
@@ -338,22 +339,11 @@ describe('ListsPage: creating', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(el.querySelector('app-list-create')).not.toBeNull();
+    expect(modal('Nueva lista')?.textContent).toContain('Lista simple');
     expect(el.querySelector('app-page-header h1')!.textContent).toContain('Listas');
-    expect(el.querySelector('.page-eyebrow')).not.toBeNull();
-    expect(el.querySelector('app-add-button')).toBeNull();
-
-    // The gray back button of the first step.
-    el.querySelector<HTMLElement>('app-list-create .back')!.click();
-    fixture.detectChanges();
+    modal()!.querySelector<HTMLElement>('[aria-label="Cerrar"]')!.click();
+    await gone(fixture);
     expect(el.querySelector('app-list-create')).toBeNull();
     expect(el.querySelector('app-add-button')).not.toBeNull();
-
-    // The clickable title.
-    el.querySelector<HTMLElement>('app-add-button button')!.click();
-    fixture.detectChanges();
-    el.querySelector<HTMLElement>('app-page-header h1 button')!.click();
-    fixture.detectChanges();
-    expect(el.querySelector('app-list-create')).toBeNull();
   });
 });

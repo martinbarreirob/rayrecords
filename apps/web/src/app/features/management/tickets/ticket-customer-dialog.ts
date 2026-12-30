@@ -1,7 +1,7 @@
 import { Component, effect, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { TicketCustomer } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { InfoTip } from '../../../core/ui/info-tip';
 
 const EMPTY: TicketCustomer = { name: '', taxId: '', address: '' };
@@ -14,7 +14,7 @@ const EMPTY: TicketCustomer = { name: '', taxId: '', address: '' };
  */
 @Component({
   selector: 'app-ticket-customer-dialog',
-  imports: [DialogModule, FormsModule, InfoTip],
+  imports: [CardModal, FormsModule, InfoTip],
   styles: `
     form {
       display: grid;
@@ -28,21 +28,20 @@ const EMPTY: TicketCustomer = { name: '', taxId: '', address: '' };
       align-items: center;
       gap: var(--space-1);
     }
-
-    .remove {
-      margin-right: auto;
-    }
   `,
   template: `
-    <p-dialog
-      header="Datos para la factura"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(480px, 94vw)' }"
+    <app-card-modal
+      heading="Datos para la factura"
+      [open]="open()"
+      [width]="480"
+      [error]="message() || error()"
+      [saveLabel]="confirmLabel()"
+      saveForm="ticket-customer-form"
+      [saveDisabled]="saving()"
+      saveWide
+      (closed)="closed.emit()"
     >
-      <form id="ticket-customer-form" novalidate (submit)="submit($event)">
+      <form class="field-rows" id="ticket-customer-form" novalidate (submit)="submit($event)">
         <p class="muted">
           Con estos datos el ticket vale como factura simplificada a nombre del cliente, con el IVA
           desglosado.
@@ -100,34 +99,18 @@ const EMPTY: TicketCustomer = { name: '', taxId: '', address: '' };
           />
         </label>
       </form>
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (message() || error(); as text) {
-            <p class="alert" role="alert">{{ text }}</p>
-          }
-          @if (removable()) {
-            <button
-              type="button"
-              class="btn ghost remove"
-              [disabled]="saving()"
-              (click)="removed.emit()"
-            >
-              Quitar datos
-            </button>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="submit"
-            form="ticket-customer-form"
-            class="btn primary"
-            [disabled]="saving()"
-          >
-            {{ confirmLabel() }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+      @if (removable()) {
+        <button
+          foot
+          type="button"
+          class="btn ghost start"
+          [disabled]="saving()"
+          (click)="removed.emit()"
+        >
+          Quitar datos
+        </button>
+      }
+    </app-card-modal>
   `,
 })
 export class TicketCustomerDialog {

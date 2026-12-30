@@ -1,7 +1,7 @@
 import { Component, computed, effect, input, output, signal } from '@angular/core';
 import type { GenerateLayoutResult, InventoryItem } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { TABLE_PRESETS } from './plan-canvas-logic';
+import { CardModal } from '../../core/ui/card-modal';
 
 /** The inventory the dialog starts with for an empty room: nothing; with tables, what is there. */
 export function inventoryFromCounts(counts: Readonly<Record<string, number>>): InventoryItem[] {
@@ -46,7 +46,7 @@ export function countsFromTables(
  */
 @Component({
   selector: 'app-plan-generate-dialog',
-  imports: [DialogModule],
+  imports: [CardModal],
   styles: `
     .rows {
       display: grid;
@@ -70,14 +70,17 @@ export function countsFromTables(
     }
   `,
   template: `
-    <p-dialog
-      header="Distribuir automáticamente"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="true"
-      [style]="{ width: 'min(480px, 94vw)' }"
+    <app-card-modal
+      heading="Distribuir automáticamente"
+      [open]="open()"
+      [width]="480"
+      [guarded]="false"
+      saveLabel="Distribuir"
+      saveWide
+      [saveDisabled]="totalTables() === 0"
+      [cancelLabel]="result() ? 'Cerrar' : 'Cancelar'"
+      (confirmed)="run()"
+      (closed)="closed.emit()"
     >
       <p class="muted">
         Indica cuántas mesas de cada tipo tienes. Se colocan en filas desde la esquina superior
@@ -125,22 +128,7 @@ export function countsFromTables(
           }
         </div>
       }
-      <ng-template #footer>
-        <div class="dialog-foot">
-          <button type="button" class="btn" (click)="closed.emit()">
-            {{ result() ? 'Cerrar' : 'Cancelar' }}
-          </button>
-          <button
-            type="button"
-            class="btn primary"
-            [disabled]="totalTables() === 0"
-            (click)="run()"
-          >
-            Distribuir
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class PlanGenerateDialog {

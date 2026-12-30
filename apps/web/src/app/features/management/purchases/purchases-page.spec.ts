@@ -1,3 +1,4 @@
+import { gone, modal, modalSave } from '../../../core/ui/modal.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -117,7 +118,7 @@ describe('PurchasesPage', () => {
   const detailTitle = (fixture: Fixture) =>
     el(fixture).querySelector('.detail h2')?.textContent?.trim();
   const text = (node: Element | null | undefined) => node?.textContent?.replace(/\s+/g, ' ').trim();
-  const picker = () => document.querySelector<HTMLElement>('.supplier-picker');
+  const picker = () => modal();
   const byId = <T extends HTMLElement = HTMLInputElement>(id: string) =>
     document.getElementById(id) as T;
 
@@ -152,9 +153,7 @@ describe('PurchasesPage', () => {
   }
 
   async function confirm(fixture: Fixture): Promise<void> {
-    document
-      .querySelector<HTMLButtonElement>('.supplier-picker .dialog-foot .btn.primary')!
-      .click();
+    modalSave().click();
     await settle(fixture);
   }
 
@@ -164,7 +163,7 @@ describe('PurchasesPage', () => {
 
   function accept(fixture: Fixture): void {
     fixture.detectChanges();
-    document.querySelector<HTMLButtonElement>('.p-confirmdialog-accept-button')!.click();
+    modalSave().click();
     fixture.detectChanges();
   }
 
@@ -306,9 +305,7 @@ describe('PurchasesPage', () => {
       const { fixture, api } = await setup();
       el(fixture).querySelector<HTMLButtonElement>('.detail .annul')!.click();
       fixture.detectChanges();
-      expect(document.querySelector('.p-confirmdialog')?.textContent).toContain(
-        'Sus 4 unidades saldrán otra vez del stock',
-      );
+      expect(modal()?.textContent).toContain('Sus 4 unidades saldrán otra vez del stock');
       expect(api.deletePurchase).not.toHaveBeenCalled();
 
       accept(fixture);
@@ -417,9 +414,7 @@ describe('PurchasesPage', () => {
       spyNavigation();
       await openPicker(fixture);
       await choose(fixture, 'Nuevo proveedor');
-      expect(document.querySelector('.manufacturer-dialog')?.textContent).toContain(
-        'Nuevo proveedor',
-      );
+      expect(modal()?.textContent).toContain('Nuevo proveedor');
       const name = byId('manufacturer-name');
       name.value = 'Gamma';
       name.dispatchEvent(new Event('input'));
@@ -429,6 +424,7 @@ describe('PurchasesPage', () => {
       expect(api.createManufacturer).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'Gamma' }),
       );
+      await gone(fixture);
       expect(choices()).toContain('Gamma');
       expect(picker()!.querySelector('.chosen .name')?.textContent).toContain('Gamma');
 

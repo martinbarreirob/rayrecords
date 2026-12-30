@@ -73,17 +73,6 @@
   --p-toggleswitch-handle-checked-background: var(--knob);
   --p-toggleswitch-handle-checked-hover-background: var(--knob);
 
-  --p-dialog-background: var(--surface);
-  --p-dialog-color: var(--text);
-  --p-dialog-border-radius: var(--radius-dialog);
-  --p-dialog-shadow: none;
-  --p-dialog-header-padding: 24px 28px 8px;
-  --p-dialog-title-font-size: var(--text-xl);
-  --p-dialog-title-font-weight: 700;
-  --p-dialog-content-padding: 8px 28px 28px;
-  --p-dialog-footer-padding: 16px 28px 24px;
-  --p-dialog-footer-gap: var(--space-2);
-
   --p-select-color: var(--text);
   --p-select-placeholder-color: var(--muted);
   --p-select-border-radius: var(--radius-control);
@@ -164,86 +153,6 @@
   }
 }
 
-:root[data-theme] .p-dialog {
-  @include surface.on-card;
-
-  border: 0;
-
-  .p-dialog-title {
-    letter-spacing: -0.014em;
-    line-height: 28px;
-  }
-
-  // The close button is only its X, lined up with the content; the disc shows on hover.
-  .p-dialog-header-actions {
-    margin-right: -10px;
-  }
-
-  .p-dialog-header-actions .p-button {
-    --control-height: var(--control-height-sm);
-
-    height: var(--control-height);
-
-    &:not(:hover) {
-      background: transparent;
-    }
-
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-  }
-
-  .p-dialog-footer {
-    border-top: 1px solid var(--line);
-  }
-
-  // The actions of the foot stand one step above the controls of the form.
-  .p-dialog-footer :is(.btn, .p-button):not(.icon, .sm) {
-    min-height: var(--control-height-lg);
-    padding-inline: 22px;
-  }
-}
-
-@media (width <= 767px) {
-  :root[data-theme] {
-    --p-dialog-header-padding: 20px 20px 8px;
-    --p-dialog-content-padding: 8px 20px 20px;
-    --p-dialog-footer-padding: 12px 20px 16px;
-  }
-
-  // Buttons that do not fit go on to another row, never out of the dialog.
-  :root[data-theme] .p-dialog-footer {
-    flex-wrap: wrap;
-
-    :is(.btn, .p-button):not(.icon, .sm) {
-      padding-inline: 18px;
-    }
-  }
-
-  // A dialog with a form or a long list takes the whole screen; its content scrolls inside.
-  :root[data-theme] .p-dialog.fill-phone {
-    height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0;
-  }
-}
-
-/* A short question: no lines, the text under its title. */
-:root[data-theme] .p-confirmdialog {
-  .p-dialog-footer {
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .p-confirmdialog-message {
-    max-width: 420px;
-    color: var(--muted);
-    font-size: var(--text-base);
-    line-height: 22px;
-  }
-}
-
 /* Fields: same look as `.input`. */
 :root[data-theme] :is(.p-select, .p-inputtext) {
   min-height: var(--control-height);
@@ -295,8 +204,9 @@
   margin-block: -4px;
 }
 
-/* With a badge first, its left gap matches the one above and below it, so it sits centered. */
-:root[data-theme] .p-select-label:has(app-category-badge, app-supplier-avatar) {
+/* With a badge first, its left gap matches the one above and below it, so it sits centered.
+   In a field it starts where the name over it does. */
+:root[data-theme] .p-select-label:has(app-category-badge, app-supplier-avatar):not(.field *) {
   padding-left: var(--space-2);
 }
 

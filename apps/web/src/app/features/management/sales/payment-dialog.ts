@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { cashSuggestions, changeCents, type PaymentMethod } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { centsToField, eurosToCents, formatCents } from '../../../core/format';
 import { readStored, writeStored } from '../../../core/storage';
 import { Icon } from '../../../core/ui/icon';
@@ -34,7 +34,7 @@ export interface PaymentChoice {
  */
 @Component({
   selector: 'app-payment-dialog',
-  imports: [DialogModule, FormsModule, Icon, NumericInput],
+  imports: [CardModal, FormsModule, Icon, NumericInput],
   styles: `
     @use '../../../core/ui/breakpoints' as bp;
     @use '../../../core/ui/surface';
@@ -166,16 +166,12 @@ export interface PaymentChoice {
     }
   `,
   template: `
-    <p-dialog
-      [header]="refund() ? 'Devolver' : 'Cobrar'"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [closable]="!busy()"
-      [closeOnEscape]="!busy()"
-      [style]="{ width: 'min(560px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      [heading]="refund() ? 'Devolver' : 'Cobrar'"
+      [open]="open()"
+      [width]="560"
+      [locked]="busy()"
+      (closed)="closed.emit()"
     >
       <p class="due">
         <span>{{ refund() ? 'A devolver' : 'A cobrar' }}</span>
@@ -261,7 +257,7 @@ export interface PaymentChoice {
           Tarjeta
         </button>
       </div>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class PaymentDialog {

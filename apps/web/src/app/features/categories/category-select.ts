@@ -25,6 +25,7 @@ export interface CategoryOption {
  */
 @Component({
   selector: 'app-category-select',
+  host: { class: 'is-pick' },
   imports: [FormsModule, SelectModule, CategoryLabel, Icon, NgTemplateOutlet],
   styles: `
     :host {

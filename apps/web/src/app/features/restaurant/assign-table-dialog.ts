@@ -1,8 +1,8 @@
 import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { tableSetKey, type Reservation } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { partyLabel, type TableChoice } from './reservations-logic';
 import { TablePicker } from './table-picker';
+import { CardModal } from '../../core/ui/card-modal';
 
 /**
  * «Asignar mesa»: gives a reservation a table (or tables pushed together) by hand from a list, the
@@ -11,21 +11,22 @@ import { TablePicker } from './table-picker';
  */
 @Component({
   selector: 'app-assign-table-dialog',
-  imports: [DialogModule, TablePicker],
+  imports: [CardModal, TablePicker],
   styles: `
     .muted {
       margin-bottom: var(--space-4);
     }
   `,
   template: `
-    <p-dialog
-      [header]="'Asignar mesa a ' + (reservation()?.name ?? '')"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(480px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      [heading]="'Asignar mesa a ' + (reservation()?.name ?? '')"
+      [open]="open()"
+      [width]="480"
+      saveLabel="Asignar"
+      [saveDisabled]="!changed()"
+      saveWide
+      (confirmed)="assign.emit(tableIds())"
+      (closed)="closed.emit()"
     >
       @if (reservation(); as r) {
         <p class="muted">{{ r.time }} · {{ party(r.partySize) }}</p>
@@ -43,20 +44,7 @@ import { TablePicker } from './table-picker';
           >
         </div>
       }
-      <ng-template #footer>
-        <div class="dialog-foot">
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="button"
-            class="btn primary"
-            [disabled]="!changed()"
-            (click)="assign.emit(tableIds())"
-          >
-            Asignar
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class AssignTableDialog {

@@ -12,7 +12,6 @@ import type { ElementRef } from '@angular/core';
 import type { Extra, Item, List, UpdateItem } from '@rayrecords/shared';
 import { FormsModule } from '@angular/forms';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
@@ -20,6 +19,7 @@ import { DateField } from '../../core/ui/date-field';
 import { prefersNativePickers } from '../../core/ui/native-pickers';
 import { NoticeService } from '../../core/ui/notice.service';
 import { fromInputValue, normalizeUrl, toInputValue } from './field-format';
+import { CardModal } from '../../core/ui/card-modal';
 
 /** Editing draft: everything as text, as the user types it. */
 interface Draft {
@@ -40,7 +40,7 @@ interface Draft {
  */
 @Component({
   selector: 'app-item-dialog',
-  imports: [DialogModule, FormsModule, SelectModule, CheckboxModule, DateField],
+  imports: [CardModal, FormsModule, SelectModule, CheckboxModule, DateField],
   styles: `
     @use '../../core/ui/breakpoints' as bp;
 
@@ -75,20 +75,20 @@ interface Draft {
     }
   `,
   template: `
-    <p-dialog
-      [header]="creating() ? 'Nuevo elemento' : 'Editar elemento'"
-      [visible]="!!item() || creating()"
-      (visibleChange)="$event || closed.emit()"
-      (onShow)="focusTitle()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="!dirty()"
-      [style]="{ width: 'min(560px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      styleClass="fill-phone"
+    <app-card-modal
+      [heading]="creating() ? 'Nuevo elemento' : 'Editar elemento'"
+      [open]="!!item() || creating()"
+      [width]="560"
+      [guarded]="dirty()"
+      (shown)="focusTitle()"
+      [error]="error()"
+      [saveLabel]="creating() ? 'Crear' : 'Guardar'"
+      saveForm="item-form"
+      [saveDisabled]="saving()"
+      (closed)="closed.emit()"
     >
       @if (draft(); as d) {
-        <form id="item-form" class="grid" novalidate (submit)="save($event)">
+        <form id="item-form" class="grid field-rows" novalidate (submit)="save($event)">
           <label class="field wide">
             <span>Título</span>
             <input
@@ -223,22 +223,12 @@ interface Draft {
         </form>
       }
 
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (error(); as message) {
-            <p class="alert" role="alert">{{ message }}</p>
-          }
-          @if (item(); as current) {
-            <button type="button" class="btn danger" (click)="removed.emit(current)">Borrar</button>
-          }
-          <span class="spacer"></span>
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button type="submit" form="item-form" class="btn primary" [disabled]="saving()">
-            {{ creating() ? 'Crear' : 'Guardar' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+      @if (item(); as current) {
+        <button foot type="button" class="btn ghost danger start" (click)="removed.emit(current)">
+          Borrar
+        </button>
+      }
+    </app-card-modal>
   `,
 })
 export class ItemDialog {

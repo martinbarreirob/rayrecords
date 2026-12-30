@@ -331,7 +331,7 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
 
           <form
             id="ticket-format-form"
-            class="form"
+            class="form field-rows"
             novalidate
             [attr.aria-label]="sectionLabel()"
             (submit)="$event.preventDefault()"
@@ -373,7 +373,8 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     <p class="alert" role="alert">{{ message }}</p>
                   }
                 </div>
-                <label class="float-field">
+                <label class="field">
+                  <span>Título</span>
                   <input
                     class="input"
                     name="name"
@@ -382,9 +383,9 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     [ngModel]="draft().name"
                     (ngModelChange)="patch({ name: $event })"
                   />
-                  <span class="float-label">Título</span>
                 </label>
-                <label class="float-field">
+                <label class="field">
+                  <span>NIF</span>
                   <input
                     class="input"
                     name="taxId"
@@ -393,9 +394,9 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     [ngModel]="draft().taxId"
                     (ngModelChange)="patch({ taxId: $event })"
                   />
-                  <span class="float-label">NIF</span>
                 </label>
-                <label class="float-field">
+                <label class="field">
+                  <span>Dirección y datos del local</span>
                   <textarea
                     class="textarea"
                     name="address"
@@ -406,9 +407,9 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     [ngModel]="draft().address"
                     (ngModelChange)="patch({ address: $event })"
                   ></textarea>
-                  <span class="float-label">Dirección y datos del local</span>
                 </label>
-                <label class="float-field">
+                <label class="field">
+                  <span>Mensaje al pie</span>
                   <textarea
                     class="textarea"
                     name="footer"
@@ -419,7 +420,6 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     [ngModel]="draft().footer"
                     (ngModelChange)="patch({ footer: $event })"
                   ></textarea>
-                  <span class="float-label">Mensaje al pie</span>
                 </label>
                 <p class="hint">El logo y el título también encabezan la aplicación.</p>
               }
@@ -458,7 +458,8 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                 </p>
               }
               @case ('gift') {
-                <label class="float-field">
+                <label class="field">
+                  <span>Plazo de cambio por defecto (días)</span>
                   <input
                     class="input"
                     name="giftDays"
@@ -472,9 +473,9 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     [ngModel]="draft().giftDays"
                     (ngModelChange)="setDays('giftDays', $event, giftDaysMax)"
                   />
-                  <span class="float-label">Plazo de cambio por defecto (días)</span>
                 </label>
-                <label class="float-field">
+                <label class="field">
+                  <span>Nota del ticket regalo</span>
                   <textarea
                     class="textarea"
                     name="giftNote"
@@ -485,7 +486,6 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     [ngModel]="draft().giftNote"
                     (ngModelChange)="patch({ giftNote: $event })"
                   ></textarea>
-                  <span class="float-label">Nota del ticket regalo</span>
                 </label>
                 <p class="hint">
                   Con 0 días el ticket regalo no caduca. Si la venta es un regalo se imprimen dos
@@ -493,7 +493,8 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                 </p>
               }
               @case ('voucher') {
-                <label class="float-field">
+                <label class="field">
+                  <span>Validez por defecto (días)</span>
                   <input
                     class="input"
                     name="voucherDays"
@@ -507,9 +508,9 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     [ngModel]="draft().voucherDays"
                     (ngModelChange)="setDays('voucherDays', $event, voucherDaysMax)"
                   />
-                  <span class="float-label">Validez por defecto (días)</span>
                 </label>
-                <label class="float-field">
+                <label class="field">
+                  <span>Nota del vale</span>
                   <textarea
                     class="textarea"
                     name="voucherNote"
@@ -520,7 +521,6 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
                     [ngModel]="draft().voucherNote"
                     (ngModelChange)="patch({ voucherNote: $event })"
                   ></textarea>
-                  <span class="float-label">Nota del vale</span>
                 </label>
                 <p class="hint">
                   Cuando un cambio deja dinero a favor del cliente se imprime un vale con ese saldo;

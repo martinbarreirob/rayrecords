@@ -116,12 +116,15 @@ import {
       [sections]="sections()"
       [(active)]="active"
       [locked]="dirty()"
-      [hasFooter]="true"
+      saveLabel="Guardar"
+      [saveDisabled]="!!problem() || !dirty() || saving()"
+      [error]="error() || (dirty() && problem()) || ''"
+      (confirmed)="save()"
       (closed)="cancel()"
     >
       @switch (active()) {
         @case ('general') {
-          <form class="form" novalidate (submit)="save($event)">
+          <form class="form field-rows" novalidate (submit)="save($event)">
             <label class="field">
               <span>Nombre de la lista</span>
               <input
@@ -137,7 +140,7 @@ import {
             </label>
 
             <label class="field">
-              <span>Atajo de captura rápida (opcional)</span>
+              <span>Atajo de captura rápida</span>
               <input
                 #aliasInput
                 class="input alias"
@@ -145,7 +148,7 @@ import {
                 autocomplete="off"
                 autocapitalize="none"
                 maxlength="20"
-                placeholder="Sin espacios, p. ej. libro"
+                placeholder="Opcional: sin espacios, p. ej. libro"
                 [attr.aria-invalid]="aliasProblem() ? 'true' : null"
                 [value]="alias()"
                 (input)="alias.set(aliasInput.value)"
@@ -191,7 +194,7 @@ import {
         }
 
         @case ('columns') {
-          <div class="form">
+          <div class="form field-rows">
             @if (list().board) {
               <app-column-editor
                 mode="board"
@@ -223,7 +226,7 @@ import {
         }
 
         @case ('danger') {
-          <div class="form">
+          <div class="form field-rows">
             <section class="zone">
               <h3>Archivar la lista</h3>
               <p>
@@ -272,25 +275,6 @@ import {
           </div>
         }
       }
-
-      <div dialogFooter class="dialog-foot">
-        @if (error(); as message) {
-          <p class="alert" role="alert">{{ message }}</p>
-        }
-        <span class="spacer"></span>
-        <button type="button" class="btn" (click)="cancel()">
-          {{ dirty() ? 'Cancelar' : 'Cerrar' }}
-        </button>
-        <button
-          type="button"
-          class="btn primary save"
-          [disabled]="!!problem() || !dirty() || saving()"
-          [title]="problem() ?? ''"
-          (click)="save($event)"
-        >
-          Guardar
-        </button>
-      </div>
     </app-side-menu-dialog>
   `,
 })
@@ -450,8 +434,8 @@ export class ListSettings {
 
   // Saving
 
-  protected save(event: Event): void {
-    event.preventDefault();
+  protected save(event?: Event): void {
+    event?.preventDefault();
     if (this.problem() || !this.dirty() || this.saving()) return;
     const list = this.list();
     const name = this.name().trim();

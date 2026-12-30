@@ -1,3 +1,4 @@
+import { lossQuestion, gone, modal } from '../../../core/ui/modal.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -147,10 +148,7 @@ describe('CashPage', () => {
   type Fixture = ComponentFixture<CashPage>;
   const el = (fixture: Fixture) => fixture.nativeElement as HTMLElement;
   const text = (node: Element | null | undefined) => node?.textContent?.replace(/\s+/g, ' ').trim();
-  const dialog = (title: string) =>
-    [...document.querySelectorAll<HTMLElement>('.p-dialog')].find((node) =>
-      node.querySelector('.p-dialog-title')?.textContent?.includes(title),
-    );
+  const dialog = (title: string) => modal(title) ?? undefined;
 
   function button(root: ParentNode, label: string): HTMLButtonElement | undefined {
     return [...root.querySelectorAll<HTMLButtonElement>('button')].find((node) =>
@@ -625,6 +623,7 @@ describe('CashPage', () => {
     await fixture.whenStable();
     expect(dialog('Contar efectivo')).toBeDefined();
     await press(fixture, dialog('Contar efectivo')!, 'Cancelar');
+    await gone(fixture);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
     fixture.detectChanges();
     await fixture.whenStable();
@@ -650,6 +649,27 @@ describe('CashPage', () => {
     const today = text(el(fixture).querySelector('app-cash-today-card'));
     expect(today).toMatch(/Entradas y salidas\s*−15,00\s€/);
     expect(today).toMatch(/Debería haber en caja\s*65,00\s€/);
+    // It is saved: only an amount not added yet would be lost.
+    const cross = () => moves.querySelector<HTMLElement>('[aria-label="Cerrar"]')!.click();
+    type(fixture, moves.querySelector<HTMLInputElement>('input[name="amount"]')!, '9');
+    cross();
+    await fixture.whenStable();
+    expect(lossQuestion()).not.toBeNull();
+    lossQuestion()!.querySelector<HTMLElement>('.btn:not(.danger)')!.click();
+    type(fixture, moves.querySelector<HTMLInputElement>('input[name="amount"]')!, '');
+    cross();
+    await fixture.whenStable();
+    expect(lossQuestion()).toBeNull();
+  });
+
+  it('closes the count without asking: the page keeps it', async () => {
+    const { fixture } = setup();
+    await press(fixture, el(fixture), 'Contar efectivo');
+    count(fixture, '50 €', '1');
+    dialog('Contar efectivo')!.querySelector<HTMLElement>('[aria-label="Cerrar"]')!.click();
+    await gone(fixture);
+    expect(lossQuestion()).toBeNull();
+    expect(dialog('Contar efectivo')).toBeUndefined();
   });
 
   it('asks to count again when there were movements after the count was saved', async () => {
@@ -887,7 +907,7 @@ describe('CashPage', () => {
     expect(text(fix)).toMatch(/Al banco\s*20,00\s€/);
     type(
       fixture,
-      fix.querySelector<HTMLInputElement>('input[placeholder^="Se contó mal"]')!,
+      fix.querySelector<HTMLInputElement>('input[placeholder^="Opcional: se contó mal"]')!,
       'Un billete pegado',
     );
 

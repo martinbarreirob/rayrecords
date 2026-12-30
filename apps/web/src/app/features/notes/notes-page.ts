@@ -162,27 +162,16 @@ interface Editing {
     @if (removing(); as group) {
       <app-card-modal
         #confirm
-        class="confirm"
-        label="Borrar grupo"
         role="alertdialog"
+        short
+        [width]="440"
+        heading="Borrar grupo"
+        saveLabel="Borrar"
+        saveTone="danger"
+        (confirmed)="store.removeGroup(group); confirm.close()"
         (closed)="removing.set(null)"
       >
-        <div class="confirm-body">
-          <h2>Borrar grupo</h2>
-          <p>{{ question(group) }}</p>
-          <div class="confirm-actions">
-            <button type="button" class="btn" data-autofocus (click)="confirm.close()">
-              Cancelar
-            </button>
-            <button
-              type="button"
-              class="btn danger"
-              (click)="store.removeGroup(group); confirm.close()"
-            >
-              Borrar
-            </button>
-          </div>
-        </div>
+        <p class="muted">{{ question(group) }}</p>
       </app-card-modal>
     }
 

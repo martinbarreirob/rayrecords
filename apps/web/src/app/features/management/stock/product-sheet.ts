@@ -15,6 +15,7 @@ import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { formatCents, formatUnits } from '../../../core/format';
 import { Icon } from '../../../core/ui/icon';
+import { LossQuestion } from '../../../core/ui/loss-question';
 import { BottomSheet, type SheetState } from '../../../core/ui/bottom-sheet';
 import { NoticeService } from '../../../core/ui/notice.service';
 import { CategoryBadge } from '../../categories/category-badge';
@@ -35,7 +36,7 @@ const TAKE_STEPS = [-10, -5, -1] as const;
  */
 @Component({
   selector: 'app-product-sheet',
-  imports: [BottomSheet, ProductForm, CategoryBadge, Icon],
+  imports: [BottomSheet, ProductForm, CategoryBadge, Icon, LossQuestion],
   styles: `
     @use '../../../core/ui/surface';
 
@@ -43,6 +44,7 @@ const TAKE_STEPS = [-10, -5, -1] as const;
       display: flex;
       align-items: center;
       gap: var(--space-3);
+      margin-bottom: var(--space-3);
     }
 
     .level {
@@ -149,29 +151,20 @@ const TAKE_STEPS = [-10, -5, -1] as const;
       gap: var(--space-2);
     }
 
+    .sheet-bar + .alert {
+      flex: none;
+      margin: 0 var(--space-4) var(--space-2);
+    }
+
     .scroll {
       flex: 1 1 auto;
       min-height: 0;
-      padding: var(--space-4);
+      padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
       overflow-y: auto;
       overscroll-behavior: contain;
     }
 
-    .foot {
-      display: flex;
-      flex: none;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
-      border-top: 1px solid var(--line);
-
-      .alert {
-        flex: 1 1 100%;
-        margin: 0;
-      }
-    }
-
-    :is(.foot, .restock-actions) .btn {
+    .restock-actions .btn {
       flex: 1 1 0;
     }
   `,
@@ -180,33 +173,31 @@ const TAKE_STEPS = [-10, -5, -1] as const;
       [(state)]="state"
       [label]="row() ? 'Producto: ' + row()!.name : 'Nuevo producto'"
       [collapsible]="!!row()"
+      [guarded]="editing() && !!form()?.dirty()"
+      (refused)="asking.set(true)"
+      bare
     >
-      <span sheetHeader class="title">
-        @if (row(); as product) {
-          <app-category-badge size="xl" [look]="product.category ?? uncategorized" />
-          <span class="heading">
-            <span class="name truncate">{{ product.name }}</span>
-            <span class="sub muted truncate">
-              {{ product.categoryName }}
-              @if (product.sku) {
-                · Ref. {{ product.sku }}
-              }
-            </span>
-          </span>
-          @if (product.inactive) {
-            <span class="badge level">Inactivo</span>
-          } @else if (product.level === 'out') {
-            <span class="badge danger level">Agotado</span>
-          } @else if (product.level === 'low') {
-            <span class="badge warning level">Bajo</span>
-          }
-        } @else {
-          <span class="heading"><span class="name">Nuevo producto</span></span>
-        }
-      </span>
-
       @if (row(); as product) {
         <div sheetPeek>
+          <div class="title">
+            <app-category-badge size="xl" [look]="product.category ?? uncategorized" />
+            <div class="heading">
+              <strong class="name truncate">{{ product.name }}</strong>
+              <span class="sub muted truncate">
+                {{ product.categoryName }}
+                @if (product.sku) {
+                  · Ref. {{ product.sku }}
+                }
+              </span>
+            </div>
+            @if (product.inactive) {
+              <span class="badge level">Inactivo</span>
+            } @else if (product.level === 'out') {
+              <span class="badge danger level">Agotado</span>
+            } @else if (product.level === 'low') {
+              <span class="badge warning level">Bajo</span>
+            }
+          </div>
           @if (restocking()) {
             <form class="restock" (submit)="$event.preventDefault(); restock(product)">
               <div class="restock-now">
@@ -320,7 +311,30 @@ const TAKE_STEPS = [-10, -5, -1] as const;
         </div>
       }
 
-      <div class="scroll">
+      <header class="sheet-bar" [attr.inert]="asking() ? '' : null">
+        <button
+          type="button"
+          class="btn icon"
+          [attr.aria-label]="row() ? 'Volver' : 'Cerrar'"
+          (click)="leave()"
+        >
+          <app-icon [name]="row() ? 'chevron-left' : 'x'" />
+        </button>
+        <h2>{{ row() ? 'Editar producto' : 'Nuevo producto' }}</h2>
+        <button
+          type="submit"
+          form="sheet-product-form"
+          class="btn primary icon"
+          [attr.aria-label]="row() ? 'Guardar' : 'Añadir producto'"
+          [disabled]="form()?.saving() || !form()?.dirty()"
+        >
+          <app-icon name="check" />
+        </button>
+      </header>
+      @if (form()?.error(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+      <div class="scroll" [attr.inert]="asking() ? '' : null">
         <app-product-form
           formId="sheet-product-form"
           idPrefix="sheet-product"
@@ -328,26 +342,15 @@ const TAKE_STEPS = [-10, -5, -1] as const;
           [categories]="categories()"
           [manufacturers]="manufacturers()"
           [vatRates]="vatRates()"
-          [resetOn]="resetOn()"
+          [resetOn]="formKey()"
           (saved)="saved.emit($event)"
           (categoryCreated)="categoryCreated.emit($event)"
           (manufacturerCreated)="manufacturerCreated.emit($event)"
         />
       </div>
-      <div class="foot">
-        @if (form()?.error(); as message) {
-          <p class="alert" role="alert">{{ message }}</p>
-        }
-        <button type="button" class="btn" (click)="cancel()">Cancelar</button>
-        <button
-          type="submit"
-          form="sheet-product-form"
-          class="btn primary"
-          [disabled]="form()?.saving()"
-        >
-          {{ row() ? 'Guardar' : 'Añadir producto' }}
-        </button>
-      </div>
+      @if (asking()) {
+        <app-loss-question (discarded)="cancel()" (stayed)="asking.set(false)" />
+      }
     </app-bottom-sheet>
   `,
 })
@@ -379,6 +382,15 @@ export class ProductSheet {
   protected readonly addSteps = ADD_STEPS;
   protected readonly takeSteps = TAKE_STEPS;
   protected readonly uncategorized = UNCATEGORIZED_LOOK;
+
+  protected readonly editing = computed(() => this.state() === 'expanded');
+  /** Something written would be lost. */
+  protected readonly asking = signal(false);
+
+  /** How many times an edit was given up. */
+  private readonly given = signal(0);
+  /** The form starts over each time the sheet opens for something, and when an edit is given up. */
+  protected readonly formKey = computed(() => [this.resetOn(), this.given()]);
 
   // "Añadir stock": the view that replaces the summary, and the units as the user typed them.
   protected readonly restocking = signal(false);
@@ -458,8 +470,18 @@ export class ProductSheet {
     return parts.join(' · ');
   }
 
-  /** Back to the summary when there is one; otherwise (a new product) the sheet closes. */
+  protected leave(): void {
+    if (this.form()?.dirty()) this.asking.set(true);
+    else this.cancel();
+  }
+
+  /**
+   * Back to the summary when there is one; otherwise (a new product) the sheet closes. The next edit
+   * does not start with what was given up here.
+   */
   protected cancel(): void {
+    this.asking.set(false);
+    this.given.update((times) => times + 1);
     this.state.set(this.row() ? 'peek' : 'closed');
   }
 }

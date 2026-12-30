@@ -10,7 +10,7 @@ import {
   type CurrentCash,
   type Ticket,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { centsToField, eurosToCents, formatCents } from '../../../core/format';
 import { Icon } from '../../../core/ui/icon';
 import { NumericInput } from '../../../core/ui/numeric-input';
@@ -41,7 +41,7 @@ export interface CashCloseChoice {
 @Component({
   selector: 'app-cash-close-dialog',
   imports: [
-    DialogModule,
+    CardModal,
     FormsModule,
     Icon,
     NumericInput,
@@ -51,14 +51,18 @@ export interface CashCloseChoice {
   ],
   styleUrl: './cash-dialogs.scss',
   template: `
-    <p-dialog
-      [header]="reopened() ? 'Volver a cerrar el cierre n.º ' + reopened() : 'Cerrar caja'"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(520px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      [heading]="reopened() ? 'Volver a cerrar el cierre n.º ' + reopened() : 'Cerrar caja'"
+      [open]="open()"
+      [width]="520"
+      [saveLabel]="
+        busy() ? 'Cerrando…' : reopened() ? 'Volver a cerrar e imprimir' : 'Cerrar e imprimir'
+      "
+      [saveDisabled]="!canClose()"
+      saveWide
+      saveIcon="lock"
+      (confirmed)="confirm()"
+      (closed)="closed.emit()"
     >
       @if (cash(); as c) {
         <div class="close-body">
@@ -204,7 +208,7 @@ export interface CashCloseChoice {
                 @if (figures().noteNeeded) {
                   Motivo del descuadre (obligatorio por encima de {{ money(threshold) }})
                 } @else {
-                  Nota (opcional)
+                  Nota
                 }
               </span>
               <textarea
@@ -227,17 +231,7 @@ export interface CashCloseChoice {
           }
         </div>
       }
-
-      <ng-template #footer>
-        <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-        <button type="button" class="btn primary" [disabled]="!canClose()" (click)="confirm()">
-          <app-icon name="lock" />
-          {{
-            busy() ? 'Cerrando…' : reopened() ? 'Volver a cerrar e imprimir' : 'Cerrar e imprimir'
-          }}
-        </button>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class CashCloseDialog {

@@ -1,17 +1,15 @@
 import { Component, input, model, output } from '@angular/core';
-import { DialogModule } from 'primeng/dialog';
 import { SideMenu, type SideMenuSection } from './side-menu';
+import { CardModal } from './card-modal';
 
 /**
  * A dialog with a menu on the left and the selected section on the right. The host projects the
- * section itself (`@switch` on `active`) and, optionally, the footer with `[dialogFooter]` (a
- * single element that lays itself out).
- * On a phone it fills the screen and the menu becomes a strip of tabs above the section.
- * While `locked` the dialog does not close with a click outside or Escape.
+ * section itself (`@switch` on `active`) and says what saves it. On a phone it is a sheet and the menu
+ * becomes a strip of tabs above the section. While `locked` (unsaved changes) it asks before closing.
  */
 @Component({
   selector: 'app-side-menu-dialog',
-  imports: [DialogModule, SideMenu],
+  imports: [CardModal, SideMenu],
   styles: `
     @use './breakpoints' as bp;
 
@@ -49,25 +47,20 @@ import { SideMenu, type SideMenuSection } from './side-menu';
         padding-left: 0;
         border-left: 0;
       }
-
-      :host ::ng-deep .side-menu-dialog .input,
-      :host ::ng-deep .side-menu-dialog .btn {
-        font-size: max(16px, var(--text-base));
-      }
     }
   `,
   template: `
-    <p-dialog
-      [header]="header()"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [closeOnEscape]="!locked()"
-      [dismissableMask]="!locked()"
-      [style]="{ width: 'min(760px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      styleClass="side-menu-dialog fill-phone"
+    <app-card-modal
+      [heading]="header()"
+      [open]="open()"
+      [width]="760"
+      [guarded]="locked()"
+      [error]="error()"
+      [saveLabel]="saveLabel()"
+      [saveDisabled]="saveDisabled()"
+      [cancelLabel]="locked() ? 'Cancelar' : 'Cerrar'"
+      (confirmed)="confirmed.emit()"
+      (closed)="closed.emit()"
     >
       <div class="split">
         <app-side-menu aria-label="Secciones" [sections]="sections()" [(active)]="active" />
@@ -75,13 +68,7 @@ import { SideMenu, type SideMenuSection } from './side-menu';
           <ng-content />
         </div>
       </div>
-
-      @if (hasFooter()) {
-        <ng-template #footer>
-          <ng-content select="[dialogFooter]" />
-        </ng-template>
-      }
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class SideMenuDialog<Id extends string = string> {
@@ -92,8 +79,11 @@ export class SideMenuDialog<Id extends string = string> {
   readonly active = model.required<Id>();
   /** No closing by a click outside or Escape (unsaved changes). */
   readonly locked = input(false);
-  /** The host projects a `[dialogFooter]`. */
-  readonly hasFooter = input(false);
+  /** The button that saves, as in `app-card-modal`. */
+  readonly saveLabel = input('');
+  readonly saveDisabled = input(false);
+  readonly error = input('');
+  readonly confirmed = output<void>();
 
   /** The dialog asked to close (the X, Escape or a click outside). */
   readonly closed = output<void>();

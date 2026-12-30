@@ -102,16 +102,6 @@
   margin-bottom: var(--space-4);
 }
 
-/* The footer of the count: «Poner a cero» on the left, away from the two that close it. */
-.zero {
-  margin-right: auto;
-
-  /* The three do not fit in a phone: it takes a row of its own over them. */
-  @include bp.below(tablet) {
-    flex: 1 1 100%;
-  }
-}
-
 /* Cerrar caja */
 .close-body {
   display: grid;

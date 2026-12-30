@@ -89,8 +89,6 @@ describe('UserPage services (tester)', () => {
       .filter((input) => input.checked)
       .map((input) => input.id.replace('user-service-', ''));
 
-  afterEach(() => document.querySelectorAll('.p-dialog-mask').forEach((node) => node.remove()));
-
   it('a refused save without services marks the cards and points them to the message', async () => {
     const { fixture, api } = await setup(detail({ sections: sectionsOf('restaurant') }));
     click(fixture, '#user-service-restaurant');

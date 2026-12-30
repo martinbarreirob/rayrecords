@@ -17,7 +17,7 @@ import {
   type Ticket,
   type Voucher,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { BusinessStore } from '../../../core/business/business.store';
@@ -40,7 +40,7 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
  */
 @Component({
   selector: 'app-redeem-dialog',
-  imports: [DialogModule, FormsModule],
+  imports: [CardModal, FormsModule],
   styles: `
     @use '../tickets/dialogs';
 
@@ -82,15 +82,16 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
     }
   `,
   template: `
-    <p-dialog
-      header="Canjear ticket o vale"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      (onShow)="focusCode()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(520px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      heading="Canjear ticket o vale"
+      [open]="open()"
+      [width]="520"
+      (shown)="focusCode()"
+      [saveLabel]="loadLabel()"
+      [saveDisabled]="!usable()"
+      saveWide
+      (confirmed)="load()"
+      (closed)="closed.emit()"
     >
       <p class="hint">
         Número de ticket, código del ticket regalo (RG-XXXXXX) o del vale (VL-XXXXXX), completo.
@@ -230,16 +231,7 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
           }
         }
       }
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button type="button" class="btn primary" [disabled]="!usable()" (click)="load()">
-            {{ loadLabel() }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class RedeemDialog {

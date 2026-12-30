@@ -10,6 +10,7 @@ import {
 } from '@rayrecords/shared';
 import { NEVER, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { modal } from '../../../core/ui/modal.testing';
 import { ApiClient, type TicketsQuery } from '../../../core/api/api-client';
 import { signIn } from '../../../core/auth/sign-in.testing';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
@@ -400,7 +401,7 @@ describe('TicketsPage', () => {
         target.dispatchEvent(
           new PointerEvent(type, { bubbles: true, isPrimary: true, clientY: y, button: 0 }),
         );
-      press(el(fixture).querySelector('.layout .head')!, 'pointerdown', 0);
+      press(el(fixture).querySelector('.layout .toggle')!, 'pointerdown', 0);
       press(window, 'pointermove', 200);
       press(window, 'pointerup', 200);
       fixture.detectChanges();
@@ -931,7 +932,7 @@ describe('TicketsPage', () => {
     code.form!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(lookUp).toHaveBeenCalledWith('VL-7Q3K2M');
-    const dialog = document.querySelector('.p-dialog')!;
+    const dialog = modal()!;
     expect(dialog.textContent).toMatch(/Devuelve 3,00\s€ en efectivo al cliente/);
 
     [...dialog.querySelectorAll<HTMLButtonElement>('.btn.primary')]

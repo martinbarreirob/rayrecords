@@ -93,7 +93,7 @@ import { TicketPrinter } from '../../../core/print/ticket-printer';
 import { BusinessStore } from '../../../core/business/business.store';
 import { NoticeService } from '../../../core/ui/notice.service';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../../core/ui/confirm-dialog';
 import { Router, RouterLink } from '@angular/router';
 import { question } from '../../../core/ui/confirmations';
 
@@ -1004,7 +1004,7 @@ import { question } from '../../../core/ui/confirmations';
       }
     }
     @defer (on idle) {
-      <p-confirmdialog />
+      <app-confirm-dialog />
     }
   `,
 })

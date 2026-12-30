@@ -75,7 +75,7 @@ import { prefersNativePickers } from './native-pickers';
   `,
   styleUrl: './date-field.scss',
   encapsulation: ViewEncapsulation.None,
-  host: { class: 'rr-date-field' },
+  host: { class: 'is-pick rr-date-field' },
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => DateField), multi: true },
   ],

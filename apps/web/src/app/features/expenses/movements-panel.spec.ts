@@ -11,6 +11,7 @@ import {
 } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { modal } from '../../core/ui/modal.testing';
 import { ApiClient } from '../../core/api/api-client';
 import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 import { MovementsPanel } from './movements-panel';
@@ -353,7 +354,7 @@ describe('MovementsPanel', () => {
     row.querySelector<HTMLButtonElement>('td.c-edit button')!.click();
     await settle(fixture);
 
-    const dialog = [...document.querySelectorAll<HTMLElement>('.movement-dialog')].at(-1)!;
+    const dialog = modal()!;
     expect(text(dialog)).toContain('CINES CALLAO');
     expect(text(dialog)).toContain('Cuenta de prueba');
     expect(api.setCategory).not.toHaveBeenCalled();

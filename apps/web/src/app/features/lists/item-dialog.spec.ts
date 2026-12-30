@@ -1,3 +1,4 @@
+import { modal } from '../../core/ui/modal.testing';
 import { TestBed } from '@angular/core/testing';
 import type { CreateItem, Item, List } from '@rayrecords/shared';
 import { of } from 'rxjs';
@@ -44,8 +45,8 @@ describe('ItemDialog creating', () => {
     fixture.detectChanges();
 
     const body = document.body;
-    expect(body.querySelector('.p-dialog-title')!.textContent).toContain('Nuevo elemento');
-    expect(body.querySelector('.dialog-foot .btn.danger')).toBeNull();
+    expect(modal()!.textContent).toContain('Nuevo elemento');
+    expect(body.querySelector('footer .btn.danger')).toBeNull();
     const title = body.querySelector<HTMLInputElement>('form input.input')!;
     title.value = 'Reserva online';
     title.dispatchEvent(new Event('input'));

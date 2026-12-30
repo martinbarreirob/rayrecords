@@ -15,7 +15,7 @@ import {
   manufacturerInitials,
   type Manufacturer,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { ColorPairs } from '../../../core/ui/color-pairs';
@@ -42,7 +42,7 @@ import {
  */
 @Component({
   selector: 'app-manufacturer-dialog',
-  imports: [DialogModule, FormsModule, ColorPairs, SupplierAvatar],
+  imports: [CardModal, FormsModule, ColorPairs, SupplierAvatar],
   styles: `
     .grid {
       display: grid;
@@ -90,20 +90,20 @@ import {
     }
   `,
   template: `
-    <p-dialog
-      [header]="manufacturer() ? 'Editar proveedor' : 'Nuevo proveedor'"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      (onShow)="focusName()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="!dirty()"
-      [style]="{ width: 'min(560px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      [appendTo]="appendTo()"
-      styleClass="manufacturer-dialog fill-phone"
+    <app-card-modal
+      [heading]="manufacturer() ? 'Editar proveedor' : 'Nuevo proveedor'"
+      [open]="open()"
+      [width]="560"
+      [guarded]="dirty()"
+      detached
+      (shown)="focusName()"
+      [error]="error()"
+      [saveLabel]="manufacturer() ? 'Guardar' : 'Añadir proveedor'"
+      [saveForm]="formId"
+      [saveDisabled]="saving()"
+      (closed)="closed.emit()"
     >
-      <form [id]="formId" class="grid" novalidate (submit)="save($event)">
+      <form [id]="formId" class="grid field-rows" novalidate (submit)="save($event)">
         <div class="identity wide">
           <app-supplier-avatar
             size="lg"
@@ -228,19 +228,7 @@ import {
           ></textarea>
         </label>
       </form>
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (error(); as message) {
-            <p class="alert" role="alert">{{ message }}</p>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button type="submit" class="btn primary" [attr.form]="formId" [disabled]="saving()">
-            {{ manufacturer() ? 'Guardar' : 'Añadir proveedor' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class ManufacturerDialog {

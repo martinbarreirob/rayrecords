@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import type { Observable } from 'rxjs';
 import {
   DEFAULT_TIME_ZONE,
@@ -78,7 +78,7 @@ const NARROW_QUERY = '(max-width: 767px)';
     EventDialog,
     ItemDialog,
     RowMenu,
-    ConfirmDialogModule,
+    ConfirmDialog,
   ],
   providers: [ConfirmationService],
   hostDirectives: [FitViewport],
@@ -408,7 +408,7 @@ const NARROW_QUERY = '(max-width: 767px)';
       />
     }
 
-    <p-confirmdialog />
+    <app-confirm-dialog />
 
     <app-event-dialog
       [open]="dialogOpen()"

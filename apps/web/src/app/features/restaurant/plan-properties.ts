@@ -131,7 +131,7 @@ export function parseNumber(value: string, fallback: number): number {
     @let plan = store.plan();
     @if (plan) {
       @if (section() === 'room') {
-        <div class="grid">
+        <div class="grid field-rows">
           <div class="field wide">
             <label for="r-name">Nombre del plano</label>
             <input
@@ -241,7 +241,7 @@ export function parseNumber(value: string, fallback: number): number {
               </button>
             }
           </div>
-          <div class="grid">
+          <div class="grid field-rows">
             <div class="field">
               <label for="p-label">Etiqueta</label>
               <input
@@ -291,7 +291,7 @@ export function parseNumber(value: string, fallback: number): number {
           </button>
           @if (more()) {
             <div id="p-more" class="more">
-              <div class="grid">
+              <div class="grid field-rows">
                 <div class="field">
                   <label for="p-width">{{ t.shape === 'round' ? 'Diámetro' : 'Ancho' }} (m)</label>
                   <input
@@ -413,7 +413,7 @@ export function parseNumber(value: string, fallback: number): number {
             </div>
           }
         } @else if (obstacle(); as o) {
-          <div class="grid">
+          <div class="grid field-rows">
             <div class="field wide">
               <label id="o-kind">Tipo</label>
               <p-select
@@ -494,7 +494,7 @@ export function parseNumber(value: string, fallback: number): number {
             </div>
           </div>
         } @else if (zone(); as z) {
-          <div class="grid">
+          <div class="grid field-rows">
             <div class="field wide">
               <label for="z-name">Nombre</label>
               <input

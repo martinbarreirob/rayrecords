@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Manufacturer, Product, ProductSales, StockCategory } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../../core/ui/confirm-dialog';
 import { Select } from 'primeng/select';
 import { forkJoin } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
@@ -330,7 +330,7 @@ import { dangerQuestion } from '../../../core/ui/confirmations';
     }
     @defer (on idle) {
       <app-row-menu #menu />
-      <p-confirmdialog />
+      <app-confirm-dialog />
     }
   `,
 })

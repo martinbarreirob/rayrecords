@@ -1,4 +1,5 @@
 import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { CardModal } from '../../../core/ui/card-modal';
 import { FormsModule } from '@angular/forms';
 import {
   MAX_VOID_NOTE_LENGTH,
@@ -11,7 +12,6 @@ import {
   type VoidReason,
   type VoidTicket,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 
 /**
  * Confirms that a ticket is voided: it shows the ticket's number and asks for it to be typed again,
@@ -21,7 +21,7 @@ import { DialogModule } from 'primeng/dialog';
  */
 @Component({
   selector: 'app-ticket-void-dialog',
-  imports: [DialogModule, FormsModule],
+  imports: [CardModal, FormsModule],
   styles: `
     @use './dialogs';
 
@@ -77,15 +77,18 @@ import { DialogModule } from 'primeng/dialog';
     }
   `,
   template: `
-    <p-dialog
-      header="Anular ticket"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(440px, 94vw)' }"
+    <app-card-modal
+      heading="Anular ticket"
+      [open]="open()"
+      [width]="440"
+      [error]="error()"
+      [saveLabel]="saving() ? 'Anulando…' : 'Anular ticket'"
+      saveForm="ticket-void-form"
+      [saveDisabled]="!ready() || saving()"
+      saveTone="danger"
+      (closed)="closed.emit()"
     >
-      <form id="ticket-void-form" novalidate (submit)="submit($event)">
+      <form class="field-rows" id="ticket-void-form" novalidate (submit)="submit($event)">
         <div class="code">
           <span class="muted">{{ series() ? 'Factura rectificativa' : 'Ticket n.º' }}</span>
           <strong>{{ label() }}</strong>
@@ -157,24 +160,7 @@ import { DialogModule } from 'primeng/dialog';
           />
         </label>
       </form>
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (error(); as text) {
-            <p class="alert" role="alert">{{ text }}</p>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="submit"
-            form="ticket-void-form"
-            class="btn danger"
-            [disabled]="!ready() || saving()"
-          >
-            {{ saving() ? 'Anulando…' : 'Anular ticket' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class TicketVoidDialog {

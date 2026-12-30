@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 /**
@@ -32,19 +32,6 @@ import { RouterLink } from '@angular/router';
       flex-wrap: wrap;
       align-items: baseline;
       gap: 0 var(--space-3);
-    }
-
-    .title-link {
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-
-      &:hover {
-        color: var(--accent-text);
-      }
     }
 
     .page-eyebrow {
@@ -164,13 +151,7 @@ import { RouterLink } from '@angular/router';
           >
         }
         <h1>
-          @if (titleLink()) {
-            <button type="button" class="title-link" (click)="titlePressed.emit()">
-              {{ title() }}
-            </button>
-          } @else {
-            {{ title() }}
-          }
+          {{ title() }}
         </h1>
         @if (eyebrow()) {
           <span class="page-eyebrow" aria-live="polite">{{ eyebrow() }}</span>
@@ -191,9 +172,6 @@ export class PageHeader {
    */
   readonly crumb = input('');
   readonly crumbLink = input('');
-  /** Renders the title as a button that emits `titlePressed` (a way back to the section). */
-  readonly titleLink = input(false);
-  readonly titlePressed = output<void>();
   /** On a phone, lets the screen lay its actions out over several rows (see the calendar). */
   readonly split = input(false);
   /** On a phone, the actions take the full row width (a child with flex: 1 then fills what is left). */

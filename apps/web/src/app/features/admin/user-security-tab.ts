@@ -11,7 +11,6 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import type { AdminUserDetail, PasswordLink } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import type { Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -23,6 +22,7 @@ import { CopyField } from './copy-field';
 import { Pending } from './pending';
 import { TempPasswordField, temporaryPasswordOk } from './temp-password-field';
 import { deleteBlockedReason, generatePassword } from './users-logic';
+import { CardModal } from '../../core/ui/card-modal';
 
 /** The reason the own account is handled from «Mi cuenta» and not from here. */
 export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
@@ -34,11 +34,9 @@ export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
  */
 @Component({
   selector: 'app-user-security-tab',
-  imports: [FormsModule, DialogModule, Icon, CopyField, TempPasswordField],
+  imports: [FormsModule, CardModal, Icon, CopyField, TempPasswordField],
   styleUrl: './user-tab.scss',
   styles: `
-    @use '../../core/ui/breakpoints' as bp;
-
     /* A pending «forgot password» request, with the action that resolves it. */
     .reset-request {
       display: flex;
@@ -57,19 +55,6 @@ export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
-    }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: var(--space-2);
-    }
-
-    @include bp.below(tablet) {
-      .foot .btn {
-        flex: 1 1 auto;
-      }
     }
   `,
   template: `
@@ -244,16 +229,16 @@ export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
       </div>
     </div>
 
-    <p-dialog
-      header="Eliminar usuario"
-      [visible]="deleteOpen()"
-      (visibleChange)="$event || closeDelete()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(480px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      appendTo="body"
-      styleClass="delete-user-dialog"
+    <app-card-modal
+      heading="Eliminar usuario"
+      [open]="deleteOpen()"
+      [width]="480"
+      detached
+      saveLabel="Eliminar definitivamente"
+      saveForm="delete-user-form"
+      [saveDisabled]="removal.busy() || !confirmMatches()"
+      saveTone="danger"
+      (closed)="closeDelete()"
     >
       <form id="delete-user-form" class="confirm-form" novalidate (submit)="remove($event)">
         <p>Se borrarán la cuenta de «{{ name() }}» y todos sus datos. No se puede deshacer.</p>
@@ -277,20 +262,7 @@ export const OWN_ACCOUNT = 'Es tu propia cuenta: hazlo desde «Mi cuenta».';
           <p class="alert" role="alert">{{ message }}</p>
         }
       </form>
-      <ng-template #footer>
-        <div class="foot">
-          <button type="button" class="btn" (click)="closeDelete()">Cancelar</button>
-          <button
-            type="submit"
-            form="delete-user-form"
-            class="btn danger confirm-delete"
-            [disabled]="removal.busy() || !confirmMatches()"
-          >
-            Eliminar definitivamente
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class UserSecurityTab {

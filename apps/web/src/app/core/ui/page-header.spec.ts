@@ -48,21 +48,4 @@ describe('PageHeader and AddButton phone layout', () => {
     expect(paths()).not.toContain('M12 5l0 14');
     expect(root.classList.contains('with-icon')).toBe(true);
   });
-
-  it('renders the title as plain text unless titleLink is set, and then emits titlePressed', () => {
-    const fixture = TestBed.createComponent(PageHeader);
-    fixture.componentRef.setInput('title', 'Listas');
-    fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('h1 button')).toBeNull();
-
-    let pressed = 0;
-    fixture.componentInstance.titlePressed.subscribe(() => pressed++);
-    fixture.componentRef.setInput('titleLink', true);
-    fixture.detectChanges();
-    const button = root.querySelector<HTMLButtonElement>('h1 button')!;
-    expect(button.textContent?.trim()).toBe('Listas');
-    button.click();
-    expect(pressed).toBe(1);
-  });
 });

@@ -9,8 +9,8 @@ import {
   type CashMovementReason,
   type CashMovementType,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
+import { CardModal } from '../../../core/ui/card-modal';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { eurosToCents, formatCents, formatSignedCents } from '../../../core/format';
@@ -26,17 +26,19 @@ import { closeTime } from './cash-logic';
  */
 @Component({
   selector: 'app-cash-movements-dialog',
-  imports: [DialogModule, FormsModule, SelectModule, Icon, NumericInput],
+  imports: [CardModal, FormsModule, SelectModule, Icon, NumericInput],
   styleUrl: './cash-dialogs.scss',
   template: `
-    <p-dialog
-      header="Entradas y salidas"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(620px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      heading="Entradas y salidas"
+      [open]="open()"
+      [width]="620"
+      [guarded]="!!amountText().trim()"
+      saveLabel="Hecho"
+      cancelLabel=""
+      saveWide
+      (confirmed)="closed.emit()"
+      (closed)="closed.emit()"
     >
       @if (movements().length) {
         <ul class="moves" aria-label="Movimientos desde el último cierre">
@@ -70,7 +72,7 @@ import { closeTime } from './cash-logic';
         <p class="empty none">Ningún movimiento desde el último cierre.</p>
       }
 
-      <form class="add" (submit)="$event.preventDefault(); add()">
+      <form class="add field-rows" (submit)="$event.preventDefault(); add()">
         <div class="segmented" role="group" aria-label="Tipo de movimiento">
           @for (option of types; track option) {
             <button
@@ -118,11 +120,7 @@ import { closeTime } from './cash-logic';
           Cada movimiento cambia el efectivo que debería haber en caja y sale en el Z.
         </p>
       </form>
-
-      <ng-template #footer>
-        <button type="button" class="btn primary" (click)="closed.emit()">Hecho</button>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class CashMovementsDialog {

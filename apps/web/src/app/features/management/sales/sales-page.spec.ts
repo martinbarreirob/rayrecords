@@ -1,3 +1,4 @@
+import { gone, modal } from '../../../core/ui/modal.testing';
 import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import {
@@ -218,12 +219,17 @@ describe('SalesPage', () => {
     const { fixture } = await setup();
     expect(button(el(fixture), 'Categoría siguiente')).toBeUndefined();
 
-    // jsdom has no layout: say by hand that the strip needs more than the bar has.
+    // jsdom has no layout: say by hand where the last category ends and how wide the bar is.
     const strip = el(fixture).querySelector<HTMLElement>('.cat-strip')!;
-    Object.defineProperty(strip, 'scrollWidth', { value: 900, configurable: true });
+    const measure = (needed: number) => {
+      const last = strip.lastElementChild!;
+      Object.defineProperty(last, 'offsetLeft', { value: needed - 100, configurable: true });
+      Object.defineProperty(last, 'offsetWidth', { value: 100, configurable: true });
+      window.dispatchEvent(new Event('resize'));
+      fixture.detectChanges();
+    };
     Object.defineProperty(strip.parentElement!, 'clientWidth', { value: 600, configurable: true });
-    window.dispatchEvent(new Event('resize'));
-    fixture.detectChanges();
+    measure(900);
 
     // Both arrows are always on: they loop around the categories.
     button(el(fixture), 'Categoría siguiente').click();
@@ -243,10 +249,12 @@ describe('SalesPage', () => {
       'Todas',
     );
 
-    Object.defineProperty(strip, 'scrollWidth', { value: 500, configurable: true });
-    window.dispatchEvent(new Event('resize'));
-    fixture.detectChanges();
-    expect(button(el(fixture), 'Categoría anterior')).toBeUndefined();
+    // They fit: no arrows, however wide the strip is with its padding, and however often it is measured.
+    Object.defineProperty(strip, 'scrollWidth', { value: 606, configurable: true });
+    for (let time = 0; time < 2; time++) {
+      measure(500);
+      expect(button(el(fixture), 'Categoría anterior')).toBeUndefined();
+    }
   });
 
   it('lays a card out as name, stock, then price and the add button', async () => {
@@ -810,7 +818,7 @@ describe('SalesPage', () => {
 
       button(el(fixture), 'Devolver 0,50').click();
       fixture.detectChanges();
-      expect(document.querySelector('.p-dialog')?.textContent).toContain('A devolver');
+      expect(modal()?.textContent).toContain('A devolver');
       // A refund has no change to work out.
       expect(document.querySelector('.change-switch')).toBeNull();
       method('Tarjeta').click();
@@ -870,7 +878,7 @@ describe('SalesPage', () => {
       expect(el(fixture).querySelector('.line-price input')).not.toBeNull();
       button(el(fixture), 'Cobrar 3,50').click();
       fixture.detectChanges();
-      expect(document.querySelector('.p-dialog')?.textContent).toContain('A cobrar');
+      expect(modal()?.textContent).toContain('A cobrar');
       method('Efectivo').click();
       fixture.detectChanges();
       expect(api.createTicket).toHaveBeenCalledWith({
@@ -1097,6 +1105,7 @@ describe('SalesPage', () => {
       expect(createCompensationVoucher).toHaveBeenCalledWith({ amountCents: 1250 });
       expect(printer.printVoucher).toHaveBeenCalledWith(voucher);
       expect(printer.print).not.toHaveBeenCalled();
+      await gone(fixture);
       expect(document.querySelector('#compensation-voucher-form')).toBeNull();
       const notice = el(fixture).querySelector('.toast')!;
       expect(notice.textContent?.replace(/\s+/g, ' ')).toContain(
@@ -1113,7 +1122,7 @@ describe('SalesPage', () => {
 
       expect(printer.printVoucher).not.toHaveBeenCalled();
       expect(document.querySelector('#compensation-voucher-form')).not.toBeNull();
-      expect(document.querySelector('.p-dialog [role="alert"]')).not.toBeNull();
+      expect(modal()!.querySelector('[role="alert"]')).not.toBeNull();
       expect(el(fixture).querySelector('.toast')).toBeNull();
     });
   });

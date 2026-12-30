@@ -114,8 +114,8 @@ function goHint(user: NavUser | null): string {
 /**
  * Body of the command palette (Ctrl+K): search lists, cards, notes and expenses, run commands and,
  * with "/" first, write a note or task with a preview of where it will go (the former quick capture
- * bar). Downloaded the first time the palette opens (see `CommandPalette`). It uses its own CSS and
- * not `p-dialog`, to match the design (A5).
+ * bar). Downloaded the first time the palette opens (see `CommandPalette`). It uses its own CSS
+ * and not the frame of the modals: it opens at the top, over anything, to be typed in.
  */
 @Component({
   selector: 'app-palette-dialog',

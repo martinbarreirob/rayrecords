@@ -15,7 +15,6 @@ import {
   type CategoryIcon,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { DialogModule } from 'primeng/dialog';
 import type { Observable } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/errors';
 import { ColorPairs } from '../../core/ui/color-pairs';
@@ -27,6 +26,8 @@ import { NoticeService } from '../../core/ui/notice.service';
 import { CategoryBadge } from './category-badge';
 import { ICON_LABELS, searchIcons } from './category-icons';
 import { dangerQuestion } from '../../core/ui/confirmations';
+import { injectIsPhone } from '../../core/ui/viewport';
+import { CardModal } from '../../core/ui/card-modal';
 
 /** A category as the manager needs it, whatever it belongs to (stock or expenses). */
 export interface ManagedCategory {
@@ -90,36 +91,40 @@ const NAME_ID = 'category-name';
  */
 @Component({
   selector: 'app-categories-dialog',
-  imports: [DialogModule, CategoryBadge, ColorPairs, Icon, ScrollFade],
+  imports: [CardModal, CategoryBadge, ColorPairs, Icon, ScrollFade],
   styleUrl: './categories-dialog.scss',
   template: `
-    <p-dialog
-      [header]="createOnly() ? 'Nueva categoría' : 'Categorías'"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="!creating()"
-      [style]="{ width: createOnly() ? 'min(460px, 94vw)' : 'min(760px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      [appendTo]="appendTo()"
-      [styleClass]="'categories-dialog fill-phone' + (createOnly() ? '' : ' two-columns')"
+    <app-card-modal
+      class="categories-dialog"
+      [class.two-columns]="!createOnly()"
+      [heading]="heading()"
+      [label]="createOnly() ? 'Nueva categoría' : 'Categorías'"
+      [open]="open()"
+      [width]="createOnly() ? 460 : 760"
+      [detached]="appendTo() === 'body'"
+      [guarded]="creating() && !!draft().name.trim()"
+      [error]="error()"
+      [back]="stepped()"
+      (backed)="toList()"
+      [saveLabel]="creating() && (createOnly() || stepped()) ? 'Crear categoría' : ''"
+      saveForm="category-form"
+      [saveDisabled]="busy() || !draft().name.trim()"
+      (closed)="closed.emit()"
     >
-      @if (error(); as message) {
-        <p class="alert" role="alert">{{ message }}</p>
-      }
-
       <div class="split" [class.single]="createOnly()">
-        <div class="side" [hidden]="createOnly()">
+        <div class="side" [hidden]="createOnly() || stepped()">
           @if (categories().length) {
             <ul class="list">
               @for (category of categories(); track category.id) {
-                <li [attr.data-id]="category.id" [class.selected]="isSelected(category.id)">
+                <li
+                  [attr.data-id]="category.id"
+                  [class.selected]="!phone() && isSelected(category.id)"
+                >
                   <button
                     type="button"
                     class="pick"
                     [attr.aria-pressed]="isSelected(category.id)"
-                    (click)="select(category)"
+                    (click)="select(category); step()"
                   >
                     <app-category-badge [look]="shown(category)" size="md" />
                     <span class="who">
@@ -133,7 +138,7 @@ const NAME_ID = 'category-name';
                       class="btn ghost icon sm"
                       [attr.aria-label]="'Renombrar la categoría ' + category.name"
                       title="Renombrar"
-                      (click)="rename(category)"
+                      (click)="rename(category); step()"
                     >
                       <app-icon name="pencil" />
                     </button>
@@ -155,15 +160,15 @@ const NAME_ID = 'category-name';
             type="button"
             class="new"
             [attr.aria-pressed]="creating()"
-            (click)="startCreate()"
+            (click)="startCreate(); step()"
           >
             <span class="new-mark"><app-icon name="plus" /></span>
             Nueva categoría
           </button>
         </div>
 
-        @if (editing()) {
-          <form class="editor" novalidate (submit)="submit($event)">
+        @if (editing() && (!phone() || createOnly() || stepped())) {
+          <form id="category-form" class="editor" novalidate (submit)="submit($event)">
             <div class="preview">
               <app-category-badge [look]="draft()" size="lg" />
               <div class="name-field">
@@ -232,30 +237,32 @@ const NAME_ID = 'category-name';
               </div>
             </fieldset>
 
-            <div class="dialog-foot">
-              @if (creating()) {
-                @if (createOnly() || categories().length) {
-                  <button type="button" class="btn" [disabled]="busy()" (click)="cancelCreate()">
-                    Cancelar
+            @if (!createOnly() && !(stepped() && creating())) {
+              <div class="dialog-foot">
+                @if (creating()) {
+                  @if (categories().length) {
+                    <button type="button" class="btn" [disabled]="busy()" (click)="cancelCreate()">
+                      Cancelar
+                    </button>
+                  }
+                  <button
+                    type="submit"
+                    class="btn primary"
+                    [disabled]="busy() || !draft().name.trim()"
+                  >
+                    Crear categoría
                   </button>
+                } @else {
+                  <span class="hint" aria-live="polite">
+                    {{ busy() ? 'Guardando…' : 'Los cambios se guardan solos.' }}
+                  </span>
                 }
-                <button
-                  type="submit"
-                  class="btn primary"
-                  [disabled]="busy() || !draft().name.trim()"
-                >
-                  Crear categoría
-                </button>
-              } @else {
-                <span class="hint" aria-live="polite">
-                  {{ busy() ? 'Guardando…' : 'Los cambios se guardan solos.' }}
-                </span>
-              }
-            </div>
+              </div>
+            }
           </form>
         }
       </div>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class CategoriesDialog {
@@ -283,6 +290,17 @@ export class CategoriesDialog {
 
   protected readonly labels = ICON_LABELS;
   protected readonly nameId = NAME_ID;
+
+  protected readonly phone = injectIsPhone();
+  /** On a phone, the list and the editor are two steps of the same sheet: it is in the second. */
+  private readonly inEditor = signal(false);
+  protected readonly stepped = computed(
+    () => this.phone() && this.inEditor() && !this.createOnly(),
+  );
+  protected readonly heading = computed(() => {
+    if (this.createOnly() || (this.stepped() && this.creating())) return 'Nueva categoría';
+    return this.stepped() ? 'Editar categoría' : 'Categorías';
+  });
 
   /** The category in the editor, or `null` while creating one (or with nothing to edit). */
   private readonly selectedId = signal<string | null>(null);
@@ -324,6 +342,7 @@ export class CategoriesDialog {
       untracked(() => {
         this.error.set('');
         this.query.set('');
+        this.inEditor.set(this.focusId() !== null);
         const first = this.createOnly()
           ? undefined
           : (this.categories().find(({ id }) => id === this.focusId()) ?? this.categories()[0]);
@@ -378,6 +397,16 @@ export class CategoriesDialog {
     this.draft.set(NEW_DRAFT);
     this.customOpen.set(false);
     if (!prefersNativePickers()) this.focusName(false);
+  }
+
+  protected step(): void {
+    this.inEditor.set(true);
+  }
+
+  protected toList(): void {
+    if (this.creating()) this.cancelCreate();
+    this.error.set('');
+    this.inEditor.set(false);
   }
 
   protected cancelCreate(): void {
@@ -461,6 +490,7 @@ export class CategoriesDialog {
         next: (created) => {
           this.busy.set(false);
           this.edit(created);
+          this.inEditor.set(false);
           this.notices.done(`Categoría «${created.name}» creada.`);
           this.changed.emit();
         },

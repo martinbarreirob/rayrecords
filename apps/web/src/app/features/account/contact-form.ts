@@ -9,6 +9,7 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
  */
 @Component({
   selector: 'app-contact-form',
+  host: { class: 'field-rows' },
   imports: [FormsModule],
   styles: `
     @use '../../core/ui/breakpoints' as bp;
@@ -32,7 +33,8 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
     }
   `,
   template: `
-    <label class="float-field wide">
+    <label class="field wide">
+      <span>Nombre visible</span>
       <input
         class="input"
         [id]="idPrefix() + '-displayName'"
@@ -46,9 +48,9 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
         [ngModel]="draft().displayName"
         (ngModelChange)="patch('displayName', $event)"
       />
-      <span class="float-label">Nombre visible</span>
     </label>
-    <label class="float-field">
+    <label class="field">
+      <span>Correo electrónico</span>
       <input
         class="input"
         [id]="idPrefix() + '-email'"
@@ -66,9 +68,9 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
         [ngModel]="draft().email"
         (ngModelChange)="patch('email', $event)"
       />
-      <span class="float-label">Correo electrónico</span>
     </label>
-    <label class="float-field">
+    <label class="field">
+      <span>Teléfono</span>
       <input
         class="input"
         [id]="idPrefix() + '-phone'"
@@ -84,12 +86,12 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
         [ngModel]="draft().phone"
         (ngModelChange)="patch('phone', $event)"
       />
-      <span class="float-label">Teléfono</span>
     </label>
 
-    <fieldset class="wide">
+    <fieldset class="wide field-rows">
       <legend>Dirección postal (opcional)</legend>
-      <label class="float-field wide">
+      <label class="field wide">
+        <span>Dirección</span>
         <input
           class="input"
           [id]="idPrefix() + '-line1'"
@@ -103,23 +105,23 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
           [ngModel]="draft().line1"
           (ngModelChange)="patch('line1', $event)"
         />
-        <span class="float-label">Dirección</span>
       </label>
-      <label class="float-field wide">
+      <label class="field wide">
+        <span>Piso, puerta…</span>
         <input
           class="input"
           [id]="idPrefix() + '-line2'"
           name="line2"
           autocomplete="address-line2"
-          placeholder="2.º B"
+          placeholder="Opcional"
           [attr.maxlength]="limits.line2"
           [ngModelOptions]="{ standalone: true }"
           [ngModel]="draft().line2"
           (ngModelChange)="patch('line2', $event)"
         />
-        <span class="float-label">Piso, puerta… (opcional)</span>
       </label>
-      <label class="float-field">
+      <label class="field">
+        <span>Código postal</span>
         <input
           class="input"
           [id]="idPrefix() + '-postalCode'"
@@ -134,9 +136,9 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
           [ngModel]="draft().postalCode"
           (ngModelChange)="patch('postalCode', $event)"
         />
-        <span class="float-label">Código postal</span>
       </label>
-      <label class="float-field">
+      <label class="field">
+        <span>Ciudad</span>
         <input
           class="input"
           [id]="idPrefix() + '-city'"
@@ -150,23 +152,23 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
           [ngModel]="draft().city"
           (ngModelChange)="patch('city', $event)"
         />
-        <span class="float-label">Ciudad</span>
       </label>
-      <label class="float-field">
+      <label class="field">
+        <span>Provincia</span>
         <input
           class="input"
           [id]="idPrefix() + '-province'"
           name="province"
           autocomplete="address-level1"
-          placeholder="Madrid"
+          placeholder="Opcional"
           [attr.maxlength]="limits.province"
           [ngModelOptions]="{ standalone: true }"
           [ngModel]="draft().province"
           (ngModelChange)="patch('province', $event)"
         />
-        <span class="float-label">Provincia (opcional)</span>
       </label>
-      <label class="float-field">
+      <label class="field">
+        <span>País</span>
         <input
           class="input"
           [id]="idPrefix() + '-country'"
@@ -180,7 +182,6 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
           [ngModel]="draft().country"
           (ngModelChange)="patch('country', $event)"
         />
-        <span class="float-label">País</span>
       </label>
     </fieldset>
   `,

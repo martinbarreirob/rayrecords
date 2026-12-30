@@ -23,7 +23,6 @@ import {
   type ReservationSource,
   type RestaurantSettings,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorCode, apiErrorMessage } from '../../core/api/errors';
@@ -31,6 +30,7 @@ import { DateField } from '../../core/ui/date-field';
 import { TimeField } from '../../core/ui/time-field';
 import { SOURCE_LABELS, availabilityMessage, tableChoices } from './reservations-logic';
 import { TablePicker } from './table-picker';
+import { CardModal } from '../../core/ui/card-modal';
 
 /** How long the dialog waits after the last change before asking whether the party fits. */
 export const AVAILABILITY_DELAY_MS = 300;
@@ -82,7 +82,7 @@ function draftOf(r: Reservation | null, date: string, time: string): Draft {
  */
 @Component({
   selector: 'app-reservation-dialog',
-  imports: [DateField, DialogModule, FormsModule, SelectModule, TablePicker, TimeField],
+  imports: [DateField, CardModal, FormsModule, SelectModule, TablePicker, TimeField],
   styles: `
     form {
       display: grid;
@@ -118,10 +118,6 @@ function draftOf(r: Reservation | null, date: string, time: string): Draft {
       min-height: var(--control-height-sm);
     }
 
-    .left {
-      margin-right: auto;
-    }
-
     @media (width <= 767px) {
       form {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -133,17 +129,21 @@ function draftOf(r: Reservation | null, date: string, time: string): Draft {
     }
   `,
   template: `
-    <p-dialog
-      [header]="reservation() ? 'Editar reserva' : 'Nueva reserva'"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="false"
-      [style]="{ width: 'min(640px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      [heading]="reservation() ? 'Editar reserva' : 'Nueva reserva'"
+      [open]="open()"
+      [error]="error()"
+      [saveLabel]="reservation() ? 'Guardar' : 'Crear reserva'"
+      saveForm="reservation-form"
+      [saveDisabled]="saving() || !valid()"
+      (closed)="closed.emit()"
     >
-      <form id="reservation-form" novalidate (submit)="$event.preventDefault(); save()">
+      <form
+        class="field-rows"
+        id="reservation-form"
+        novalidate
+        (submit)="$event.preventDefault(); save()"
+      >
         <div class="field">
           <label for="res-date">Fecha</label>
           <app-date-field
@@ -372,32 +372,17 @@ function draftOf(r: Reservation | null, date: string, time: string): Draft {
         </div>
       </form>
 
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (error(); as message) {
-            <p class="alert" role="alert">{{ message }}</p>
-          }
-          @if (canDelete()) {
-            <button
-              type="button"
-              class="btn ghost danger left"
-              (click)="deleteRequested.emit(reservation()!)"
-            >
-              Eliminar
-            </button>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="submit"
-            form="reservation-form"
-            class="btn primary"
-            [disabled]="saving() || !valid()"
-          >
-            {{ reservation() ? 'Guardar' : 'Crear reserva' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+      @if (canDelete()) {
+        <button
+          foot
+          type="button"
+          class="btn ghost danger start"
+          (click)="deleteRequested.emit(reservation()!)"
+        >
+          Eliminar
+        </button>
+      }
+    </app-card-modal>
   `,
 })
 export class ReservationDialog {

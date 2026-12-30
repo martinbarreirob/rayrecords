@@ -1,7 +1,7 @@
 import { Component, effect, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MAX_COMPENSATION_CENTS, type CreateCompensationVoucher } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { eurosToCents, formatCents } from '../../../core/format';
 
 /**
@@ -11,7 +11,7 @@ import { eurosToCents, formatCents } from '../../../core/format';
  */
 @Component({
   selector: 'app-compensation-voucher-dialog',
-  imports: [DialogModule, FormsModule],
+  imports: [CardModal, FormsModule],
   styles: `
     form {
       display: grid;
@@ -19,15 +19,18 @@ import { eurosToCents, formatCents } from '../../../core/format';
     }
   `,
   template: `
-    <p-dialog
-      header="Vale de compensación"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(420px, 94vw)' }"
+    <app-card-modal
+      heading="Vale de compensación"
+      [open]="open()"
+      [width]="420"
+      [error]="message() || error()"
+      [saveLabel]="saving() ? 'Creando…' : 'Crear e imprimir'"
+      saveForm="compensation-voucher-form"
+      [saveDisabled]="saving()"
+      saveWide
+      (closed)="closed.emit()"
     >
-      <form id="compensation-voucher-form" novalidate (submit)="submit($event)">
+      <form class="field-rows" id="compensation-voucher-form" novalidate (submit)="submit($event)">
         <p class="muted">
           El vale se entrega sin cobrar nada. Lo que se pague con él no cuenta como venta en el
           cierre de caja.
@@ -50,7 +53,7 @@ import { eurosToCents, formatCents } from '../../../core/format';
           />
         </label>
         <label class="field">
-          <span>Motivo (opcional)</span>
+          <span>Motivo</span>
           <input
             id="compensation-voucher-reason"
             class="input"
@@ -58,30 +61,13 @@ import { eurosToCents, formatCents } from '../../../core/format';
             name="reason"
             autocomplete="off"
             maxlength="200"
-            placeholder="Por ejemplo, un disco que llegó rayado"
+            placeholder="Opcional: por ejemplo, un disco que llegó rayado"
             [ngModel]="reason()"
             (ngModelChange)="reason.set($event ?? '')"
           />
         </label>
       </form>
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (message() || error(); as text) {
-            <p class="alert" role="alert">{{ text }}</p>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="submit"
-            form="compensation-voucher-form"
-            class="btn primary"
-            [disabled]="saving()"
-          >
-            {{ saving() ? 'Creando…' : 'Crear e imprimir' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class CompensationVoucherDialog {

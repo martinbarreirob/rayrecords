@@ -9,13 +9,13 @@ import {
   untracked,
 } from '@angular/core';
 import type { Category, Transaction } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
 import { formatCents } from '../../core/format';
 import { CategorySelect, type CategoryOption } from '../categories/category-select';
 import type { MovementRow } from './movements-logic';
 import { NO_CATEGORY } from '../categories/uncategorized';
+import { CardModal } from '../../core/ui/card-modal';
 
 /** The value of the "Sin categoría" entry: an option needs a value, and `null` means "no choice". */
 const NONE = '';
@@ -33,7 +33,7 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
  */
 @Component({
   selector: 'app-movement-dialog',
-  imports: [DialogModule, CategorySelect],
+  imports: [CardModal, CategorySelect],
   styles: `
     .facts {
       display: grid;
@@ -71,16 +71,16 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
     }
   `,
   template: `
-    <p-dialog
-      header="Editar movimiento"
-      [visible]="!!movement()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [dismissableMask]="!dirty()"
-      [style]="{ width: 'min(480px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
-      styleClass="movement-dialog fill-phone"
+    <app-card-modal
+      heading="Editar movimiento"
+      [open]="!!movement()"
+      [width]="480"
+      [guarded]="dirty()"
+      [error]="error()"
+      [saveLabel]="saving() ? 'Guardando…' : 'Guardar'"
+      [saveDisabled]="saving() || !dirty()"
+      (confirmed)="save()"
+      (closed)="closed.emit()"
     >
       @if (movement(); as m) {
         <dl class="facts">
@@ -116,24 +116,7 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
           />
         </div>
       }
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (error(); as message) {
-            <p class="alert" role="alert">{{ message }}</p>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="button"
-            class="btn primary"
-            [disabled]="saving() || !dirty()"
-            (click)="save()"
-          >
-            {{ saving() ? 'Guardando…' : 'Guardar' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class MovementDialog {

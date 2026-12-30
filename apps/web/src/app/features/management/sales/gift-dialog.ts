@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, output, untracked } from '@angular/core';
 import { expiryAfter } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { BusinessStore } from '../../../core/business/business.store';
 import { formatLongDate } from '../../../core/format';
 import type { CartRow } from './sales-logic';
@@ -12,7 +12,7 @@ import type { CartRow } from './sales-logic';
  */
 @Component({
   selector: 'app-gift-dialog',
-  imports: [DialogModule],
+  imports: [CardModal],
   styles: `
     @use '../tickets/dialogs';
 
@@ -28,20 +28,17 @@ import type { CartRow } from './sales-logic';
       padding: var(--space-2) 0;
       border-top: 1px solid var(--line);
     }
-
-    .remove {
-      margin-right: auto;
-    }
   `,
   template: `
-    <p-dialog
-      header="Ticket regalo"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(440px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      heading="Ticket regalo"
+      [open]="open()"
+      [width]="440"
+      [saveLabel]="on() ? 'Mantener' : 'Añadir ticket regalo'"
+      [saveDisabled]="!rows().length"
+      saveWide
+      (confirmed)="added.emit()"
+      (closed)="closed.emit()"
     >
       <p class="hint">Además del ticket normal se imprime esta copia, sin precios.</p>
       @if (rows().length) {
@@ -65,26 +62,12 @@ import type { CartRow } from './sales-logic';
       } @else {
         <p class="alert warning" role="status">Añade antes los productos que se regalan.</p>
       }
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (on()) {
-            <button type="button" class="btn ghost remove" (click)="removed.emit()">
-              Quitar regalo
-            </button>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="button"
-            class="btn primary"
-            [disabled]="!rows().length"
-            (click)="added.emit()"
-          >
-            {{ on() ? 'Mantener' : 'Añadir ticket regalo' }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+      @if (on()) {
+        <button foot type="button" class="btn ghost start" (click)="removed.emit()">
+          Quitar regalo
+        </button>
+      }
+    </app-card-modal>
   `,
 })
 export class GiftDialog {

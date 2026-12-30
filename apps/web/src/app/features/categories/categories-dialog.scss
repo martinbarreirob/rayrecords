@@ -1,16 +1,12 @@
 @use '../../core/ui/breakpoints' as bp;
 
-.alert {
-  margin-bottom: var(--space-3);
-}
-
 /*
  * With the list, the dialog keeps one height (as much of it as the window has) and its content does
- * not scroll: each side does. Not under :host: appended to the body the dialog is no longer inside
- * this component.
+ * not scroll: each side does. Not under :host: detached, it is no longer inside this
+ * component.
  */
 @include bp.from(tablet) {
-  ::ng-deep .categories-dialog.two-columns .p-dialog-content {
+  .two-columns ::ng-deep .framed {
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -241,26 +237,23 @@
   margin-right: auto;
 }
 
-/* Phone: the editor goes under the list. */
+/* Phone: the list or the editor. */
 @include bp.below(tablet) {
   .split {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* A long list leaves the new category button and the editor within reach. */
   .list {
-    max-height: 40dvh;
+    overflow: visible;
   }
 
   .editor {
-    padding-top: var(--space-4);
     padding-left: 0;
-    border-top: 1px solid var(--line);
     border-left: 0;
   }
 
   .icons {
     grid-template-columns: repeat(auto-fill, minmax(var(--touch-target), 1fr));
-    max-height: 240px;
+    max-height: none;
   }
 }

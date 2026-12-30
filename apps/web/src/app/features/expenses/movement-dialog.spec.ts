@@ -1,3 +1,4 @@
+import { gone, modal } from '../../core/ui/modal.testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { Category, Transaction } from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
@@ -65,7 +66,7 @@ describe('MovementDialog', () => {
   }
 
   // The dialog is attached to the body, and the ones of earlier tests may still be there.
-  const dialog = () => [...document.querySelectorAll<HTMLElement>('.movement-dialog')].at(-1)!;
+  const dialog = () => modal()!;
   const text = (node: Element | null | undefined) =>
     node?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const button = (label: string) =>
@@ -152,9 +153,10 @@ describe('MovementDialog', () => {
     expect(button('Guardar').disabled).toBe(false);
   });
 
-  it('closes with Cancelar without saving', () => {
-    const { api, closed } = setup();
+  it('closes with Cancelar without saving', async () => {
+    const { fixture, api, closed } = setup();
     button('Cancelar').click();
+    await gone(fixture);
     expect(closed).toHaveBeenCalledTimes(1);
     expect(api.setCategory).not.toHaveBeenCalled();
   });

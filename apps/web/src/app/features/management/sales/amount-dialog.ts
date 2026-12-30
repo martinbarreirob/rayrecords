@@ -1,6 +1,6 @@
 import { Component, ElementRef, effect, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { centsToField, denominationLabel, eurosToCents, formatCents } from '../../../core/format';
 import { NumericInput } from '../../../core/ui/numeric-input';
 
@@ -10,7 +10,7 @@ import { NumericInput } from '../../../core/ui/numeric-input';
  */
 @Component({
   selector: 'app-amount-dialog',
-  imports: [DialogModule, FormsModule, NumericInput],
+  imports: [CardModal, FormsModule, NumericInput],
   styles: `
     form {
       display: grid;
@@ -18,16 +18,17 @@ import { NumericInput } from '../../../core/ui/numeric-input';
     }
   `,
   template: `
-    <p-dialog
-      [header]="heading()"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      (onShow)="focusAmount()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(420px, 94vw)' }"
+    <app-card-modal
+      [heading]="heading()"
+      [open]="open()"
+      [width]="420"
+      (shown)="focusAmount()"
+      [error]="message()"
+      saveLabel="Añadir al carrito"
+      saveForm="amount-form"
+      (closed)="closed.emit()"
     >
-      <form id="amount-form" novalidate (submit)="submit($event)">
+      <form class="field-rows" id="amount-form" novalidate (submit)="submit($event)">
         <p class="muted">{{ hint() }}</p>
         <label class="field">
           <span>{{ label() }}</span>
@@ -57,17 +58,7 @@ import { NumericInput } from '../../../core/ui/numeric-input';
           </div>
         }
       </form>
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (message(); as text) {
-            <p class="alert" role="alert">{{ text }}</p>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button type="submit" form="amount-form" class="btn primary">Añadir al carrito</button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class AmountDialog {

@@ -1,0 +1,390 @@
+/*
+ * Form fields, after those of iOS: the name of the field is inside it.
+ *
+ *   <label class="field"><span>Nombre</span><input class="input" /></label>
+ *
+ * - On its own, and always on a computer, the name is at the top of the box and the value under it.
+ * - On a phone, the fields of a `.field-rows` are the rows of one block split by hairlines: the name
+ *   on the left and the value next to it, or at the end of the row when it is picked from a list.
+ * - What comes after the control (a hint, an error) goes under the box.
+ * - A control that is not a box (a switch of views, colours) keeps its name above it.
+ *
+ * While a field is being written, `FieldClear` puts a cross at its end that empties it.
+ */
+@use '../app/core/ui/breakpoints' as bp;
+
+// What is written in, what is picked (the app's own pickers carry `is-pick`) and what takes several
+// lines. Kept short: every rule repeats them, in the first styles to load.
+$text: '.input, .pass, p-inputnumber';
+$pick: '.select, p-select, .is-pick';
+$area: '.textarea';
+$box: '#{$text}, #{$pick}, #{$area}';
+// The boxes themselves, some inside their component.
+$drawn: '.input, .select, .textarea, .p-select, .p-inputtext';
+$name: ':is(span, label):first-child';
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-base);
+
+  > #{$name} {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 18px;
+  }
+}
+
+:root .field:has(> :is(#{$box})) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-content: start;
+
+  > * {
+    grid-column: 1 / -1;
+  }
+
+  > #{$name} {
+    z-index: 1;
+    grid-area: 1 / 1;
+    align-self: start;
+    justify-self: start;
+    max-width: calc(100% - 2 * var(--space-4));
+    margin: 9px var(--space-4) 0;
+    font-size: var(--text-xs);
+    line-height: 16px;
+    // A press on the name is one on the box under it.
+    pointer-events: none;
+
+    app-info-tip {
+      pointer-events: auto;
+    }
+  }
+
+  > #{$name}:not(.label-row) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > :is(#{$box}) {
+    grid-area: 1 / 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  // A hint or an error, under the box.
+  > :not(#{$name}, #{$box}, .field-clear, :empty) {
+    margin: 6px var(--space-4) 0;
+  }
+
+  :is(#{$drawn}) {
+    min-height: var(--field-height);
+    border-radius: var(--radius-lg);
+  }
+
+  :is(.input, .select, .p-inputtext, .p-select-label) {
+    padding-top: 21px;
+    padding-bottom: 3px;
+  }
+
+  .p-select .p-select-label {
+    padding-top: 26px;
+    padding-bottom: 8px;
+    line-height: 22px;
+  }
+
+  .textarea {
+    padding-top: 29px;
+  }
+}
+
+/* The cross that empties the field being written (`FieldClear`), and the one of a search box. */
+.field-clear {
+  @include bp.below(tablet) {
+    width: var(--touch-target);
+  }
+
+  z-index: 1;
+  grid-row: 1;
+  grid-column: -2 / -1;
+  align-self: center;
+  justify-self: end;
+  width: 42px;
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &::before {
+    content: '';
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: auto;
+    background: var(--faint);
+    mask: var(--clear) center / contain no-repeat;
+    transition: background-color var(--motion-fast);
+  }
+
+  &:hover::before {
+    background: var(--muted);
+  }
+}
+
+:root .field:has(> .field-clear) > .input {
+  padding-right: 42px;
+}
+
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-left: var(--space-2);
+  background: var(--faint);
+  mask: var(--clear) center / contain no-repeat;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--muted);
+  }
+}
+
+:root[data-theme] :is(.p-select-clear-icon, .p-datepicker-clear-icon) {
+  top: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  background: var(--faint);
+  mask: var(--clear) center / contain no-repeat;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--muted);
+  }
+
+  > * {
+    display: none;
+  }
+}
+
+/* The rows of a form on a phone. */
+@include bp.below(tablet) {
+  :root .field-rows.field-rows.field-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+
+    > * {
+      grid-column: 1;
+    }
+
+    // Anything else between the rows parts them into two blocks.
+    > :not(.field),
+    > .field:not(:has(> :is(#{$box}))) {
+      margin-block: var(--space-4);
+    }
+
+    > :first-child {
+      margin-top: 0;
+    }
+
+    > :last-child {
+      margin-bottom: 0;
+    }
+
+    > .field:has(> :is(#{$box})) {
+      position: relative;
+      grid-template-columns: fit-content(62%) minmax(0, 1fr);
+      font-size: var(--text-lg);
+
+      // The block: each row paints its part.
+      &::before {
+        content: '';
+        grid-area: 1 / 1 / 2 / -1;
+        align-self: stretch;
+        background: var(--control);
+        transition: background-color var(--motion-fast);
+      }
+
+      > #{$name} {
+        align-self: center;
+        min-width: 6.75rem;
+        max-width: none;
+        margin: 0 0 0 var(--space-4);
+        padding-block: 14px;
+        overflow: visible;
+        color: var(--text);
+        font-size: var(--text-lg);
+        font-weight: 400;
+        line-height: 24px;
+        white-space: normal;
+        pointer-events: auto;
+      }
+
+      > :is(#{$text}) {
+        grid-area: 1 / 2;
+      }
+
+      > :is(#{$pick}) {
+        grid-area: 1 / 1 / 2 / -1;
+      }
+
+      :is(#{$drawn}) {
+        min-height: 52px;
+        border-radius: 0;
+        background-color: transparent;
+        font-size: var(--text-lg);
+        outline: none;
+      }
+
+      :is(.input, .p-inputtext) {
+        padding: 0 var(--space-4) 0 var(--space-3);
+      }
+    }
+
+    // A picked value sits at the end of its row, which opens the list wherever it is pressed.
+    > .field:has(> :is(#{$pick})) {
+      > #{$name} {
+        pointer-events: none;
+      }
+
+      :is(.input, .select, .p-inputtext) {
+        padding-block: 0;
+        padding-left: 36%;
+        overflow: hidden;
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      // Its calendar is at the end, over the box.
+      .p-datepicker-input {
+        padding-right: 44px;
+      }
+
+      ::-webkit-date-and-time-value {
+        text-align: right;
+      }
+
+      .p-select .p-select-label {
+        padding: 14px 0 14px 36%;
+        font-size: var(--text-lg);
+        line-height: 24px;
+        text-align: right;
+      }
+
+      .p-select:has(.p-select-clear-icon) .p-select-label {
+        padding-right: 36px;
+      }
+    }
+
+    // Its name goes over it: several lines, or an address with its beginning written.
+    > .field:has(> #{$area}, > label.input) {
+      grid-template-columns: minmax(0, 1fr);
+
+      &::before {
+        grid-area: 1 / 1 / 3 / -1;
+      }
+
+      > #{$name} {
+        padding-bottom: 0;
+      }
+
+      > :is(#{$area}, label.input) {
+        grid-area: 2 / 1;
+        padding: var(--space-1) var(--space-4) var(--space-3);
+        resize: none;
+      }
+    }
+
+    > .field:focus-within::before {
+      background: var(--control-hover);
+    }
+
+    > .field:has(> [aria-invalid='true'], > * [aria-invalid='true']) {
+      &::before {
+        background: var(--danger-soft);
+      }
+
+      > #{$name} {
+        color: var(--danger);
+      }
+    }
+
+    // The hairline between two rows, from where the names start.
+    > .field:has(> :is(#{$box})) + .field:has(> :is(#{$box}))::after {
+      content: '';
+      z-index: 1;
+      grid-area: 1 / 1 / 2 / -1;
+      align-self: start;
+      height: 1px;
+      margin-inline: var(--space-4);
+      background: var(--line);
+    }
+
+    // The first and the last row of a block round it.
+    > .field:has(> :is(#{$box})):not(.field:has(> :is(#{$box})) + .field)::before {
+      border-top-left-radius: var(--radius-xl);
+      border-top-right-radius: var(--radius-xl);
+    }
+
+    > .field:not(:has(+ .field > :is(#{$box})))::before {
+      border-bottom-left-radius: var(--radius-xl);
+      border-bottom-right-radius: var(--radius-xl);
+    }
+
+    // With a hint or an error under it the block ends there and the next row starts another.
+    > .field:has(> :is(.hint, .help, .field-error)) {
+      margin-bottom: var(--space-4);
+
+      &::before {
+        border-bottom-left-radius: var(--radius-xl);
+        border-bottom-right-radius: var(--radius-xl);
+      }
+
+      + .field::before {
+        border-top-left-radius: var(--radius-xl);
+        border-top-right-radius: var(--radius-xl);
+      }
+
+      + .field.field::after {
+        display: none;
+      }
+    }
+  }
+}
+
+/*
+ * The bar at the top of a sheet with a form: leave it on the left, its title in the middle and keep
+ * it on the right, each a round button. The sheet is dragged by it too.
+ */
+.sheet-bar {
+  display: grid;
+  flex: none;
+  grid-template-columns: var(--touch-target) minmax(0, 1fr) var(--touch-target);
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+  touch-action: none;
+  user-select: none;
+
+  > h2 {
+    overflow: hidden;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .btn.icon {
+    width: var(--touch-target);
+    min-height: var(--touch-target);
+    font-size: 22px;
+  }
+}

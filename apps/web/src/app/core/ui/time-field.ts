@@ -29,7 +29,7 @@ const COMPLETE = /^(\d{1,2}[:.hH]\d{2}|\d{4})$/;
 @Component({
   selector: 'app-time-field',
   encapsulation: ViewEncapsulation.None,
-  host: { class: 'rr-time-field' },
+  host: { class: 'rr-time-field is-pick' },
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => TimeField), multi: true },
   ],

@@ -3,6 +3,7 @@ import { DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/t
 import type { Product, StockCategory } from '@rayrecords/shared';
 import { NEVER, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { modal } from '../../../core/ui/modal.testing';
 import { ApiClient } from '../../../core/api/api-client';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
 import { NoticeService } from '../../../core/ui/notice.service';
@@ -109,9 +110,7 @@ describe('StockPage', () => {
     link.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(document.querySelector('.product-dialog .p-dialog-title')?.textContent?.trim()).toBe(
-      'Nuevo producto',
-    );
+    expect(modal()?.querySelector('h2')?.textContent?.trim()).toBe('Nuevo producto');
   });
 
   it('opens the editor of a product when its row is clicked (desktop)', async () => {
@@ -124,9 +123,7 @@ describe('StockPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(document.querySelector('.product-dialog .p-dialog-title')?.textContent?.trim()).toBe(
-      'Editar producto',
-    );
+    expect(modal()?.querySelector('h2')?.textContent?.trim()).toBe('Editar producto');
     expect(document.querySelector<HTMLInputElement>('#product-name')?.value).toBe('Café molido');
   });
 
@@ -136,13 +133,19 @@ describe('StockPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const tips = [
-      ...document.querySelectorAll<HTMLElement>('.product-dialog app-info-tip [role=button]'),
+      ...document.querySelectorAll<HTMLElement>(
+        'app-product-dialog app-card-modal .panel app-info-tip [role=button]',
+      ),
     ];
     expect(tips.length).toBeGreaterThan(0);
     expect(tips.every((tip) => tip.tabIndex === -1)).toBe(true);
-    expect(document.querySelector('.product-dialog form')?.textContent).toContain('Precio unidad');
+    expect(
+      document.querySelector('app-product-dialog app-card-modal .panel form')?.textContent,
+    ).toContain('Precio unidad');
     // No native select is left in the form: every dropdown is the app's own.
-    expect(document.querySelector('.product-dialog form select')).toBeNull();
+    expect(
+      document.querySelector('app-product-dialog app-card-modal .panel form select'),
+    ).toBeNull();
   });
 
   it('starts a new product with the category, manufacturer and VAT of the last one created', async () => {
@@ -168,21 +171,22 @@ describe('StockPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
-      const labels = [...document.querySelectorAll('.product-dialog .p-select-label')].map(
-        (label) => label.textContent?.trim(),
-      );
+      const labels = [
+        ...document.querySelectorAll('app-product-dialog app-card-modal .panel .p-select-label'),
+      ].map((label) => label.textContent?.trim());
       expect(labels).toEqual(['Bebidas', 'TL Tecidos Lisboa', '23 %']);
       // The manufacturer wears its small initials square, as the category its small badge.
-      expect(document.querySelector('.product-dialog app-supplier-avatar')?.classList).toContain(
-        'size-xs',
-      );
+      expect(
+        document.querySelector('app-product-dialog app-card-modal .panel app-supplier-avatar')
+          ?.classList,
+      ).toContain('size-xs');
 
       const name = document.querySelector<HTMLInputElement>('#product-name')!;
       name.value = 'Camisa';
       name.dispatchEvent(new Event('input'));
       fixture.detectChanges();
       document
-        .querySelector<HTMLFormElement>('.product-dialog form')!
+        .querySelector<HTMLFormElement>('app-product-dialog app-card-modal .panel form')!
         .dispatchEvent(new Event('submit', { cancelable: true }));
       expect(createProduct).toHaveBeenCalledWith(
         expect.objectContaining({ categoryId: DRINKS, manufacturerId: supplier.id, vatRate: 23 }),
@@ -207,9 +211,9 @@ describe('StockPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
-      const labels = [...document.querySelectorAll('.product-dialog .p-select-label')].map(
-        (label) => label.textContent?.trim(),
-      );
+      const labels = [
+        ...document.querySelectorAll('app-product-dialog app-card-modal .panel .p-select-label'),
+      ].map((label) => label.textContent?.trim());
       expect(labels.slice(0, 2)).toEqual(['Sin categoría', 'Sin proveedor']);
     } finally {
       localStorage.removeItem('rayrecords.stock.categoryId');
@@ -469,6 +473,21 @@ describe('StockPage', () => {
     await fixture.whenStable();
     expect(sheet.querySelector<HTMLInputElement>('#sheet-product-name')?.value).toBe('Café molido');
 
+    // With something written, going back asks first; then it is the summary again.
+    const back = sheet.querySelector<HTMLButtonElement>('.sheet-bar [aria-label="Volver"]')!;
+    const name = sheet.querySelector<HTMLInputElement>('#sheet-product-name')!;
+    name.value = 'Café en grano';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    back.click();
+    fixture.detectChanges();
+    expect(sheet.classList.contains('is-expanded')).toBe(true);
+    sheet.querySelector<HTMLButtonElement>('.ask-card .danger')!.click();
+    fixture.detectChanges();
+    expect(sheet.classList.contains('is-expanded')).toBe(false);
+    expect(sheet.classList.contains('is-closed')).toBe(false);
+    await fixture.whenStable();
+
     // Escape closes it.
     sheet.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
@@ -574,7 +593,7 @@ describe('StockPage', () => {
     expect(sheet.classList.contains('is-expanded')).toBe(true);
     expect(sheet.getAttribute('aria-label')).toBe('Nuevo producto');
     expect(sheet.querySelector<HTMLInputElement>('#sheet-product-name')?.value).toBe('');
-    expect(document.querySelector('.product-dialog')).toBeNull();
+    expect(document.querySelector('app-product-dialog app-card-modal .panel')).toBeNull();
   });
 
   it('shows the error when the stock cannot be loaded', async () => {

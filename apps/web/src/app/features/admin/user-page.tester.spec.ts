@@ -1,3 +1,4 @@
+import { modal, modalSave } from '../../core/ui/modal.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -80,8 +81,6 @@ describe('UserPage (tester)', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => document.querySelectorAll('.p-dialog-mask').forEach((node) => node.remove()));
-
   it('a 409 email_taken on the profile marks the email field', async () => {
     const taken = new HttpErrorResponse({
       status: 409,
@@ -142,9 +141,9 @@ describe('UserPage (tester)', () => {
     el(fixture).querySelector<HTMLButtonElement>('.delete')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    const dialog = document.querySelector<HTMLElement>('.delete-user-dialog')!;
+    const dialog = modal()!;
     type(dialog, '#delete-confirm', 'Pepe', fixture);
-    const confirm = document.querySelector<HTMLButtonElement>('.confirm-delete')!;
+    const confirm = modalSave();
     expect(confirm.disabled).toBe(false);
     confirm.click();
     fixture.detectChanges();

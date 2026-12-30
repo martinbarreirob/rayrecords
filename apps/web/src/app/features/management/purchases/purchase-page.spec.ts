@@ -15,6 +15,7 @@ import type {
 import { purchaseTotals } from '@rayrecords/shared';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { modal, modalSave } from '../../../core/ui/modal.testing';
 import { ApiClient } from '../../../core/api/api-client';
 import { providePrimeNgTheme } from '../../../core/theme/provide-primeng';
 import { PurchasePage } from './purchase-page';
@@ -512,13 +513,13 @@ describe('PurchasePage', () => {
     const { fixture, api } = await setup(purchase([line(RING, 1)]));
     el(fixture).querySelector<HTMLButtonElement>('.edit-supplier')!.click();
     await settle(fixture);
-    const picker = document.querySelector<HTMLElement>('.supplier-picker')!;
+    const picker = modal()!;
     expect(text(picker.querySelector('.chosen .name'))).toBe('Bijusol');
     [...picker.querySelectorAll<HTMLButtonElement>('.choice')]
       .find((node) => node.textContent?.includes('Beta'))!
       .click();
     await settle(fixture);
-    picker.querySelector<HTMLButtonElement>('.dialog-foot .btn.primary')!.click();
+    modalSave().click();
     await settle(fixture);
     expect(api.updatePurchase).toHaveBeenCalledWith(expect.any(String), {
       manufacturerId: BETA.id,
@@ -567,10 +568,8 @@ describe('PurchasePage', () => {
       .find((node) => text(node) === 'Anular compra')!
       .click();
     fixture.detectChanges();
-    expect(document.querySelector('.p-confirmdialog')?.textContent).toContain(
-      'Sus 3 unidades saldrán otra vez del stock',
-    );
-    document.querySelector<HTMLButtonElement>('.p-confirmdialog-accept-button')!.click();
+    expect(modal()?.textContent).toContain('Sus 3 unidades saldrán otra vez del stock');
+    modalSave().click();
     await settle(fixture);
     expect(api.deletePurchase).toHaveBeenCalledWith(purchase([]).id);
     expect(navigate).toHaveBeenCalledWith(['/gestion/compras']);

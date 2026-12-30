@@ -13,7 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { Item, List } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import { SelectModule } from 'primeng/select';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
@@ -92,7 +92,7 @@ const EXPORTS: readonly ExportOption[] = [
     RouterLink,
     FormsModule,
     SelectModule,
-    ConfirmDialogModule,
+    ConfirmDialog,
     AddButton,
     Dropdown,
     FilterMenu,
@@ -434,7 +434,7 @@ const EXPORTS: readonly ExportOption[] = [
       }
     </div>
 
-    <p-confirmdialog />
+    <app-confirm-dialog />
   `,
 })
 export class ListDetailPage {

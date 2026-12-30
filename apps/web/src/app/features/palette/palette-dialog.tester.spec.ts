@@ -66,7 +66,7 @@ describe('PaletteDialog and services (tester)', () => {
     await fixture.whenStable();
   }
 
-  /** Row labels carry the hint after them ("Ir a Dashboard · gestión"). */
+  /** Row labels carry the hint after them ("Ir a Dashboard · negocio"). */
   const labels = () =>
     [...(fixture.nativeElement as HTMLElement).querySelectorAll('.row .label')].map(
       (node) => node.textContent?.trim() ?? '',

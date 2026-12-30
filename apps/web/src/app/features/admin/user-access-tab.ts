@@ -6,7 +6,7 @@ import {
   type AdminUserDetail,
 } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../core/ui/confirm-dialog';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -24,7 +24,7 @@ import { dangerQuestion } from '../../core/ui/confirmations';
  */
 @Component({
   selector: 'app-user-access-tab',
-  imports: [FormsModule, ConfirmDialogModule, ToggleSwitchModule, EditCard, CardRead, CardEdit],
+  imports: [FormsModule, ConfirmDialog, ToggleSwitchModule, EditCard, CardRead, CardEdit],
   providers: [ConfirmationService],
   styleUrl: './user-tab.scss',
   styles: `
@@ -116,7 +116,8 @@ import { dangerQuestion } from '../../core/ui/confirmations';
         (saved)="saveNotes(notesCard)"
       >
         <ng-template cardEdit>
-          <label class="float-field">
+          <label class="field">
+            <span>Notas (solo las ven los administradores)</span>
             <textarea
               id="user-notes-text"
               class="textarea"
@@ -128,7 +129,6 @@ import { dangerQuestion } from '../../core/ui/confirmations';
               [ngModelOptions]="{ standalone: true }"
               (ngModelChange)="notes.set($event ?? '')"
             ></textarea>
-            <span class="float-label">Notas (solo las ven los administradores)</span>
           </label>
         </ng-template>
         <ng-template cardRead>
@@ -141,7 +141,7 @@ import { dangerQuestion } from '../../core/ui/confirmations';
       </app-edit-card>
     </div>
 
-    <p-confirmdialog />
+    <app-confirm-dialog />
   `,
 })
 export class UserAccessTab {

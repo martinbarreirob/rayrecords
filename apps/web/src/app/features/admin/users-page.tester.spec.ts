@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { type AdminUserSummary, expandSections } from '@rayrecords/shared';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+import { modal, modalSave } from '../../core/ui/modal.testing';
 import { ApiClient } from '../../core/api/api-client';
 import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 import { UsersPage } from './users-page';
@@ -53,7 +54,7 @@ describe('UsersPage new user errors (tester)', () => {
     return { fixture, api };
   }
 
-  const dialog = () => document.querySelector<HTMLElement>('.new-user-dialog')!;
+  const dialog = () => modal()!;
   function typeIn(selector: string, text: string, fixture: ComponentFixture<UsersPage>): void {
     const input = dialog().querySelector<HTMLInputElement>(selector)!;
     input.value = text;
@@ -61,13 +62,11 @@ describe('UsersPage new user errors (tester)', () => {
     fixture.detectChanges();
   }
   async function submit(fixture: ComponentFixture<UsersPage>): Promise<void> {
-    document.querySelector<HTMLButtonElement>('.new-user-dialog button[type="submit"]')!.click();
+    modalSave().click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
   }
-
-  afterEach(() => document.querySelectorAll('.p-dialog-mask').forEach((node) => node.remove()));
 
   it('409 username_taken shows the message and marks the username field', async () => {
     const { fixture } = await setup(conflict('username_taken', 'Ese nombre de usuario ya existe'));

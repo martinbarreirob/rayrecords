@@ -55,7 +55,7 @@
             @for (s of draft().services; track s.id; let i = $index) {
               <fieldset class="card service">
                 <legend class="sr-only">{{ s.name }}</legend>
-                <div class="grid">
+                <div class="grid field-rows">
                   <div class="field">
                     <label [for]="'svc-name-' + i">Nombre</label>
                     <input

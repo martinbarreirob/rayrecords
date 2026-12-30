@@ -16,7 +16,7 @@ import {
   type PaymentMethod,
   type Voucher,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { ApiClient } from '../../../core/api/api-client';
 import { apiErrorMessage } from '../../../core/api/errors';
 import { formatCents, formatLongDate } from '../../../core/format';
@@ -37,7 +37,7 @@ export interface VoucherToApply {
  */
 @Component({
   selector: 'app-ticket-voucher-dialog',
-  imports: [DialogModule, FormsModule],
+  imports: [CardModal, FormsModule],
   styles: `
     @use './dialogs';
 
@@ -50,15 +50,19 @@ export interface VoucherToApply {
     }
   `,
   template: `
-    <p-dialog
-      header="Aplicar vale"
-      [visible]="open()"
-      (visibleChange)="$event || closed.emit()"
-      (onShow)="focusCode()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(480px, 94vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+    <app-card-modal
+      heading="Aplicar vale"
+      [open]="open()"
+      [width]="480"
+      (shown)="focusCode()"
+      [error]="error()"
+      [saveLabel]="
+        saving() ? 'Aplicando…' : status() === 'expired' ? 'Aplicar vale caducado' : 'Aplicar vale'
+      "
+      [saveDisabled]="!usable() || saving()"
+      saveWide
+      (confirmed)="apply()"
+      (closed)="closed.emit()"
     >
       <p class="hint">
         Un vale que el cliente traía y no se aplicó al cobrar. El ticket no cambia: el vale paga
@@ -118,30 +122,7 @@ export interface VoucherToApply {
           <p class="give-back" role="status">{{ fix.message }}</p>
         }
       }
-
-      <ng-template #footer>
-        <div class="dialog-foot">
-          @if (error(); as text) {
-            <p class="alert" role="alert">{{ text }}</p>
-          }
-          <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-          <button
-            type="button"
-            class="btn primary"
-            [disabled]="!usable() || saving()"
-            (click)="apply()"
-          >
-            {{
-              saving()
-                ? 'Aplicando…'
-                : status() === 'expired'
-                  ? 'Aplicar vale caducado'
-                  : 'Aplicar vale'
-            }}
-          </button>
-        </div>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class TicketVoucherDialog {

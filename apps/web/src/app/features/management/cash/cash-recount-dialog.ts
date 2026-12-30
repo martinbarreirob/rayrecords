@@ -6,9 +6,8 @@ import {
   type CashClose,
   type RecountCashClose,
 } from '@rayrecords/shared';
-import { DialogModule } from 'primeng/dialog';
+import { CardModal } from '../../../core/ui/card-modal';
 import { centsToField, eurosToCents, formatCents } from '../../../core/format';
-import { Icon } from '../../../core/ui/icon';
 import { NumericInput } from '../../../core/ui/numeric-input';
 import { CashBalance } from './cash-balance';
 import { CashCountGrid } from './cash-count-grid';
@@ -25,27 +24,20 @@ import { CashOpeningField } from './cash-opening-field';
  */
 @Component({
   selector: 'app-cash-recount-dialog',
-  imports: [
-    DialogModule,
-    FormsModule,
-    Icon,
-    NumericInput,
-    CashBalance,
-    CashCountGrid,
-    CashOpeningField,
-  ],
+  imports: [CardModal, FormsModule, NumericInput, CashBalance, CashCountGrid, CashOpeningField],
   styleUrl: './cash-dialogs.scss',
   template: `
-    <p-dialog
-      [header]="
+    <app-card-modal
+      [heading]="
         close() ? 'Corregir el arqueo del cierre n.º ' + close()!.number : 'Corregir arqueo'
       "
-      [visible]="!!close()"
-      (visibleChange)="$event || closed.emit()"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: 'min(620px, 96vw)' }"
-      [breakpoints]="{ '767px': '100vw' }"
+      [open]="!!close()"
+      [width]="620"
+      [saveLabel]="busy() ? 'Guardando…' : 'Guardar corrección'"
+      [saveDisabled]="!canSave()"
+      saveIcon="check"
+      (confirmed)="confirm()"
+      (closed)="closed.emit()"
     >
       @if (close(); as c) {
         <div class="close-body">
@@ -107,26 +99,26 @@ import { CashOpeningField } from './cash-opening-field';
               @if (figures().noteNeeded) {
                 Motivo del descuadre (obligatorio por encima de {{ money(threshold) }})
               } @else {
-                Nota (opcional)
+                Nota
               }
             </span>
             <textarea
               class="textarea"
               rows="2"
               maxlength="500"
-              placeholder="Un descuadre explicado, una incidencia…"
+              placeholder="Opcional: un descuadre explicado, una incidencia…"
               [ngModel]="note()"
               (ngModelChange)="note.set($event)"
             ></textarea>
           </label>
 
           <label class="field">
-            <span>Por qué se corrige (opcional)</span>
+            <span>Por qué se corrige</span>
             <input
               class="input"
               maxlength="500"
               autocomplete="off"
-              placeholder="Se contó mal un billete…"
+              placeholder="Opcional: se contó mal un billete…"
               [ngModel]="reason()"
               (ngModelChange)="reason.set($event)"
             />
@@ -137,15 +129,7 @@ import { CashOpeningField } from './cash-opening-field';
           }
         </div>
       }
-
-      <ng-template #footer>
-        <button type="button" class="btn" (click)="closed.emit()">Cancelar</button>
-        <button type="button" class="btn primary" [disabled]="!canSave()" (click)="confirm()">
-          <app-icon name="check" />
-          {{ busy() ? 'Guardando…' : 'Guardar corrección' }}
-        </button>
-      </ng-template>
-    </p-dialog>
+    </app-card-modal>
   `,
 })
 export class CashRecountDialog {

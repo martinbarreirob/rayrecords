@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { Manufacturer, Product } from '@rayrecords/shared';
 import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmDialog } from '../../../core/ui/confirm-dialog';
 import { forkJoin } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -207,7 +207,7 @@ import { dangerQuestion } from '../../../core/ui/confirmations';
       />
     }
     @defer (on idle) {
-      <p-confirmdialog />
+      <app-confirm-dialog />
     }
   `,
 })
