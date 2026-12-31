@@ -11,6 +11,11 @@
 html {
   overflow: hidden;
   -webkit-text-size-adjust: 100%;
+
+  // No pinch and no double tap: see `holdPageZoom`.
+  &.zoom-held {
+    touch-action: pan-x pan-y;
+  }
 }
 
 body {

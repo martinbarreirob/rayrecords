@@ -27,6 +27,7 @@ import { PaletteService } from './core/palette/palette.service';
 import { ThemeService } from './core/theme/theme.service';
 import { offerFieldClear } from './core/ui/field-clear';
 import { PAGE_SCROLLER_ID } from './core/ui/page-scroll';
+import { holdPageZoom } from './core/ui/page-zoom';
 import { shownName } from './core/user-name';
 import { ElementInspector } from './features/inspector/element-inspector';
 import { CommandPalette } from './features/palette/command-palette';
@@ -125,6 +126,9 @@ export class App {
     inject(DestroyRef).onDestroy(offerFieldClear(document));
     // Paints the theme on every page, also where there is no user menu (login, booking pages).
     inject(ThemeService);
+
+    // The app is used like one, and does not zoom; who books on a booking page may need to.
+    effect(() => holdPageZoom(document, !this.onBookingPage()));
 
     // Another tab changed the session, or the browser restored this page as it was: read it again.
     inject(SessionSync)
