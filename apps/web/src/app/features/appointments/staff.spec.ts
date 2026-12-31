@@ -73,9 +73,8 @@ const visit = (id: string, staffId: string, time: string, patch: Partial<Appoint
   }) as Appointment;
 
 const buttonIn = (root: ParentNode, text: string) => {
-  const found = [...root.querySelectorAll('button')].find((b) =>
-    b.textContent?.trim().startsWith(text),
-  );
+  const all = [...root.querySelectorAll('button')].map((b) => [b, b.textContent.trim()] as const);
+  const found = (all.find(([, t]) => t === text) ?? all.find(([, t]) => t.startsWith(text)))?.[0];
   if (!found) throw new Error(`No button «${text}»`);
   return found;
 };

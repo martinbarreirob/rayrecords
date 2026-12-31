@@ -22,6 +22,8 @@ import {
   selector: 'app-week-hours',
   imports: [CardModal, DifferentDays, WeekEditor],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
     app-card-modal {
       --modal-width: 600px;
     }
@@ -30,6 +32,10 @@ import {
       margin-bottom: var(--space-4);
       color: var(--muted);
       line-height: 20px;
+
+      @include bp.below(tablet) {
+        padding-inline: var(--space-4);
+      }
     }
   `,
   template: `
@@ -40,7 +46,7 @@ import {
       [error]="problem() || store.error()"
       [saveLabel]="first() ? 'Empezar' : 'Guardar'"
       [saveWide]="first()"
-      [saveDisabled]="problem() !== null || store.saving()"
+      [saveDisabled]="problem() !== null || store.saving() || (!first() && !dirty())"
       (confirmed)="save()"
       (closed)="closed.emit()"
     >

@@ -1,6 +1,6 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import {
-  exceptionOn,
   isAhead,
   openingHours,
   rangesProblem,
@@ -15,23 +15,24 @@ import {
 import { Icon } from '../../core/ui/icon';
 import { DateField } from '../../core/ui/date-field';
 import { dayTitle, hoursLabel, weekdayName } from '../../core/day-labels';
-import { countAppointments, outsideHours } from './agenda-logic';
+import { dayLine, outsideHours } from './agenda-logic';
 import { AppointmentSettingsStore } from './appointment-settings.store';
 import { DayStaff } from './day-staff';
 import { injectDelayedSave } from './delayed-save';
 import { TimeRanges } from './time-ranges';
-import { countLabel } from '../../core/format';
 
 /**
  * The hours of a day, changed from the agenda: for that day only or for every week. It saves by
  * itself, always from the hours there were when it opened, so changing one's mind about which of the
- * two leaves no trace. Goes in a popover under the day, or in a sheet on a phone (`sheet`). In a team
+ * two leaves no trace. Goes in a popover under the day, or in a sheet on a phone (`sheet`), which says the day itself. In a team
  * it says who comes and when, and the hours of the business are one more line.
  */
 @Component({
   selector: 'app-day-hours',
-  imports: [DateField, DayStaff, Icon, TimeRanges],
+  imports: [DateField, DayStaff, Icon, NgTemplateOutlet, TimeRanges],
   styles: `
+    @use '../../core/ui/surface';
+
     :host {
       display: block;
       width: 100%;
@@ -63,6 +64,7 @@ import { countLabel } from '../../core/format';
 
     .scope {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 6px;
     }
 
@@ -99,50 +101,70 @@ import { countLabel } from '../../core/format';
       border-top: 1px solid var(--line);
     }
 
-    .go {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
-      padding: var(--space-2) 20px;
-      border-top: 1px solid var(--line);
-
-      app-date-field {
-        width: 10.5rem;
-      }
-    }
-
+    /* A phone: the hours, the date and the options are blocks of rows, as in any form. */
     :host(.sheet) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+
       .body {
-        padding: 0 var(--space-4) var(--space-4);
+        padding: 0;
       }
 
-      h2 {
-        font-size: var(--text-xl);
-        font-weight: 700;
+      .scope {
+        gap: var(--space-2);
       }
 
-      .go {
+      /* The name of a block, in line with the text of its rows. */
+      .scope > .muted {
         padding-inline: var(--space-4);
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .line,
+      .business {
+        @include surface.form-block(var(--space-4));
+
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        min-height: var(--form-row);
+        border-top: 0;
+        font-size: var(--text-lg);
+      }
+
+      .line {
+        justify-content: space-between;
       }
     }
   `,
   host: { '[class.sheet]': 'sheet()' },
   template: `
+    <ng-template #onOff>
+      <input
+        type="checkbox"
+        role="switch"
+        [attr.aria-label]="'Abierto el ' + title()"
+        [checked]="open()"
+        (change)="toggle($any($event.target).checked)"
+      />
+    </ng-template>
     <div class="body">
-      <div class="head">
-        <div>
-          <h2>{{ title() }}</h2>
-          <p class="muted">{{ summary() }}</p>
+      @if (sheet()) {
+        <label class="line">
+          <span>Abierto</span>
+          <ng-container [ngTemplateOutlet]="onOff" />
+        </label>
+      } @else {
+        <div class="head">
+          <div>
+            <h2>{{ title() }}</h2>
+            <p class="muted">{{ summary() }}</p>
+          </div>
+          <ng-container [ngTemplateOutlet]="onOff" />
         </div>
-        <input
-          type="checkbox"
-          role="switch"
-          [attr.aria-label]="'Abierto el ' + title()"
-          [checked]="open()"
-          (change)="toggle($any($event.target).checked)"
-        />
-      </div>
+      }
 
       @if (open() && store.team()) {
         <div class="scope" role="group" aria-labelledby="hours-staff">
@@ -162,6 +184,7 @@ import { countLabel } from '../../core/format';
           </button>
           @if (ofBusiness()) {
             <app-time-ranges
+              [startOpen]="true"
               [idPrefix]="'hours-' + day()"
               [ranges]="ranges()"
               (rangesChange)="change($event)"
@@ -204,13 +227,16 @@ import { countLabel } from '../../core/format';
     </div>
 
     @if (sheet()) {
-      <div class="go">
-        <label for="hours-go">Ir a otra fecha</label>
-        <app-date-field
-          inputId="hours-go"
-          [value]="day()"
-          (valueChange)="$event && $event !== day() && goTo.emit($event)"
-        />
+      <div class="field-rows">
+        <div class="field">
+          <label for="hours-go">Ir a otra fecha</label>
+          <app-date-field
+            inputId="hours-go"
+            [required]="true"
+            [value]="day()"
+            (valueChange)="$event && $event !== day() && goTo.emit($event)"
+          />
+        </div>
       </div>
     }
 
@@ -274,13 +300,9 @@ export class DayHours {
   protected readonly problem = computed(() => rangesProblem(this.ranges()));
   private readonly ahead = computed(() => this.items().filter((a) => isAhead(a, this.now())));
 
-  protected readonly summary = computed(() => {
-    const count = countAppointments(this.items());
-    const appointments = count > 0 ? countLabel(count, 'cita', 'citas') : 'Sin citas';
-    if (this.open()) return appointments;
-    const label = exceptionOn(this.store.value(), this.day())?.label;
-    return ['Cerrado', label, count > 0 && appointments].filter(Boolean).join(' · ');
-  });
+  protected readonly summary = computed(() =>
+    dayLine(this.store.value(), this.day(), this.items(), !this.open()),
+  );
 
   protected readonly warning = computed(() => {
     // In a team it is said of each person.

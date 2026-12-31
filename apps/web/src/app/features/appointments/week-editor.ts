@@ -22,6 +22,7 @@ import { toggleDay, weekOf, type WeekGroup } from './week-groups';
       @include surface.inset;
 
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 14px;
       margin-bottom: var(--space-2);
     }
@@ -35,9 +36,10 @@ import { toggleDay, weekOf, type WeekGroup } from './week-groups';
     .day {
       display: grid;
       place-items: center;
-      flex: none;
-      width: 40px;
-      height: 40px;
+      flex: 0 1 40px;
+      min-width: 0;
+      aspect-ratio: 1;
+      padding: 0;
       border: 0;
       border-radius: 50%;
       background: var(--control);
@@ -64,17 +66,47 @@ import { toggleDay, weekOf, type WeekGroup } from './week-groups';
       white-space: nowrap;
     }
 
+    /* The block is the group: its rows go from side to side. */
+    app-time-ranges {
+      margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+      background: none;
+
+      @include bp.below(tablet) {
+        margin: 0;
+      }
+    }
+
     .add {
       margin-left: calc(-1 * var(--space-2));
     }
 
+    /* A phone: one block, with the hours as its first rows and the days as the last one. */
     @include bp.below(tablet) {
+      .group {
+        gap: 0;
+        padding: 0;
+        border-radius: var(--radius-xl);
+      }
+
       .days {
+        order: 1;
         justify-content: space-between;
+        margin-inline: var(--space-4);
+        padding-block: var(--space-3);
+        border-top: 1px solid var(--line);
+      }
+
+      .day:not([aria-pressed='true']) {
+        background: var(--surface-3);
       }
 
       .total {
         display: none;
+      }
+
+      /* In line with the rows of the blocks. */
+      .add {
+        margin-left: 0;
       }
     }
   `,
@@ -85,7 +117,7 @@ import { toggleDay, weekOf, type WeekGroup } from './week-groups';
           @for (weekday of weekdays; track weekday.long; let d = $index) {
             <button
               type="button"
-              class="day"
+              class="day tap"
               [attr.aria-label]="weekday.long"
               [title]="weekday.long"
               [attr.aria-pressed]="group.days.includes(d)"

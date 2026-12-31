@@ -38,6 +38,8 @@ import { groupWeek, groupsProblem, restLabel, weekOf, weekTotal } from './week-g
   selector: 'app-staff-hours',
   imports: [DateField, DifferentDays, Icon, WeekChart, WeekEditor],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
     .segmented {
       margin-bottom: var(--space-4);
     }
@@ -65,6 +67,12 @@ import { groupWeek, groupsProblem, restLabel, weekOf, weekTotal } from './week-g
       display: flex;
       justify-content: flex-end;
       gap: var(--space-2);
+    }
+
+    @include bp.below(tablet) {
+      .add {
+        margin-left: 0;
+      }
     }
   `,
   template: `

@@ -30,6 +30,9 @@ import { TimeRanges } from './time-ranges';
   selector: 'app-day-staff',
   imports: [Icon, StaffAvatar, TimeRanges],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+    @use '../../core/ui/surface';
+
     ul {
       margin: 0;
       padding: 0;
@@ -42,6 +45,7 @@ import { TimeRanges } from './time-ranges';
 
     .row {
       display: flex;
+      flex-wrap: nowrap;
       align-items: center;
       gap: var(--space-3);
       min-height: 52px;
@@ -68,13 +72,33 @@ import { TimeRanges } from './time-ranges';
     }
 
     app-time-ranges {
-      padding: 0 0 var(--space-3) 40px;
+      margin: 0 0 var(--space-3) 40px;
     }
 
     .alert {
       margin: 0 0 var(--space-3);
       font-size: var(--text-sm);
       line-height: 18px;
+    }
+
+    /* A phone: a block with a row for each, and the hours of one are rows of it too. */
+    @include bp.below(tablet) {
+      ul {
+        @include surface.form-block(var(--space-4));
+      }
+
+      .row {
+        min-height: 60px;
+      }
+
+      .who strong {
+        font-size: var(--text-lg);
+      }
+
+      app-time-ranges {
+        margin: 0 calc(-1 * var(--space-4));
+        background: none;
+      }
     }
   `,
   template: `
@@ -109,6 +133,7 @@ import { TimeRanges } from './time-ranges';
           @if (editing() === row.person.id && row.ranges.length > 0) {
             <app-time-ranges
               [idPrefix]="'staff-' + row.person.id"
+              [startOpen]="true"
               [ranges]="row.ranges"
               (rangesChange)="change(row.person.id, $event)"
             />

@@ -8,6 +8,7 @@ import { Icon } from '../../core/ui/icon';
   selector: 'app-different-days',
   imports: [Icon],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
     @use '../../core/ui/surface';
 
     :host {
@@ -37,6 +38,32 @@ import { Icon } from '../../core/ui/icon';
       span:first-child {
         flex: 1 1 auto;
         min-width: 0;
+      }
+    }
+
+    /* A phone: a block of rows, as the hours over it. */
+    @include bp.below(tablet) {
+      h3 {
+        margin: var(--space-5) var(--space-4) var(--space-2);
+        font-size: var(--text-sm);
+      }
+
+      .different {
+        @include surface.form-block(var(--space-4));
+
+        li {
+          min-height: 60px;
+          font-size: var(--text-lg);
+          line-height: 20px;
+        }
+
+        .muted {
+          font-size: var(--text-sm);
+        }
+
+        .btn {
+          margin-right: calc(-1 * var(--space-2));
+        }
       }
     }
   `,
