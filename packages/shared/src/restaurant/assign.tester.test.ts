@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanData, RestaurantSettings, Table } from '../schemas/restaurant';
 import { assignTables, stayOf, type AssignResult, type PlannerReservation } from './assign';
+import { ASSIGN_BUDGET_MS } from './constants';
 import { seatingOptions, tableSetKey, type SeatingOption } from './combos';
 import { SETTINGS, bigScenario, plan, rect6, rng, table } from './test-fixtures';
 
@@ -398,13 +399,19 @@ function hugeScenario(nTables: number, nRes: number, seed: number) {
   return { p: plan(tables, { widthM: 20, depthM: 3 + Math.ceil(nTables / perRow) * 2.8 }), list };
 }
 
-describe('assignTables (tester): determinism when the clock is what stops the search', () => {
-  it('100 tables × 300 reservations: same answer on a machine three times slower', () => {
+describe('assignTables (tester): determinism up to the safety stop of the clock', () => {
+  it('100 tables × 300 reservations: same answer on a machine that barely makes it', () => {
+    // Clocks of our own: with the real one the result would hang on how busy the machine is.
     const { p, list } = hugeScenario(100, 300, 100);
-    assignTables(p, SETTINGS, list);
-    const fast = assignTables(p, SETTINGS, list);
-    const slow = assignTables(p, SETTINGS, list, { clock: () => performance.now() * 3 });
+    let looks = 0;
+    const fast = assignTables(p, SETTINGS, list, { clock: () => (looks++, 0) });
+    expect(looks).toBeGreaterThan(100);
+    // It ends just before the stop, at eight times the budget.
+    const step = (ASSIGN_BUDGET_MS * 8 * 0.99) / looks;
+    let now = 0;
+    const slow = assignTables(p, SETTINGS, list, { clock: () => (now += step) });
     expect(slow.cost).toBe(fast.cost);
+    expect(slow.assignments).toEqual(fast.assignments);
   });
 });
 
