@@ -50,17 +50,19 @@ with their sections, each with an id (`management.stock`) and its label. With it
 `compactSections` (a whole service as its own id: the audit log and the commands), `effectiveSections`
 (what a stored account may use) and `sectionsProblem` (a `user` needs at least one).
 
-| Service        | Label          | Sections (`<service>.<id>`) and their screens                                                                                                                                                         |
-| -------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `personal`     | Personal       | `notes` `/notas`, `lists` `/listas`, `calendar` `/calendario`, `expenses` `/gastos`                                                                                                                   |
-| `management`   | Gestión        | `dashboard` `/dashboard`, `stock`, `sales` `/gestion/ventas`, `tickets`, `cash` `/gestion/caja`, `purchases` `/gestion/compras`, `suppliers` `/gestion/proveedores`, `exports` `/gestion/exportacion` |
-| `restaurant`   | Restauración   | `reservations` `/restauracion/reservas`, `service` `/restauracion/servicio`, `plan` `/restauracion/plano`, `settings` `/restauracion/ajustes`                                                         |
-| `appointments` | Citas          | `dashboard` `/dashboard`, `agenda`, `clients` `/citas/clientes`, `services` `/citas/servicios`, `page` `/citas/pagina`, `exports` `/citas/exportacion`                                                |
-| (admin)        | Administración | `/admin/usuarios`, `/admin/actividad`                                                                                                                                                                 |
+| Service        | Label          | Sections (`<service>.<id>`) and their screens                                                                                                                                                 |
+| -------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personal`     | Personal       | `notes` `/notas`, `lists` `/listas`, `calendar` `/calendario`, `expenses` `/gastos`                                                                                                           |
+| `management`   | Gestión        | `dashboard` `/dashboard`, `stock`, `sales` `/gestion/ventas`, `tickets`, `cash` `/gestion/caja`, `purchases` `/gestion/compras`, `suppliers` `/gestion/proveedores`, `exports` `/exportacion` |
+| `restaurant`   | Restauración   | `reservations` `/restauracion/reservas`, `service` `/restauracion/servicio`, `plan` `/restauracion/plano`, `settings` `/restauracion/ajustes`                                                 |
+| `appointments` | Citas          | `dashboard` `/dashboard`, `agenda`, `clients` `/citas/clientes`, `services` `/citas/servicios`, `page` `/citas/pagina`, `exports` `/exportacion`                                              |
+| (admin)        | Administración | `/admin/usuarios`, `/admin/actividad`                                                                                                                                                         |
 
-The dashboard is one screen for the whole business, in the group «Negocio» of the side bar. Any of its
-sections opens it (`DASHBOARD_SECTIONS`), and each one brings the figures of its own service: somebody
-with Gestión and Citas but only the dashboard of Citas sees nothing of the sales there.
+The dashboard and the exports are one screen each for the whole business, in the group «Negocio» of the
+side bar. Any of their sections opens them (`DASHBOARD_SECTIONS`, `EXPORT_SECTIONS`), and each one
+brings the part of its own service: somebody with Gestión and Citas but only the dashboard of Citas
+sees nothing of the sales there. Nobody lands on the exports when signing in unless they have nothing
+else.
 
 **Adding a section** is one entry in the catalogue, one in `core/nav/areas.ts` (its address and icon)
 and its routes in `ROUTE_ACCESS`. Accounts with a stored list start without it; the rest have it.
@@ -102,7 +104,7 @@ Some answers depend on the section, inside the handler:
 - `PATCH /appointments/settings` takes each part from its section: the services from Servicios, the hours from Agenda and the rules from Página pública (403 otherwise).
 - `POST /tickets` with an `appointmentId` also needs the Agenda of Citas: it changes the appointment.
 - `exports` checks the section of each block (`section` in `packages/shared/src/data-export.ts`).
-  Exportación alone exports every management block: it is what an accountant gets.
+  The Exportación of Gestión alone exports every management block: it is what an accountant gets.
 
 New users start with the whole of Personal (`DEFAULT_NEW_USER_SECTIONS`).
 

@@ -115,7 +115,6 @@ const UI_ICONS = [
   'cash-banknote',
   'mail',
   'users-group',
-  'table-export',
   'truck-delivery',
   'address-book',
   'file-export',

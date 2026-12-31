@@ -2,20 +2,15 @@ import { PassThrough, type Writable } from 'node:stream';
 import {
   SERVICE_LABELS,
   exportPeriodLabel,
+  exportServicesOf,
   type Business,
   type ExportFormat,
   type ExportPart,
   type ExportPlan,
-  type ServiceId,
 } from '@rayrecords/shared';
 import type { Collections } from '../../db/client';
-import type {
-  BlockTable,
-  ExportContext,
-  ExportHeading,
-  ExportProvider,
-  ExportSession,
-} from './types';
+import { openExport, type ExportProviders, type OpenedExport } from './providers';
+import type { ExportContext, ExportHeading } from './types';
 import { writeCsv, writePdf, writeXlsx } from './writers';
 
 export const CONTENT_TYPES: Readonly<Record<ExportFormat | 'zip', string>> = {
@@ -27,32 +22,32 @@ export const CONTENT_TYPES: Readonly<Record<ExportFormat | 'zip', string>> = {
 
 export interface PackageInput {
   data: Collections;
-  provider: ExportProvider;
+  providers: ExportProviders;
   plan: ExportPlan;
   business: Pick<Business, 'name' | 'taxId' | 'address'>;
   context: Omit<ExportContext, 'from' | 'to'>;
   generatedAt?: Date;
 }
 
+const LIST = new Intl.ListFormat('es');
+
 /** Writes one part of the plan into `out`, from its period already opened, and ends it. */
 async function writePart(
   input: PackageInput,
-  session: ExportSession,
+  opened: OpenedExport,
   part: ExportPart,
   out: Writable,
 ): Promise<void> {
-  const tables: BlockTable[] = [];
-  for (const id of part.blocks) tables.push(await session.table(id));
+  const tables = await Promise.all(part.blocks.map((id) => opened.table(id)));
   const heading: ExportHeading = {
     business: input.business,
-    service: SERVICE_LABELS[input.provider.service as ServiceId],
+    services: LIST.format(exportServicesOf(part.blocks).map((id) => SERVICE_LABELS[id])),
     period: exportPeriodLabel(part.from, part.to),
     generatedAt: input.generatedAt ?? new Date(),
   };
-  const summary = { figures: session.figures, checks: session.checks };
   if (part.format === 'csv') await writeCsv(tables[0]!, out);
-  else if (part.format === 'xlsx') await writeXlsx(tables, heading, summary, out);
-  else await writePdf(tables, heading, summary, out);
+  else if (part.format === 'xlsx') await writeXlsx(tables, heading, opened.summary, out);
+  else await writePdf(tables, heading, opened.summary, out);
 }
 
 /**
@@ -64,8 +59,15 @@ async function writePart(
  */
 export function exportStream(input: PackageInput): PassThrough {
   const out = new PassThrough();
+  // With the blocks of the whole plan: the parts of a period share it, each with its own.
+  const blocks = [...new Set(input.plan.parts.flatMap((part) => part.blocks))];
   const open = (part: ExportPart) =>
-    input.provider.open(input.data, { ...input.context, from: part.from, to: part.to });
+    openExport(
+      input.providers,
+      input.data,
+      { ...input.context, from: part.from, to: part.to },
+      blocks,
+    );
   const run = async () => {
     if (!input.plan.zip) {
       const part = input.plan.parts[0]!;
@@ -81,13 +83,13 @@ export function exportStream(input: PackageInput): PassThrough {
     out.once('close', () => {
       if (!out.writableFinished) entry?.destroy();
     });
-    let opened: { from: string; session: ExportSession } | undefined;
+    let period: { from: string; opened: OpenedExport } | undefined;
     for (const part of input.plan.parts) {
       if (out.destroyed) return;
-      if (opened?.from !== part.from) opened = { from: part.from, session: await open(part) };
+      if (period?.from !== part.from) period = { from: part.from, opened: await open(part) };
       entry = new PassThrough();
       zip.append(entry, { name: part.path, date: input.generatedAt ?? new Date() });
-      await writePart(input, opened.session, part, entry);
+      await writePart(input, period.opened, part, entry);
     }
     await zip.finalize();
   };

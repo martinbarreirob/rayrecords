@@ -82,6 +82,15 @@ export const DASHBOARD_SECTIONS = [
 ] as const satisfies readonly SectionId[];
 
 /**
+ * Any of them opens the exports, one screen too: those of the blocks in `data-export.ts`, written
+ * here so that the bar of the web asks who sees it without carrying the whole catalogue.
+ */
+export const EXPORT_SECTIONS = [
+  'management.exports',
+  'appointments.exports',
+] as const satisfies readonly SectionId[];
+
+/**
  * The section that makes the appointments those of a team: with it each person has their own hours
  * and column, and without it the agenda is of one person.
  */

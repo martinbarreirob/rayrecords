@@ -92,8 +92,8 @@ describe('App', () => {
     expect(nav.getAttribute('aria-label')).toBe('Pantallas');
     expect(screens(el)).toEqual([
       ...['Notas', 'Listas', 'Calendario', 'Gastos'],
-      ...['Dashboard', 'Stock', 'Ventas', 'Tickets'],
-      ...['Caja', 'Compras', 'Proveedores', 'Exportación'],
+      ...['Dashboard', 'Exportación', 'Stock', 'Ventas', 'Tickets'],
+      ...['Caja', 'Compras', 'Proveedores'],
       ...['Reservas', 'Servicio', 'Plano', 'Ajustes'],
     ]);
     // The page is the only scroller, beside the bar.

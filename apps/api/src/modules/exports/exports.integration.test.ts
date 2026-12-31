@@ -16,7 +16,7 @@ const h = await createHarness();
 describe.skipIf(!h)('exports (integration)', () => {
   const { call } = h ?? ({} as Harness);
   const today = todayIn(DEFAULT_TIME_ZONE);
-  const period = `service=management&from=${today}&to=${today}`;
+  const period = `from=${today}&to=${today}`;
   const customer = { name: 'Ana Pérez', taxId: '12345678Z', address: 'Calle Mayor 1' };
   /** The number printed on the ticket made in that place this year. */
   const label = (place: number) => ticketNumberLabel(nextNumber(null, numberingYear()) + place - 1);
@@ -49,7 +49,9 @@ describe.skipIf(!h)('exports (integration)', () => {
     );
     expect(res.status).toBe(200);
     const preview = res.body as ExportPreview;
-    expect(Object.fromEntries(preview.figures.map((f) => [f.label, f.value]))).toEqual({
+    expect(preview.services.map(({ service }) => service)).toEqual(['management']);
+    const { figures, checks, blocks } = preview.services[0]!;
+    expect(Object.fromEntries(figures.map((f) => [f.label, f.value]))).toEqual({
       Cierres: 1,
       Tickets: 2,
       Facturas: 1,
@@ -57,11 +59,11 @@ describe.skipIf(!h)('exports (integration)', () => {
       'De ello, facturado': 2 * 1210,
       'Cuota de IVA': 4 * 210,
     });
-    expect(preview.checks).toEqual([
+    expect(checks).toEqual([
       expect.objectContaining({ ok: false, detail: expect.stringContaining('sin cerrar') }),
     ]);
 
-    const [closes, vat, invoices, tickets] = preview.blocks;
+    const [closes, vat, invoices, tickets] = blocks;
     expect(closes!.columns.map((c) => c.label)).toContain('De ello, facturado');
     const invoicedAt = closes!.columns.findIndex((c) => c.label === 'De ello, facturado');
     expect(closes!.rows[0]![invoicedAt]).toBe(2 * 1210);
@@ -92,7 +94,7 @@ describe.skipIf(!h)('exports (integration)', () => {
       'GET',
       `/exports/preview?${period}&blocks=management.vat&invoicesInSummary=true`,
     );
-    expect((res.body as ExportPreview).blocks[0]!.rows[0]![3]).toBe(3);
+    expect((res.body as ExportPreview).services[0]!.blocks[0]!.rows[0]![3]).toBe(3);
   });
 
   it('downloads one workbook with a sheet per block', async () => {
@@ -123,19 +125,49 @@ describe.skipIf(!h)('exports (integration)', () => {
     expect(text).toContain('.pdf');
   });
 
-  it('refuses a block of another service, a bad format and a long period', async () => {
-    const other = await call(
-      'GET',
-      `/exports/preview?service=restaurant&from=${today}&to=${today}&blocks=management.vat`,
-    );
-    expect(other.status).toBe(400);
+  it('joins the blocks of several services, each with its own figures', async () => {
+    const blocks = 'blocks=appointments.list,management.vat';
+    const { services } = (await call('GET', `/exports/preview?${period}&${blocks}`))
+      .body as ExportPreview;
+    expect(services.map((s) => [s.service, s.blocks.map((b) => b.id)])).toEqual([
+      ['management', ['management.vat']],
+      ['appointments', ['appointments.list']],
+    ]);
+    expect(services[1]!.figures[0]).toEqual({ label: 'Citas', kind: 'int', value: 0 });
+
+    const res = await download(`${blocks}&formats=xlsx`);
+    expect(res.headers['content-disposition']).toContain(`negocio-${today.slice(0, 7)}`);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(res.rawPayload as unknown as ArrayBuffer);
+    expect(book.worksheets.map((s) => s.name)).toEqual([
+      'Resumen',
+      'Resumen de ventas por IVA',
+      'Citas',
+    ]);
+    expect(book.getWorksheet('Resumen')!.getCell('A2').value).toContain('Gestión y Citas · ');
+  });
+
+  it('refuses a bad format and a long period', async () => {
     const format = await download('blocks=management.vat&formats=docx');
     expect(format.statusCode).toBe(400);
     const long = await call(
       'GET',
-      '/exports/preview?service=management&from=2024-01-01&to=2025-12-31&blocks=management.vat',
+      '/exports/preview?from=2024-01-01&to=2025-12-31&blocks=management.vat',
     );
     expect(long.status).toBe(400);
+  });
+
+  it('refuses the whole selection when one block is of a service the user lacks', async () => {
+    const user = await h!.createUser('solo-citas', undefined, { services: ['appointments'] });
+    const own = await user.call('GET', `/exports/preview?${period}&blocks=appointments.list`);
+    expect(own.status).toBe(200);
+    for (const path of ['preview?', 'file?formats=csv&']) {
+      const res = await user.call(
+        'GET',
+        `/exports/${path}${period}&blocks=appointments.list,management.vat`,
+      );
+      expect(res.status).toBe(403);
+    }
   });
 
   it('keeps users without management out', async () => {

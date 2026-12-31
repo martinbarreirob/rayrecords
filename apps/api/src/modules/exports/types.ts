@@ -45,14 +45,17 @@ export interface ExportSession {
 }
 
 export interface ExportProvider {
-  service: ServiceId;
   open(data: Collections, context: ExportContext): Promise<ExportSession>;
 }
 
-/** What heads every document: the business, the service and the period. */
+/** What a service says of the period, for the preview, the «Resumen» sheet and the PDF. */
+export type ExportSummary = Pick<ExportSession, 'figures' | 'checks'> & { service: ServiceId };
+
+/** What heads every document: the business, the services and the period. */
 export interface ExportHeading {
   business: Pick<Business, 'name' | 'taxId' | 'address'>;
-  service: string;
+  /** «Gestión», or «Gestión y Citas». */
+  services: string;
   period: string;
   generatedAt: Date;
 }

@@ -75,7 +75,7 @@ describe('SideBar', () => {
     const fixture = await render();
     const groups = [...find(fixture, 'nav').querySelectorAll('[role="group"]')];
 
-    expect(find(fixture, 'nav').querySelectorAll('a')).toHaveLength(23);
+    expect(find(fixture, 'nav').querySelectorAll('a')).toHaveLength(22);
     for (const group of groups) {
       const names = group.querySelectorAll('.area');
       expect(names).toHaveLength(1);

@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   EXPORT_BLOCK_IDS,
   EXPORT_FORMATS,
-  exportBlock,
   exportPeriodProblem,
   type ExportBlockId,
   type ExportFormat,
@@ -30,38 +29,27 @@ const QueryBoolean = z
   .default('false')
   .transform((value) => value === 'true');
 
-/** The days make an export (see `exportPeriodProblem`) and every block is of the service. */
-function checkSelection(
-  query: { service: string; from: string; to: string; blocks: ExportBlockId[] },
-  ctx: z.RefinementCtx,
-): void {
+/** The days make an export (see `exportPeriodProblem`). */
+function checkPeriod(query: { from: string; to: string }, ctx: z.RefinementCtx): void {
   const problem = exportPeriodProblem(query.from, query.to);
   if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['to'] });
-  if (query.blocks.some((id) => exportBlock(id).service !== query.service)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Ese bloque no es de este servicio',
-      path: ['blocks'],
-    });
-  }
 }
 
 const Selection = z.object({
-  service: z.enum(SERVICE_IDS),
   from: DateOnlySchema,
   to: DateOnlySchema,
   blocks: commaList<ExportBlockId>(EXPORT_BLOCK_IDS, 'bloque'),
   invoicesInSummary: QueryBoolean,
 });
 
-/** What to export: the service, the days, the blocks and their options. */
-export const ExportPreviewQuerySchema = Selection.superRefine(checkSelection);
+/** What to export: the days, the blocks (of any service) and their options. */
+export const ExportPreviewQuerySchema = Selection.superRefine(checkPeriod);
 
 /** The file: the same, plus the formats and whether to split the period by month. */
 export const ExportFileQuerySchema = Selection.extend({
   formats: commaList<ExportFormat>(EXPORT_FORMATS, 'formato'),
   splitByMonth: QueryBoolean,
-}).superRefine(checkSelection);
+}).superRefine(checkPeriod);
 
 const ExportCellSchema = z.union([z.string(), z.number(), z.null()]);
 
@@ -100,9 +88,14 @@ export const ExportCheckSchema = z.object({
 });
 export type ExportCheck = z.infer<typeof ExportCheckSchema>;
 
-export const ExportPreviewSchema = z.object({
+/** What the selection holds of one service. */
+export const ExportServicePreviewSchema = z.object({
+  service: z.enum(SERVICE_IDS),
   figures: z.array(ExportFigureSchema),
   checks: z.array(ExportCheckSchema),
   blocks: z.array(ExportBlockPreviewSchema),
 });
+
+/** The preview, service by service: their figures are never added up. */
+export const ExportPreviewSchema = z.object({ services: z.array(ExportServicePreviewSchema) });
 export type ExportPreview = z.infer<typeof ExportPreviewSchema>;

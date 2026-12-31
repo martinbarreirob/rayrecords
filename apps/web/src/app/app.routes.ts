@@ -63,6 +63,12 @@ export const routes: Routes = [
           import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
       },
       {
+        path: 'exportacion',
+        title: 'Exportación · RayRecords',
+        loadChildren: () =>
+          import('./features/exports/exports.routes').then((m) => m.EXPORT_ROUTES),
+      },
+      {
         path: 'gestion',
         loadChildren: () =>
           import('./features/management/management.routes').then((m) => m.MANAGEMENT_ROUTES),

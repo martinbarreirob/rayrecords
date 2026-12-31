@@ -295,7 +295,7 @@ describe('CashPage', () => {
       ),
     });
     const header = el(fixture).querySelector('app-page-header')!;
-    const link = header.querySelector<HTMLAnchorElement>('a[href="/gestion/exportacion"]')!;
+    const link = header.querySelector<HTMLAnchorElement>('a[href="/exportacion"]')!;
     expect(link.classList).toContain('btn');
     expect(link.classList).not.toContain('ghost');
     expect(text(link)).toBe('Exportar');
@@ -315,7 +315,7 @@ describe('CashPage', () => {
     try {
       const { fixture } = setup();
       const header = el(fixture).querySelector('app-page-header')!;
-      expect(text(header.querySelector('a[href="/gestion/exportacion"]'))).toBe('Exportar');
+      expect(text(header.querySelector('a[href="/exportacion"]'))).toBe('Exportar');
       header
         .querySelector<HTMLButtonElement>('button[aria-label="Más opciones de la caja"]')!
         .click();

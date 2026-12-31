@@ -47,7 +47,6 @@ const INVOICE_FILTER: Filter<TicketDoc> = {
  * again as it is written, and the others are built once, so every file of a ZIP shares them.
  */
 export const managementExports: ExportProvider = {
-  service: 'management',
   async open(c, context) {
     const createdAt = dayRange(context.from, context.to)!;
     const live = { createdAt, voidedAt: { $exists: false } };

@@ -82,13 +82,9 @@ describe.skipIf(!h)('void reasons and voided closed tickets (integration)', () =
       ((await call('GET', '/dashboard?days=7')).body as Dashboard).income.totals.tickets;
     const exportedTickets = async () =>
       (
-        (
-          await call(
-            'GET',
-            `/exports/preview?service=management&from=${today}&to=${today}&blocks=management.tickets`,
-          )
-        ).body as ExportPreview
-      ).blocks[0]!.rowCount;
+        (await call('GET', `/exports/preview?from=${today}&to=${today}&blocks=management.tickets`))
+          .body as ExportPreview
+      ).services[0]!.blocks[0]!.rowCount;
     const unitsSold = async (productId: string) =>
       ((await call('GET', '/sales/top-products')).body as ProductSales[]).find(
         (row) => row.productId === productId,

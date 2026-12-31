@@ -3,7 +3,7 @@ import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 
 /**
  * The appointments area: the agenda, with the hours of each day, the clients, the people of a team,
- * what the business offers, its public page and the exports.
+ * what the business offers and its public page.
  */
 export const APPOINTMENT_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'agenda' },
@@ -35,11 +35,6 @@ export const APPOINTMENT_ROUTES: Routes = [
     title: 'Página pública · Citas · RayRecords',
     loadComponent: () => import('./public-page-page').then((m) => m.PublicPagePage),
   },
-  {
-    path: 'exportacion',
-    title: 'Exportación · Citas · RayRecords',
-    loadComponent: () => import('../exports/export-page').then((m) => m.ExportPage),
-    data: { service: 'appointments' },
-    providers: [providePrimeNgTheme()],
-  },
+  // It was of the appointments alone, before being one for the whole business.
+  { path: 'exportacion', redirectTo: '/exportacion' },
 ];

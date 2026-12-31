@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { exportBlocksFor } from '@rayrecords/shared';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   cellText,
   defaultChoice,
@@ -6,12 +7,18 @@ import {
   quarterOptions,
   rangeLabel,
   readChoice,
+  saveChoice,
   spansMonths,
   toggled,
   yearOptions,
 } from './export-logic';
 
+const management = exportBlocksFor(['management.exports']);
+const both = exportBlocksFor(['management.exports', 'appointments.exports']);
+
 describe('export logic', () => {
+  afterEach(() => localStorage.clear());
+
   it('lists the months, quarters and years up to today, newest first', () => {
     expect(monthOptions('2026-01-15', 2)).toEqual([
       { key: '2026-01', label: 'Enero 2026', from: '2026-01-01', to: '2026-01-31' },
@@ -32,23 +39,36 @@ describe('export logic', () => {
     expect(rangeLabel('2026-11-03', '2026-11-03')).toBe('3 nov 2026');
   });
 
-  it('starts each service with its default blocks, in Excel, by month', () => {
-    expect(defaultChoice('management')).toEqual({
+  it('starts with the default blocks of what is on offer, in Excel, by month', () => {
+    expect(defaultChoice(management)).toEqual({
       periodKind: 'month',
       blocks: ['management.closes', 'management.vat', 'management.invoices'],
       formats: ['xlsx'],
       invoicesInSummary: false,
       splitByMonth: false,
     });
-    expect(defaultChoice('restaurant').blocks).toEqual([]);
+    expect(defaultChoice(both).blocks).toEqual([
+      ...defaultChoice(management).blocks,
+      'appointments.list',
+      'appointments.services',
+    ]);
+    expect(defaultChoice([]).blocks).toEqual([]);
+  });
+
+  it('starts from what was picked in Gestión when each service had its screen', () => {
+    const old = { ...defaultChoice(management), formats: ['pdf'], invoicesInSummary: true };
+    localStorage.setItem('rayrecords.exports.management', JSON.stringify(old));
+    expect(readChoice(both)).toEqual(old);
+    saveChoice(defaultChoice(both));
+    expect(readChoice(both)).toEqual(defaultChoice(both));
   });
 
   it('reads the last choice leniently', () => {
-    expect(readChoice('management', null)).toEqual(defaultChoice('management'));
-    expect(readChoice('management', 'not json')).toEqual(defaultChoice('management'));
+    expect(readChoice(management, null)).toEqual(defaultChoice(management));
+    expect(readChoice(management, 'not json')).toEqual(defaultChoice(management));
     expect(
       readChoice(
-        'management',
+        management,
         JSON.stringify({
           periodKind: 'quarter',
           blocks: ['management.tickets', 'management.gone', 'management.closes'],
@@ -66,10 +86,10 @@ describe('export logic', () => {
     });
     // Nothing usable left: back to the defaults, not to an empty selection.
     expect(
-      readChoice('management', JSON.stringify({ periodKind: 'week', blocks: [], formats: ['x'] })),
+      readChoice(management, JSON.stringify({ periodKind: 'week', blocks: [], formats: ['x'] })),
     ).toMatchObject({
       periodKind: 'month',
-      blocks: defaultChoice('management').blocks,
+      blocks: defaultChoice(management).blocks,
       formats: ['xlsx'],
     });
   });

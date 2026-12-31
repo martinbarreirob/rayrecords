@@ -293,11 +293,11 @@ Public, with no session (120 reads a minute and 10 writes every 15 minutes per a
 
 ## Exports
 
-Common to every service (see [EXPORTS.md](EXPORTS.md)); the user needs the section of every block asked for (403 `service_forbidden`), and a service without a provider yet answers 404. Both take `service`, `from` and `to` (days, at most a year), `blocks` (comma list of block ids of that service, `EXPORT_BLOCK_IDS` in `shared`) and `invoicesInSummary` (`true` or `false`); 400 for a bad period or a block of another service.
+One for the whole business (see [EXPORTS.md](EXPORTS.md)); the user needs the section of every block asked for (403 `service_forbidden`). Both take `from` and `to` (days, at most a year), `blocks` (comma list of block ids, of one service or of several, `EXPORT_BLOCK_IDS` in `shared`) and `invoicesInSummary` (`true` or `false`); 400 for a bad period or an unknown block.
 
 | Method | Path                   | Response        | Notes                                                                                                                                                                                                                                                                                                  |
 | ------ | ---------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET`  | `/api/exports/preview` | `ExportPreview` | The `figures` of the period, the `checks` (`ok` and a `detail` that explains a gap) and, per block, its `columns`, its first 8 `rows`, `rowCount` and the `footer` totals.                                                                                                                             |
+| `GET`  | `/api/exports/preview` | `ExportPreview` | `services[]`, one per service of the blocks: the `figures` of the period, the `checks` (`ok` and a `detail` that explains a gap) and, per block, its `columns`, its first 8 `rows`, `rowCount` and the `footer` totals.                                                                                |
 | `GET`  | `/api/exports/file`    | File            | Also `formats` (comma list of `xlsx`, `pdf`, `csv`) and `splitByMonth`. One file, or a ZIP when there is more than one part (`exportPlan` in `shared` names them). Streamed while it is read, with `Content-Disposition`. CSV: `;` between fields, comma decimals, CRLF, UTF-8 with a byte order mark. |
 
 ## Planned

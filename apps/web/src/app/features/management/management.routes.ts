@@ -7,8 +7,10 @@ import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
  */
 export const MANAGEMENT_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: '/dashboard' },
-  // It was of the management alone, before being one for the whole business.
+  // They were of the management alone, before being one for the whole business.
   { path: 'dashboard', redirectTo: '/dashboard' },
+  { path: 'exportacion', redirectTo: '/exportacion' },
+  { path: 'caja/exportar', redirectTo: '/exportacion' },
   {
     path: 'stock',
     title: 'Stock · Gestión · RayRecords',
@@ -37,15 +39,6 @@ export const MANAGEMENT_ROUTES: Routes = [
     path: 'caja',
     title: 'Caja · Gestión · RayRecords',
     loadComponent: () => import('./cash/cash-page').then((m) => m.CashPage),
-    providers: [providePrimeNgTheme()],
-  },
-  // The till's own export became the export module, common to every service.
-  { path: 'caja/exportar', redirectTo: 'exportacion' },
-  {
-    path: 'exportacion',
-    title: 'Exportación · Gestión · RayRecords',
-    loadComponent: () => import('../exports/export-page').then((m) => m.ExportPage),
-    data: { service: 'management' },
     providers: [providePrimeNgTheme()],
   },
   {

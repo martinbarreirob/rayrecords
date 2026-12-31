@@ -1,28 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import {
   EXPORT_BLOCKS,
-  EXPORT_SECTIONS,
-  exportBlocksOf,
+  exportBlocksFor,
   exportMonths,
   exportPeriodKey,
   exportPeriodLabel,
   exportPeriodProblem,
   exportPlan,
+  exportServicesOf,
   type ExportSelection,
 } from './data-export';
 import { ExportFileQuerySchema, ExportPreviewQuerySchema } from './schemas/data-export';
+import { EXPORT_SECTIONS } from './services';
 
 describe('export catalogue', () => {
-  it('gives each service its own blocks, with unique ids and file words', () => {
+  it('gives each account the blocks of its sections, with unique ids and file words', () => {
     expect(EXPORT_SECTIONS).toEqual(['management.exports', 'appointments.exports']);
-    expect(exportBlocksOf('management').map((b) => b.id)).toEqual([
+    expect(exportBlocksFor(['management.exports', 'management.sales']).map((b) => b.id)).toEqual([
       'management.closes',
       'management.vat',
       'management.invoices',
       'management.tickets',
     ]);
-    expect(exportBlocksOf('restaurant')).toEqual([]);
+    expect(exportBlocksFor(EXPORT_SECTIONS)).toEqual(EXPORT_BLOCKS);
+    expect(exportBlocksFor(['management.sales', 'restaurant.plan'])).toEqual([]);
     expect(new Set(EXPORT_BLOCKS.map((b) => b.fileWord)).size).toBe(EXPORT_BLOCKS.length);
+  });
+
+  it('says which services some blocks are of, in the order of the app', () => {
+    expect(exportServicesOf(['appointments.list', 'management.vat', 'management.closes'])).toEqual([
+      'management',
+      'appointments',
+    ]);
+    expect(exportServicesOf([])).toEqual([]);
   });
 });
 
@@ -66,7 +76,6 @@ describe('export periods', () => {
 
 describe('exportPlan', () => {
   const base: ExportSelection = {
-    service: 'management',
     from: '2026-11-01',
     to: '2026-11-30',
     blocks: ['management.closes'],
@@ -122,6 +131,19 @@ describe('exportPlan', () => {
     ]);
   });
 
+  it('joins several services in one file named after the business, and each CSV after its own', () => {
+    const joined: ExportSelection = { ...base, blocks: ['appointments.list', 'management.vat'] };
+    const book = exportPlan(joined);
+    expect(book.fileName).toBe('negocio-2026-11.xlsx');
+    expect(book.parts[0]!.blocks).toEqual(['management.vat', 'appointments.list']);
+    const csv = exportPlan({ ...joined, formats: ['csv'] });
+    expect(csv.fileName).toBe('negocio-2026-11.zip');
+    expect(csv.parts.map((p) => p.path)).toEqual([
+      'gestion-iva-2026-11.csv',
+      'citas-citas-2026-11.csv',
+    ]);
+  });
+
   it('makes a folder per month only when the period spans several', () => {
     const plan = exportPlan({ ...base, from: '2026-10-01', to: '2026-12-31', splitByMonth: true });
     expect(plan.fileName).toBe('gestion-2026-T4.zip');
@@ -136,7 +158,6 @@ describe('exportPlan', () => {
 
 describe('export query schemas', () => {
   const query = {
-    service: 'management',
     from: '2026-11-01',
     to: '2026-11-30',
     blocks: 'management.closes, management.vat,management.closes',
@@ -153,13 +174,10 @@ describe('export query schemas', () => {
     ).toMatchObject({ formats: ['xlsx', 'pdf'], splitByMonth: true });
   });
 
-  it('refuses unknown blocks, blocks of another service and long periods', () => {
+  it('refuses unknown blocks, no blocks and long periods', () => {
     expect(
       ExportPreviewQuerySchema.safeParse({ ...query, blocks: 'management.nope' }).success,
     ).toBe(false);
-    expect(ExportPreviewQuerySchema.safeParse({ ...query, service: 'restaurant' }).success).toBe(
-      false,
-    );
     expect(ExportPreviewQuerySchema.safeParse({ ...query, blocks: '' }).success).toBe(false);
     expect(ExportPreviewQuerySchema.safeParse({ ...query, to: '2027-12-31' }).success).toBe(false);
     expect(ExportFileQuerySchema.safeParse({ ...query, formats: 'docx' }).success).toBe(false);

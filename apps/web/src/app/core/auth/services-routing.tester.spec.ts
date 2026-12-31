@@ -81,6 +81,13 @@ describe('services and routes (tester)', () => {
     expect(await land(router, '/calendario')).toBe('/dashboard');
   });
 
+  it('the old addresses of the exports lead to the common one', async () => {
+    const router = setup(user(['management', 'appointments']));
+    for (const url of ['/gestion/exportacion', '/gestion/caja/exportar', '/citas/exportacion']) {
+      expect(await land(router, url), url).toBe('/exportacion');
+    }
+  });
+
   it('a user with no service ends on the account from any address, without looping', async () => {
     const router = setup(user([]));
     for (const url of ['/', '/notas', '/gestion/caja', '/restauracion/plano']) {
@@ -108,7 +115,7 @@ describe('services and routes (tester)', () => {
     expect(adjacentSection('/restauracion/ajustes', 1, restaurant)).toBeNull();
     // The walk never leaves the area, even for a user with every service.
     expect(
-      adjacentSection('/gestion/exportacion', 1, user(['personal', 'management', 'restaurant'])),
+      adjacentSection('/gestion/proveedores', 1, user(['personal', 'management', 'restaurant'])),
     ).toBeNull();
   });
 });

@@ -226,12 +226,13 @@ describe.skipIf(!h)('clients, reminders and charging (integration)', () => {
     await put({ date: addDays(today, -3), status: 'done' });
     await put({ date: addDays(today, -2), status: 'no_show', serviceName: 'Barba' });
     await put({ date: addDays(today, -1) });
-    const query = `service=appointments&from=${addDays(today, -5)}&to=${today}`;
+    const query = `from=${addDays(today, -5)}&to=${today}`;
     const blocks = 'appointments.list,appointments.services,appointments.clients';
     const { body } = await salon.call('GET', `/exports/preview?${query}&blocks=${blocks}`);
-    expect(body.figures.map((f: { value: number }) => f.value)).toEqual([3, 1, 1, 1500]);
-    expect(body.checks[0].ok).toBe(false);
-    const [all, services, clients] = body.blocks;
+    const [{ figures, checks, blocks: tables }] = body.services;
+    expect(figures.map((f: { value: number }) => f.value)).toEqual([3, 1, 1, 1500]);
+    expect(checks[0].ok).toBe(false);
+    const [all, services, clients] = tables;
     expect(all.rows[0][0]).toBe(addDays(today, -3).split('-').reverse().join('/'));
     expect(services.rows).toEqual([
       ['Corte completo', 2, 1, 0, 0, 1500],

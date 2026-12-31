@@ -335,6 +335,13 @@ const COMMANDS: readonly CommandDef[] = [
     action: { type: 'go', url: '/dashboard' },
     hint: () => 'negocio',
   },
+  {
+    id: 'go-exports',
+    label: 'Ir a Exportación',
+    keywords: 'negocio exportar descargar gestoria excel pdf csv caja iva citas gestion abrir ir',
+    action: { type: 'go', url: '/exportacion' },
+    hint: () => 'negocio',
+  },
   // The sections of the other areas (the personal ones above carry their Shift shortcut).
   ...CHIP_AREAS.flatMap((area): CommandDef[] => {
     const { keywords, labelOf = (label) => label, more } = AREA_COMMANDS[area.id as ChipArea];

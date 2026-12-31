@@ -4,7 +4,7 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it, vi } from 'vitest';
 import type { Collections } from '../../db/client';
 import { exportStream } from './package';
-import type { BlockTable, ExportHeading, ExportProvider } from './types';
+import type { BlockTable, ExportHeading, ExportProvider, ExportSummary } from './types';
 import { pdfSafe, writeCsv, writePdf, writeXlsx } from './writers';
 
 async function collect(stream: Readable): Promise<Buffer> {
@@ -43,18 +43,21 @@ const table = (
 
 const heading: ExportHeading = {
   business: { name: 'Discos Ray', taxId: 'B12345678', address: 'Calle Mayor 1\nMadrid' },
-  service: 'Gestión',
+  services: 'Gestión',
   period: 'noviembre de 2026',
   generatedAt: new Date('2026-12-01T10:00:00Z'),
 };
 
-const summary = {
-  figures: [
-    { label: 'Cierres', kind: 'int' as const, value: 1 },
-    { label: 'Ventas', kind: 'money' as const, value: 123456 },
-  ],
-  checks: [{ label: 'Cierres y tickets', ok: true, detail: 'Coinciden.' }],
-};
+const summary: ExportSummary[] = [
+  {
+    service: 'management',
+    figures: [
+      { label: 'Cierres', kind: 'int', value: 1 },
+      { label: 'Ventas', kind: 'money', value: 123456 },
+    ],
+    checks: [{ label: 'Cierres y tickets', ok: true, detail: 'Coinciden.' }],
+  },
+];
 
 describe('export writers', () => {
   it('writes CSV for a Spanish spreadsheet, with a byte order mark', async () => {
@@ -96,6 +99,33 @@ describe('export writers', () => {
     expect(sheet.getRow(6).font?.bold).toBe(true);
   });
 
+  it('says whose the figures are when there are several services', async () => {
+    const both: ExportSummary[] = [
+      ...summary,
+      {
+        service: 'appointments',
+        figures: [{ label: 'Citas', kind: 'int', value: 7 }],
+        checks: [],
+      },
+    ];
+    const titles = async (parts: ExportSummary[]) => {
+      const bytes = await written((out) => writeXlsx([table()], heading, parts, out));
+      const book = new ExcelJS.Workbook();
+      await book.xlsx.load(bytes as unknown as ArrayBuffer);
+      const found: unknown[] = [];
+      book
+        .getWorksheet('Resumen')!
+        .getColumn(1)
+        .eachCell((cell) => found.push(cell.value));
+      return found.filter((value) => String(value).includes('Cifras del periodo'));
+    };
+    expect(await titles(summary)).toEqual(['Cifras del periodo']);
+    expect(await titles(both)).toEqual([
+      'Gestión · Cifras del periodo',
+      'Citas · Cifras del periodo',
+    ]);
+  });
+
   it('writes a PDF that breaks long tables over pages', async () => {
     const many = Array.from({ length: 120 }, (_, i): ExportCell[] => [
       '03/11/2026',
@@ -132,7 +162,6 @@ describe('PDF text', () => {
 
 describe('exportStream', () => {
   const provider: ExportProvider = {
-    service: 'management',
     async open(_data, context) {
       return {
         figures: [],
@@ -145,9 +174,8 @@ describe('exportStream', () => {
   };
   const input = (formats: ('xlsx' | 'pdf' | 'csv')[], splitByMonth = false) => ({
     data: {} as Collections,
-    provider,
+    providers: { management: provider },
     plan: exportPlan({
-      service: 'management',
       from: '2026-10-01',
       to: '2026-11-30',
       blocks: ['management.closes', 'management.vat'],
@@ -193,20 +221,22 @@ describe('exportStream', () => {
 
   it('breaks the download when a part fails, instead of ending it short', async () => {
     const failing: ExportProvider = {
-      service: 'management',
       open: async () => {
         throw new Error('boom');
       },
     };
     await expect(
-      collect(exportStream({ ...input(['csv', 'pdf']), provider: failing })),
+      collect(exportStream({ ...input(['csv', 'pdf']), providers: { management: failing } })),
     ).rejects.toThrow('boom');
   });
 
   it('opens each period once for all its files', async () => {
     const open = vi.fn(provider.open);
     await collect(
-      exportStream({ ...input(['csv', 'pdf'], true), provider: { ...provider, open } }),
+      exportStream({
+        ...input(['csv', 'pdf'], true),
+        providers: { management: { ...provider, open } },
+      }),
     );
     expect(open.mock.calls.map(([, context]) => context.from)).toEqual([
       '2026-10-01',
@@ -220,7 +250,6 @@ describe('exportStream', () => {
       let read = 0;
       let closed = false;
       const endless: ExportProvider = {
-        service: 'management',
         open: async () => ({
           figures: [],
           checks: [],
@@ -243,7 +272,10 @@ describe('exportStream', () => {
       // Two formats make a ZIP: the part inside it has to stop too.
       for (const formats of [[format], [format, format === 'csv' ? 'pdf' : 'csv'] as const]) {
         closed = false;
-        const out = exportStream({ ...input([...formats]), provider: endless });
+        const out = exportStream({
+          ...input([...formats]),
+          providers: { management: endless },
+        });
         out.on('error', () => undefined).resume();
         await vi.waitFor(() => expect(read).toBeGreaterThan(500), { timeout: 5000 });
         out.destroy();

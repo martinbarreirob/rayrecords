@@ -174,7 +174,6 @@ function clientsTable(clients: readonly AppointmentClient[]): BlockTable {
  * in and who came. The income goes by the price of each appointment, not by what the till charged.
  */
 export const appointmentExports: ExportProvider = {
-  service: 'appointments',
   async open(c, { from, to }) {
     const days = { $gte: from, $lte: to };
     const rows = await c.appointments

@@ -163,8 +163,9 @@ describe('adjacentSection (Alt+← / Alt+→)', () => {
     expect(adjacentSection('/gestion/stock', -1)).toBeNull();
     expect(adjacentSection('/gestion/tickets', 1)).toBe('/gestion/caja');
     expect(adjacentSection('/gestion/caja', 1)).toBe('/gestion/compras');
-    expect(adjacentSection('/gestion/proveedores', 1)).toBe('/gestion/exportacion');
-    expect(adjacentSection('/gestion/exportacion', 1)).toBeNull();
+    expect(adjacentSection('/gestion/proveedores', 1)).toBeNull();
+    expect(adjacentSection('/dashboard', 1)).toBe('/exportacion');
+    expect(adjacentSection('/exportacion', 1)).toBeNull();
     expect(adjacentSection('/gestion', 1)).toBeNull();
   });
 });

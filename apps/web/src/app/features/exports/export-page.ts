@@ -5,7 +5,6 @@ import {
   computed,
   effect,
   inject,
-  input,
   linkedSignal,
   signal,
   untracked,
@@ -17,22 +16,24 @@ import {
   EXPORT_FORMATS,
   EXPORT_FORMAT_LABELS,
   EXPORT_OPTIONS,
+  SERVICE_LABELS,
   exportBlock,
-  exportBlocksOf,
+  exportBlocksFor,
   exportPeriodProblem,
   exportPlan,
+  exportServicesOf,
   todayIn,
   type ExportBlockId,
   type ExportCellKind,
   type ExportFormat,
   type ExportPreview,
   type ExportRequest,
-  type ServiceId,
 } from '@rayrecords/shared';
 import { SelectModule } from 'primeng/select';
 import type { Subscription } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/errors';
+import { AuthStore } from '../../core/auth/auth.store';
 import { formatCents } from '../../core/format';
 import { downloadBlob } from '../../core/text-export';
 import { DateField } from '../../core/ui/date-field';
@@ -54,11 +55,14 @@ import {
   type PeriodOption,
 } from './export-logic';
 
+/** How long the choice stays still before the period is read again, in milliseconds. */
+const SETTLE_MS = 300;
+
 /**
- * «Exportación», the same screen in every area that exports (docs/EXPORTS.md): the period, the
- * blocks of the area's service with their options, the formats, a preview with the figures and
- * checks of the period, and the download. The route gives the service (`data: { service }`).
- * What was picked is remembered per service.
+ * «Exportación», one screen for the whole business (docs/EXPORTS.md): the period, the blocks of
+ * each service whose exports the user has, with their options, the formats, a preview with the
+ * figures and checks of each service, and the download, which joins them. What was picked is
+ * remembered.
  */
 @Component({
   selector: 'app-export-page',
@@ -66,7 +70,7 @@ import {
   host: { class: 'page' },
   styleUrl: './export-page.scss',
   template: `
-    <app-page-header title="Exportación" />
+    <app-page-header title="Exportación" eyebrow="Negocio" [hideEyebrowOnMobile]="true" />
 
     @if (error(); as message) {
       <p class="alert" role="alert">{{ message }}</p>
@@ -129,41 +133,50 @@ import {
           </div>
         }
 
-        <fieldset class="kinds">
-          <legend>Qué incluir</legend>
-          <div class="kind-list">
-            @for (block of blocks(); track block.id) {
-              <div>
-                <label class="kind">
-                  <input
-                    type="checkbox"
-                    [checked]="choice().blocks.includes(block.id)"
-                    (change)="toggleBlock(block.id, $any($event.target).checked)"
-                  />
-                  <span>
-                    <strong>{{ block.label }}</strong>
-                    <small>{{ block.hint }}</small>
-                  </span>
-                </label>
-                @if (
-                  block.options?.includes('invoicesInSummary') && choice().blocks.includes(block.id)
-                ) {
-                  <label class="option">
+        @for (group of groups(); track group.service) {
+          <fieldset class="kinds">
+            <legend>
+              {{
+                groups().length > 1
+                  ? 'Qué incluir de ' + serviceLabels[group.service]
+                  : 'Qué incluir'
+              }}
+            </legend>
+            <div class="kind-list">
+              @for (block of group.blocks; track block.id) {
+                <div>
+                  <label class="kind">
                     <input
                       type="checkbox"
-                      [checked]="choice().invoicesInSummary"
-                      (change)="update({ invoicesInSummary: $any($event.target).checked })"
+                      [checked]="choice().blocks.includes(block.id)"
+                      (change)="toggleBlock(block.id, $any($event.target).checked)"
                     />
                     <span>
-                      <strong>{{ invoicesOption.label }}</strong>
-                      <small>{{ invoicesOption.hint }}</small>
+                      <strong>{{ block.label }}</strong>
+                      <small>{{ block.hint }}</small>
                     </span>
                   </label>
-                }
-              </div>
-            }
-          </div>
-        </fieldset>
+                  @if (
+                    block.options?.includes('invoicesInSummary') &&
+                    choice().blocks.includes(block.id)
+                  ) {
+                    <label class="option">
+                      <input
+                        type="checkbox"
+                        [checked]="choice().invoicesInSummary"
+                        (change)="update({ invoicesInSummary: $any($event.target).checked })"
+                      />
+                      <span>
+                        <strong>{{ invoicesOption.label }}</strong>
+                        <small>{{ invoicesOption.hint }}</small>
+                      </span>
+                    </label>
+                  }
+                </div>
+              }
+            </div>
+          </fieldset>
+        }
 
         <div class="field">
           <span id="export-format">Formato</span>
@@ -198,86 +211,95 @@ import {
         </header>
 
         @if (preview(); as p) {
-          <dl class="stat-strip wrap-phone figures">
-            @for (figure of p.figures; track figure.label) {
-              <div>
-                <dt>{{ figure.label }}</dt>
-                <dd>{{ figure.kind === 'money' ? money(figure.value) : figure.value }}</dd>
-              </div>
-            }
-          </dl>
+          @for (part of p.services; track part.service) {
+            <section class="service" [attr.aria-label]="serviceLabels[part.service]">
+              <h3 [class.sr-only]="p.services.length === 1">{{ serviceLabels[part.service] }}</h3>
+              <dl class="stat-strip wrap-phone figures">
+                @for (figure of part.figures; track figure.label) {
+                  <div>
+                    <dt>{{ figure.label }}</dt>
+                    <dd>{{ figure.kind === 'money' ? money(figure.value) : figure.value }}</dd>
+                  </div>
+                }
+              </dl>
 
-          @if (p.checks.length) {
-            <ul class="checks">
-              @for (check of p.checks; track check.label) {
-                <li>
-                  <span
-                    class="state-dot"
-                    [class]="check.ok ? 'success' : 'warning'"
-                    aria-hidden="true"
-                  ></span>
-                  <span>
-                    <strong>{{ check.ok ? 'Correcto' : 'Revisar' }} · {{ check.label }}.</strong>
-                    {{ check.detail }}
-                  </span>
-                </li>
+              @if (part.checks.length) {
+                <ul class="checks">
+                  @for (check of part.checks; track check.label) {
+                    <li>
+                      <span
+                        class="state-dot"
+                        [class]="check.ok ? 'success' : 'warning'"
+                        aria-hidden="true"
+                      ></span>
+                      <span>
+                        <strong
+                          >{{ check.ok ? 'Correcto' : 'Revisar' }} · {{ check.label }}.</strong
+                        >
+                        {{ check.detail }}
+                      </span>
+                    </li>
+                  }
+                </ul>
               }
-            </ul>
-          }
 
-          @for (block of p.blocks; track block.id) {
-            <section class="block" [attr.aria-label]="blockLabel(block.id)">
-              <h3>
-                {{ blockLabel(block.id) }}
-                <span class="muted num">{{ rowsLabel(block.rowCount) }}</span>
-              </h3>
-              @if (block.rowCount) {
-                <div class="rows">
-                  <table class="table">
-                    <thead>
-                      <tr>
-                        @for (column of block.columns; track $index) {
-                          <th scope="col" [class.num]="numeric(column.kind)">{{ column.label }}</th>
-                        }
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (row of block.rows; track $index) {
-                        <tr>
-                          <ng-container
-                            *ngTemplateOutlet="
-                              cells;
-                              context: { $implicit: row, columns: block.columns }
-                            "
-                          />
-                        </tr>
-                      }
-                      @if (block.rowCount > block.rows.length) {
-                        <tr>
-                          <td class="more muted" [attr.colspan]="block.columns.length">
-                            … {{ block.rowCount - block.rows.length }} filas más
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                    @if (block.footer.length) {
-                      <tfoot>
-                        @for (row of block.footer; track $index) {
+              @for (block of part.blocks; track block.id) {
+                <section class="block" [attr.aria-label]="blockLabel(block.id)">
+                  <h4>
+                    {{ blockLabel(block.id) }}
+                    <span class="muted num">{{ rowsLabel(block.rowCount) }}</span>
+                  </h4>
+                  @if (block.rowCount) {
+                    <div class="rows">
+                      <table class="table">
+                        <thead>
                           <tr>
-                            <ng-container
-                              *ngTemplateOutlet="
-                                cells;
-                                context: { $implicit: row, columns: block.columns }
-                              "
-                            />
+                            @for (column of block.columns; track $index) {
+                              <th scope="col" [class.num]="numeric(column.kind)">
+                                {{ column.label }}
+                              </th>
+                            }
                           </tr>
+                        </thead>
+                        <tbody>
+                          @for (row of block.rows; track $index) {
+                            <tr>
+                              <ng-container
+                                *ngTemplateOutlet="
+                                  cells;
+                                  context: { $implicit: row, columns: block.columns }
+                                "
+                              />
+                            </tr>
+                          }
+                          @if (block.rowCount > block.rows.length) {
+                            <tr>
+                              <td class="more muted" [attr.colspan]="block.columns.length">
+                                … {{ block.rowCount - block.rows.length }} filas más
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                        @if (block.footer.length) {
+                          <tfoot>
+                            @for (row of block.footer; track $index) {
+                              <tr>
+                                <ng-container
+                                  *ngTemplateOutlet="
+                                    cells;
+                                    context: { $implicit: row, columns: block.columns }
+                                  "
+                                />
+                              </tr>
+                            }
+                          </tfoot>
                         }
-                      </tfoot>
-                    }
-                  </table>
-                </div>
-              } @else {
-                <p class="empty">Nada en esos días.</p>
+                      </table>
+                    </div>
+                  } @else {
+                    <p class="empty">Nada en esos días.</p>
+                  }
+                </section>
               }
             </section>
           }
@@ -318,16 +340,15 @@ import {
 })
 export class ExportPage {
   private readonly api = inject(ApiClient);
+  private readonly auth = inject(AuthStore);
   private readonly notices = inject(NoticeService);
-
-  /** The service whose blocks this screen exports, from the route's data. */
-  readonly service = input.required<ServiceId>();
 
   protected readonly money = formatCents;
   protected readonly show = cellText;
   protected readonly periods = EXPORT_PERIODS;
   protected readonly formats = EXPORT_FORMATS;
   protected readonly formatLabels = EXPORT_FORMAT_LABELS;
+  protected readonly serviceLabels = SERVICE_LABELS;
   protected readonly invoicesOption = EXPORT_OPTIONS.invoicesInSummary;
   protected readonly today = todayIn(DEFAULT_TIME_ZONE);
 
@@ -335,10 +356,18 @@ export class ExportPage {
   private readonly quarters = quarterOptions(this.today);
   private readonly years = yearOptions(this.today);
 
-  protected readonly blocks = computed(() => exportBlocksOf(this.service()));
+  /** The blocks of the sections the user has. */
+  private readonly offered = computed(() => exportBlocksFor(this.auth.user()?.sections ?? []));
+  /** The same, by service. */
+  protected readonly groups = computed(() =>
+    exportServicesOf(this.offered().map((block) => block.id)).map((service) => ({
+      service,
+      blocks: this.offered().filter((block) => block.service === service),
+    })),
+  );
 
-  /** What is picked: read once per service, then saved on every change. */
-  protected readonly choice = linkedSignal(() => readChoice(this.service()));
+  /** What is picked: read once, then saved on every change. */
+  protected readonly choice = linkedSignal(() => readChoice(this.offered()));
 
   protected readonly options = computed<PeriodOption[]>(() => {
     const kind = this.choice().periodKind;
@@ -400,7 +429,7 @@ export class ExportPage {
       const days = this.days();
       const { blocks, invoicesInSummary } = this.choice();
       if (!days || !blocks.length) return null;
-      return { service: this.service(), from: days.from, to: days.to, blocks, invoicesInSummary };
+      return { from: days.from, to: days.to, blocks, invoicesInSummary };
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
@@ -424,13 +453,27 @@ export class ExportPage {
   private pending?: Subscription;
 
   constructor() {
-    effect(() => {
+    let first = true;
+    effect((onCleanup) => {
       const request = this.request();
-      untracked(() => this.load(request));
+      const load = () => this.load(request);
+      if (first || !request) {
+        first = false;
+        untracked(load);
+        return;
+      }
+      // Several ticks in a row read the period once.
+      untracked(() => {
+        this.pending?.unsubscribe();
+        this.loading.set(true);
+      });
+      const timer = setTimeout(load, SETTLE_MS);
+      onCleanup(() => clearTimeout(timer));
     });
     effect(() => {
       const choice = this.choice();
-      untracked(() => saveChoice(this.service(), choice));
+      // Nothing is on offer once the session is closed: what was picked stays for the next one.
+      untracked(() => this.offered().length && saveChoice(choice));
     });
     inject(DestroyRef).onDestroy(() => this.pending?.unsubscribe());
   }

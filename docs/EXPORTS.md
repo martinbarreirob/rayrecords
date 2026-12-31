@@ -1,38 +1,37 @@
-# Exports: one module, adapted to each service
+# Exports: one for the whole business
 
-Status: **design, not built**.
+Status: **built** for `management` and `appointments`; the rest of the document is design.
 
 Exports are **one common module** (period, formats, packaging, preview, generation, jobs). Each
-service plugs in its own **blocks**: what it can export and how it builds the rows. The screen and
-the API are the same everywhere; what a user sees depends on the services they have
-(`packages/shared/src/services.ts`).
+service plugs in its own **blocks**: what it can export and how it builds the rows. There is **one
+screen**, `/exportacion`, in the group «Negocio» like the dashboard: it offers the blocks of every
+service the user has (`packages/shared/src/services.ts`), and one download joins them.
 
-| Service                     | Area entry                  | What it exports (blocks)                                                                                       |
-| --------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `management` (Gestión)      | `/gestion/exportacion`      | Cash closes, sales by VAT, issued invoices, tickets, purchase invoices, sales by category. For the accountant. |
-| `restaurant` (Restauración) | `/restauracion/exportacion` | Reservation book, covers and occupancy by service, no-shows and cancellations, customer list.                  |
-| `appointments` (Citas)      | `/citas/exportacion`        | Appointments, attendance and no-shows, income by service and professional, issued invoices, client list.       |
-| `personal` (optional)       | `/cuenta/exportacion`       | Expenses by category and account, movements, and the full JSON backup.                                         |
+| Service                     | What it exports (blocks)                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `management` (Gestión)      | Cash closes, sales by VAT, issued invoices, tickets, purchase invoices, sales by category. For the accountant. |
+| `restaurant` (Restauración) | Reservation book, covers and occupancy by service, no-shows and cancellations, customer list.                  |
+| `appointments` (Citas)      | Appointments, attendance and no-shows, income by service and professional, issued invoices, client list.       |
+| `personal` (optional)       | Expenses by category and account, movements, and the full JSON backup.                                         |
 
 The app does **not** do the tax work (no VAT returns, no model 303 or 130, no ledger entries): the
 business leaves that to its accountant (`gestoría`). Exports only hand over clean, consistent data.
 
-It grows out of «Caja / Exportar» (`/gestion/caja/exportar`, CSV of closes, VAT by day and rate,
-and tickets: `apps/api/src/modules/cash/export.ts`), whose tables become the first blocks of the
-`management` provider. That page links to the new one and goes away once CSV is covered.
+It grew out of «Caja / Exportar», whose tables (`apps/api/src/modules/cash/export.ts`) are the first
+blocks of the `management` provider.
 
 ## 1. The common module
 
 ### 1.1 What every export has
 
 - **Period**: a month, a quarter, a year or a range of months (`2026-11`, `2026-T4`, `2026`,
-  `2026-01_2026-06`). The picker of «Caja / Exportar» is reused. Default: last month.
+  `2026-01_2026-06`). Default: last month.
 - **Blocks**: what to include, ticks with one line each. Each block declares its formats, whether it
   is on by default, and options of its own (a switch, a filter).
 - **Format**: Excel (.xlsx), PDF and CSV.
 - **Preview**: the figures of the period, the checks of each provider (for example sales against
   closes) and the first rows of each block.
-- **Header** of every document: the business (`BusinessSchema`: name, tax id, address), the service,
+- **Header** of every document: the business (`BusinessSchema`: name, tax id, address), the services,
   the period and when it was generated.
 
 ### 1.2 Packaging rule
@@ -51,7 +50,12 @@ Excel cells are real numbers with a euro format and dates as dates, so the accou
 and add up; the totals rows are written as values (a streamed sheet cannot hold formulas over rows
 it has already let go). File names come from `exportPlan` in `shared`:
 `<service>[-<block> when only one]-<period>.<ext>`, with the period as `2026-11`, `2026-T4`, `2026`
-or `<from>_<to>`.
+or `<from>_<to>`. With blocks of several services the file is `negocio-<period>.<ext>`; a CSV holds one
+block, so it keeps the word of its own service.
+
+**The figures of the services are never added up.** «Resumen», the first page of the PDF and the
+preview give those of each service apart: an appointment charged at the till is in both, by its price in
+Citas and by its ticket in Gestión. The dashboard is where they come together, counting it once.
 
 ### 1.3 Provider contract
 
@@ -73,7 +77,6 @@ interface ExportBlockDef {
 
 // apps/api/src/modules/exports/types.ts
 interface ExportProvider {
-  service: ServiceId;
   /** Reads the period once; the session answers the figures, the checks and each table. */
   open(data: Collections, ctx: ExportContext): Promise<ExportSession>;
 }
@@ -88,31 +91,30 @@ interface ExportSession {
 - The **writers** (`writers.ts`: CSV, Excel, PDF) only render `BlockTable`, so a new service adds
   no writer code. `package.ts` applies the packaging rule and streams the file or the ZIP.
 - Table builders are pure functions with their tests (`management-tables.ts`, `closesTable`).
-- A provider is registered in `EXPORT_PROVIDERS` (`routes.ts`); a service without one answers 404.
+- A provider is registered in `EXPORT_PROVIDERS` (`providers.ts`). `openExport` opens the period only in
+  the services of the blocks asked for, once for every file of a ZIP.
 
 ### 1.4 Screen
 
-One component, `features/exports/export-page.ts`, mounted in each area with its service:
-`/gestion/exportacion` shows the `management` blocks, `/restauracion/exportacion` the `restaurant`
-ones, and so on. Top to bottom: Periodo, Qué incluir, Formato («Un archivo por mes» when the period
-spans months), Vista previa, Descargar (with the file name it will get, and progress for long ones).
+`features/exports/export-page.ts`, at `/exportacion`. Top to bottom: Periodo, «Qué incluir» (a list
+per service when the user exports several), Formato («Un archivo por mes» when the period spans
+months), Vista previa (figures, checks and blocks of each service), Descargar (with the file name it
+will get, and progress for long ones). The old addresses of each area lead here.
 
-The last selection is remembered **per service** (`rayrecords.exports.<service>`), so the monthly
-export is: open, check the month, download.
-
-Later, **«Paquete para la gestoría»** from any area: one ZIP with the default blocks of every
-service the user has, a folder per service. Only if a business with several services asks for it.
+The last selection is remembered (`rayrecords.exports`), so the monthly export is: open, check the
+month, download. The first time it starts from the one kept for Gestión when each service had a screen
+of its own (`rayrecords.exports.management`).
 
 ### 1.5 API
 
-| Method | Path                                                                          | Does                                                       |
-| ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `GET`  | `/exports/preview?service&from&to&blocks&invoicesInSummary`                   | Figures, checks and the first rows of each block.          |
-| `GET`  | `/exports/file?service&from&to&blocks&invoicesInSummary&formats&splitByMonth` | The file or the ZIP, streamed, with `Content-Disposition`. |
-| `POST` | `/exports/jobs` · `GET /exports/jobs/:id` · `GET /exports/jobs/:id/file`      | Background jobs (phase 3).                                 |
+| Method | Path                                                                     | Does                                                       |
+| ------ | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `GET`  | `/exports/preview?from&to&blocks&invoicesInSummary`                      | Figures, checks and the first rows of each block.          |
+| `GET`  | `/exports/file?from&to&blocks&invoicesInSummary&formats&splitByMonth`    | The file or the ZIP, streamed, with `Content-Disposition`. |
+| `POST` | `/exports/jobs` · `GET /exports/jobs/:id` · `GET /exports/jobs/:id/file` | Background jobs (phase 3).                                 |
 
 `from` and `to` are days; `blocks` and `formats` are comma lists. There is no catalogue endpoint:
-the screen reads the blocks from `shared` and shows those of the service it is mounted in.
+the screen reads the blocks from `shared` and shows those of the sections the user has.
 
 Access: each block names the section that opens it (`management.exports`), and a request needs that of
 every block it asks for (`service_forbidden` otherwise; see [ADMIN.md](ADMIN.md)). The section is
@@ -284,8 +286,8 @@ works for a service without money from customers.
 ## 6. Phases
 
 1. **Core + management** (done): the generic table, the writers (CSV, Excel, PDF), the packaging
-   rule, the preview and file endpoints, the shared page in `/gestion/exportacion` (choice
-   remembered per service), the `management` blocks (closes, VAT summary, invoices, tickets) and
+   rule, the preview and file endpoints, the shared page (choice
+   remembered), the `management` blocks (closes, VAT summary, invoices, tickets) and
    the closes-against-tickets check. «Caja / Exportar» points to it; the old
    `/cash-closes/export` endpoints are gone.
 2. **Second provider and more blocks**: `restaurant` (it proves the contract with a service that
@@ -293,4 +295,5 @@ works for a service without money from customers.
    `sensitive` blocks with the activity log.
 3. **Big ranges**: background jobs, progress, measured limits; worker threads only if measured.
 4. **Appointments**: the provider is done; exempt VAT and withholding in the invoice block are not.
-5. **Optional**: `personal` provider, «Paquete para la gestoría» across services.
+5. **Optional**: `personal` provider.
+6. **One screen for the business** (done): `/exportacion`, blocks of several services in one file.

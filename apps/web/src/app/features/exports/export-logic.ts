@@ -2,20 +2,19 @@ import {
   EXPORT_BLOCK_IDS,
   EXPORT_FORMATS,
   QUARTER_ORDINALS,
-  exportBlocksOf,
   exportMonths,
   monthEndOf,
+  type ExportBlockDef,
   type ExportBlockId,
   type ExportCell,
   type ExportCellKind,
   type ExportFormat,
-  type ServiceId,
 } from '@rayrecords/shared';
 import { formatCents, formatDate, formatSignedCents } from '../../core/format';
 import { readStored, writeStored } from '../../core/storage';
 
 /*
- * The export screen, common to every service: which days, what was picked last time, and how a
+ * The export screen, one for the whole business: which days, what was picked last time, and how a
  * cell of the preview reads. The catalogue of blocks and the packaging rule live in `shared`
  * (`data-export.ts`), so the screen names the file exactly as the server will.
  */
@@ -116,7 +115,7 @@ export function rangeLabel(from: string, to: string): string {
   return from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to)}`;
 }
 
-/* What was picked: remembered per service, so the monthly export is open, check, download. */
+/* What was picked: remembered, so the monthly export is open, check, download. */
 
 export interface ExportChoice {
   periodKind: ExportPeriodKind;
@@ -126,15 +125,15 @@ export interface ExportChoice {
   splitByMonth: boolean;
 }
 
-const choiceKey = (service: ServiceId) => `rayrecords.exports.${service}`;
+const CHOICE_KEY = 'rayrecords.exports';
+/** Where the choice of Gestión was kept when each service had its own screen. */
+const OLD_CHOICE_KEY = 'rayrecords.exports.management';
 
-/** What a service's screen starts with: its default blocks, Excel, last month. */
-export function defaultChoice(service: ServiceId): ExportChoice {
+/** What the screen starts with: the default ones of the blocks on offer, Excel, last month. */
+export function defaultChoice(offered: readonly ExportBlockDef[]): ExportChoice {
   return {
     periodKind: 'month',
-    blocks: exportBlocksOf(service)
-      .filter((block) => block.defaultOn)
-      .map((block) => block.id),
+    blocks: offered.filter((block) => block.defaultOn).map((block) => block.id),
     formats: ['xlsx'],
     invoicesInSummary: false,
     splitByMonth: false,
@@ -144,18 +143,18 @@ export function defaultChoice(service: ServiceId): ExportChoice {
 const PERIOD_KINDS = new Set<string>(EXPORT_PERIODS.map((period) => period.id));
 
 /**
- * The last choice of a service, read leniently: anything unknown (a block that no longer exists,
- * a format of another time) is dropped, and an empty list falls back to the default.
+ * The last choice, read leniently: anything unknown (a block that no longer exists or is not on
+ * offer, a format of another time) is dropped, and an empty list falls back to the default.
  */
 export function readChoice(
-  service: ServiceId,
-  stored = readStored(choiceKey(service)),
+  offered: readonly ExportBlockDef[],
+  stored = readStored(CHOICE_KEY) ?? readStored(OLD_CHOICE_KEY),
 ): ExportChoice {
-  const fallback = defaultChoice(service);
+  const fallback = defaultChoice(offered);
   if (!stored) return fallback;
   try {
     const raw = JSON.parse(stored) as Partial<Record<keyof ExportChoice, unknown>>;
-    const own = new Set<string>(exportBlocksOf(service).map((block) => block.id));
+    const own = new Set<string>(offered.map((block) => block.id));
     const blocks = Array.isArray(raw.blocks)
       ? EXPORT_BLOCK_IDS.filter((id) => own.has(id) && (raw.blocks as unknown[]).includes(id))
       : [];
@@ -177,8 +176,8 @@ export function readChoice(
   }
 }
 
-export function saveChoice(service: ServiceId, choice: ExportChoice): void {
-  writeStored(choiceKey(service), JSON.stringify(choice));
+export function saveChoice(choice: ExportChoice): void {
+  writeStored(CHOICE_KEY, JSON.stringify(choice));
 }
 
 /** `list` with `item` in or out, in the order of `order`. */

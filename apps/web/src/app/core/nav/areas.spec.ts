@@ -1,5 +1,6 @@
 import {
   DASHBOARD_SECTIONS,
+  EXPORT_SECTIONS,
   SERVICE_IDS,
   type ServiceId,
   SECTION_IDS,
@@ -68,15 +69,18 @@ describe('AREAS', () => {
     }
   });
 
-  it('has one dashboard for the services of the business, opened by any of them', () => {
-    expect(accessOf('/dashboard')).toEqual(DASHBOARD_SECTIONS);
-    for (const section of DASHBOARD_SECTIONS) {
-      expect(canVisit(user(section), '/dashboard')).toBe(true);
-      expect(visibleAreas(user(section)).map(({ id }) => id)).toEqual(['negocio']);
+  it.each([
+    ['/dashboard', DASHBOARD_SECTIONS],
+    ['/exportacion', EXPORT_SECTIONS],
+  ])('has one %s for the services of the business, opened by any of them', (url, sections) => {
+    expect(accessOf(url)).toEqual(sections);
+    for (const section of sections) {
+      expect(canVisit(user(section), url)).toBe(true);
+      const areas = visibleAreas(user(section));
+      expect(areas.map(({ id }) => id)).toEqual(['negocio']);
+      expect(areas[0]!.sections.map((s) => s.url)).toEqual([url]);
     }
-    expect(canVisit(user('appointments.agenda', 'restaurant', 'personal'), '/dashboard')).toBe(
-      false,
-    );
+    expect(canVisit(user('appointments.agenda', 'restaurant', 'personal'), url)).toBe(false);
   });
 
   it('every section address belongs to the area that lists it', () => {
@@ -195,6 +199,11 @@ describe('firstAllowedUrl', () => {
     expect(firstAllowedUrl({ role: 'admin', sections: [] })).toBe('/admin/usuarios');
   });
 
+  it('lands on the exports only without another screen', () => {
+    expect(firstAllowedUrl(user('management.sales', 'management.exports'))).toBe('/gestion/ventas');
+    expect(firstAllowedUrl(user('management.exports'))).toBe('/exportacion');
+  });
+
   it('without any section, the own account', () => {
     expect(firstAllowedUrl(user())).toBe('/cuenta');
     expect(firstAllowedUrl(null)).toBe('/cuenta');
@@ -227,7 +236,7 @@ describe('canVisit', () => {
 
   it('management screens outside the bar need management too', () => {
     expect(canVisit(user('personal', 'restaurant'), '/gestion/tickets/formato')).toBe(false);
-    expect(canVisit(user('management'), '/gestion/exportacion')).toBe(true);
+    expect(canVisit(user('management'), '/gestion/tickets/formato')).toBe(true);
   });
 
   it('the administration is for admins only', () => {

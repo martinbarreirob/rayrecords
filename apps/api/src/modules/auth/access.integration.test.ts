@@ -341,7 +341,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
         'GET /stock/products',
       ],
       'management.exports': [
-        'GET /exports/preview?service=management&from=2026-11-01&to=2026-11-30&blocks=management.closes',
+        'GET /exports/preview?from=2026-11-01&to=2026-11-30&blocks=management.closes',
         'GET /exports/file',
       ],
       'restaurant.reservations': [
@@ -390,7 +390,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
         'DELETE /appointments/clients/:id',
       ],
       'appointments.exports': [
-        'GET /exports/preview?service=appointments&from=2026-11-01&to=2026-11-30&blocks=appointments.list',
+        'GET /exports/preview?from=2026-11-01&to=2026-11-30&blocks=appointments.list',
       ],
       'appointments.services': ['GET /appointments/settings', 'PATCH /appointments/settings'],
       'appointments.page': [
@@ -453,7 +453,7 @@ describe.skipIf(!h)('route access (integration)', { timeout: 30_000 }, () => {
       'appointments.clients': ['GET /appointments', 'GET /appointments/settings'],
       'appointments.exports': [
         'GET /appointments',
-        'GET /exports/preview?service=management&from=2026-11-01&to=2026-11-30&blocks=management.closes',
+        'GET /exports/preview?from=2026-11-01&to=2026-11-30&blocks=management.closes',
       ],
       'appointments.services': ['GET /appointments', 'GET /appointments/page'],
       'appointments.page': ['GET /appointments', 'POST /appointments/close-days'],

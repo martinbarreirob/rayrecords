@@ -1,5 +1,6 @@
 import {
   DASHBOARD_SECTIONS,
+  EXPORT_SECTIONS,
   SECTION_LABELS,
   SERVICE_LABELS,
   isServiceId,
@@ -12,9 +13,9 @@ import type { IconName } from '../ui/tabler-icons.generated';
 
 /**
  * The areas of the app: one per service (Personal, Gestión, Restauración and Citas, with the
- * sections of the shared catalogue), the business as a whole, whose dashboard is one for all of its
- * services, and the administration, for admins only. Each section says what
- * opens it, and everything else here derives from that.
+ * sections of the shared catalogue), the business as a whole, whose dashboard and exports are
+ * one for all of its services, and the administration, for admins only. Each section says what opens
+ * it, and everything else here derives from that.
  * The side bar lists the sections the user may use, one group per area.
  * Pure data and functions, with no Angular and no Zod, so the shell can use them without cost.
  */
@@ -35,6 +36,8 @@ export interface Section {
   readonly icon: IconName;
   /** What opens the section and every address under it. */
   readonly access: Access;
+  /** Never where the user lands while they have another screen: it is used now and then. */
+  readonly occasional?: boolean;
 }
 
 /** The parts of a user the navigation looks at. */
@@ -71,13 +74,20 @@ export const AREAS: readonly Area[] = [
   {
     id: 'negocio',
     label: 'Negocio',
-    access: DASHBOARD_SECTIONS,
+    access: [...DASHBOARD_SECTIONS, ...EXPORT_SECTIONS],
     sections: [
       {
         label: 'Dashboard',
         url: '/dashboard',
         icon: 'layout-dashboard',
         access: DASHBOARD_SECTIONS,
+      },
+      {
+        label: 'Exportación',
+        url: '/exportacion',
+        icon: 'file-export',
+        access: EXPORT_SECTIONS,
+        occasional: true,
       },
     ],
   },
@@ -92,7 +102,6 @@ export const AREAS: readonly Area[] = [
       at('management.cash', '/gestion/caja', 'cash-banknote'),
       at('management.purchases', '/gestion/compras', 'truck-delivery'),
       at('management.suppliers', '/gestion/proveedores', 'address-book'),
-      at('management.exports', '/gestion/exportacion', 'file-export'),
     ],
   },
   {
@@ -116,7 +125,6 @@ export const AREAS: readonly Area[] = [
       at('appointments.staff', '/citas/personal', 'id-badge-2'),
       at('appointments.services', '/citas/servicios', 'tag'),
       at('appointments.page', '/citas/pagina', 'world'),
-      at('appointments.exports', '/citas/exportacion', 'table-export'),
     ],
   },
   {
@@ -172,9 +180,13 @@ export function visibleAreas(user: NavUser | null): Area[] {
 /** Where the own account lives: reachable by everyone, and the landing for a user with no section. */
 export const ACCOUNT_URL = '/cuenta';
 
-/** The first section `user` may open, in bar order; `/cuenta` when there is none. */
+/**
+ * The first section `user` may open, in bar order, the occasional ones last; `/cuenta` when there is
+ * none.
+ */
 export function firstAllowedUrl(user: NavUser | null): string {
-  return visibleAreas(user)[0]?.sections[0]?.url ?? ACCOUNT_URL;
+  const sections = visibleAreas(user).flatMap((area) => area.sections);
+  return (sections.find((section) => !section.occasional) ?? sections[0])?.url ?? ACCOUNT_URL;
 }
 
 /**

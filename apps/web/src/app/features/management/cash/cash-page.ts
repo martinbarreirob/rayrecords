@@ -81,9 +81,9 @@ import { CashUndoReopenDialog } from './cash-undo-reopen-dialog';
       [stretchActions]="true"
     >
       <a
-        *appIfCan="'/gestion/exportacion'"
+        *appIfCan="'/exportacion'"
         class="btn export"
-        routerLink="/gestion/exportacion"
+        routerLink="/exportacion"
         title="Exportar para la gestoría"
       >
         <app-icon name="download" />

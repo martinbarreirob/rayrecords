@@ -1,8 +1,8 @@
 import { MONTH_NAMES, addDays, daysBetween, isValidDateOnly } from './dates';
-import type { SectionId, ServiceId } from './services';
+import { SERVICE_IDS, type SectionId, type ServiceId } from './services';
 
 /*
- * The export module, common to every service: what a table looks like, which blocks each service
+ * The export module, one for the whole business: what a table looks like, which blocks each service
  * offers, the formats, how a selection is packed (one file or a ZIP) and the file names. No Zod
  * here, so the web reads the catalogue without pulling Zod into its bundle; the request schema is
  * in `schemas/data-export.ts`. See docs/EXPORTS.md.
@@ -154,15 +154,15 @@ export function exportBlock(id: ExportBlockId): ExportBlockDef {
   return BLOCKS_BY_ID.get(id)!;
 }
 
-/** The blocks of a service, in catalogue order. */
-export function exportBlocksOf(service: ServiceId): ExportBlockDef[] {
-  return EXPORT_BLOCKS.filter((block) => block.service === service);
+/** The blocks an account may export: those of the sections it has, in catalogue order. */
+export function exportBlocksFor(sections: readonly SectionId[]): ExportBlockDef[] {
+  return EXPORT_BLOCKS.filter((block) => sections.includes(block.section));
 }
 
-/** The sections that give something to export. */
-export const EXPORT_SECTIONS: readonly SectionId[] = [
-  ...new Set(EXPORT_BLOCKS.map((block) => block.section)),
-];
+/** The services some blocks belong to, in the order of the app. */
+export function exportServicesOf(blocks: readonly ExportBlockId[]): ServiceId[] {
+  return SERVICE_IDS.filter((service) => blocks.some((id) => exportBlock(id).service === service));
+}
 
 /** The word of a service in a file name. */
 export const EXPORT_SERVICE_WORDS: Readonly<Record<ServiceId, string>> = {
@@ -171,6 +171,9 @@ export const EXPORT_SERVICE_WORDS: Readonly<Record<ServiceId, string>> = {
   restaurant: 'restauracion',
   appointments: 'citas',
 };
+
+/** The word of a file that joins several services. */
+const EXPORT_BUSINESS_WORD = 'negocio';
 
 /** The most days one export spans, so it is generated on the spot (longer ones: phase 3). */
 export const MAX_EXPORT_DAYS = 366;
@@ -230,7 +233,6 @@ export function exportPeriodKey(from: string, to: string): string {
 
 /** What is downloaded: what was picked, as the packaging rule reads it. */
 export interface ExportSelection {
-  service: ServiceId;
   from: string;
   to: string;
   blocks: readonly ExportBlockId[];
@@ -255,14 +257,15 @@ export interface ExportPlan {
   parts: ExportPart[];
 }
 
-function partName(
-  service: ServiceId,
-  blocks: readonly ExportBlockId[],
-  period: string,
-  format: ExportFormat,
-) {
+/** How a file of `blocks` starts: the word of their service, or that of the business for several. */
+function originWord(blocks: readonly ExportBlockId[]): string {
+  const [service, ...others] = exportServicesOf(blocks);
+  return service && !others.length ? EXPORT_SERVICE_WORDS[service] : EXPORT_BUSINESS_WORD;
+}
+
+function partName(blocks: readonly ExportBlockId[], period: string, format: ExportFormat) {
   const words = blocks.length === 1 ? `-${exportBlock(blocks[0]!).fileWord}` : '';
-  return `${EXPORT_SERVICE_WORDS[service]}${words}-${period}.${format}`;
+  return `${originWord(blocks)}${words}-${period}.${format}`;
 }
 
 /**
@@ -271,7 +274,7 @@ function partName(
  * as a ZIP, with a folder per month when the period is split.
  */
 export function exportPlan(selection: ExportSelection): ExportPlan {
-  const { service, from, to, formats } = selection;
+  const { from, to, formats } = selection;
   const blocks = EXPORT_BLOCK_IDS.filter((id) => selection.blocks.includes(id));
   const months = exportMonths(from, to);
   const split = selection.splitByMonth && months.length > 1;
@@ -283,7 +286,7 @@ export function exportPlan(selection: ExportSelection): ExportPlan {
       const groups = format === 'csv' ? blocks.map((id) => [id]) : [blocks];
       for (const group of groups) {
         parts.push({
-          path: `${folder}${partName(service, group, period.key, format)}`,
+          path: `${folder}${partName(group, period.key, format)}`,
           format,
           blocks: group,
           from: period.from,
@@ -294,7 +297,7 @@ export function exportPlan(selection: ExportSelection): ExportPlan {
   }
   const zip = parts.length > 1;
   const fileName = zip
-    ? `${EXPORT_SERVICE_WORDS[service]}-${exportPeriodKey(from, to)}.zip`
+    ? `${originWord(blocks)}-${exportPeriodKey(from, to)}.zip`
     : (parts[0]?.path ?? '');
   return { fileName, zip, parts };
 }
@@ -319,7 +322,6 @@ export function exportPeriodLabel(from: string, to: string): string {
 
 /** What the web asks the API for: the preview (no formats) or the file. */
 export interface ExportRequest {
-  service: ServiceId;
   from: string;
   to: string;
   blocks: readonly ExportBlockId[];

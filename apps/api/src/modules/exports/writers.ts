@@ -1,17 +1,16 @@
 import type { Writable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import {
+  SERVICE_LABELS,
   csvAmount,
   csvDate,
   toCsv,
   type ExportCell,
   type ExportCellKind,
-  type ExportCheck,
   type ExportColumn,
-  type ExportFigure,
 } from '@rayrecords/shared';
 import type ExcelJS from 'exceljs';
-import type { BlockTable, ExportHeading } from './types';
+import type { BlockTable, ExportHeading, ExportSummary } from './types';
 
 /*
  * The writers of the export module: each renders `BlockTable`s and knows nothing of what they hold.
@@ -21,11 +20,9 @@ import type { BlockTable, ExportHeading } from './types';
  * figures and checks of the period.
  */
 
-/** The figures and checks of the period, for the «Resumen» sheet and the first page of the PDF. */
-export interface ExportSummary {
-  figures: ExportFigure[];
-  checks: ExportCheck[];
-}
+/** A title of the summary, saying whose it is only when there are several services. */
+const titleOf = (title: string, { service }: ExportSummary, all: readonly ExportSummary[]) =>
+  all.length > 1 ? `${SERVICE_LABELS[service]} · ${title}` : title;
 
 async function put(out: Writable, chunk: string | Buffer): Promise<void> {
   if (out.write(chunk)) return;
@@ -107,7 +104,7 @@ function headingLines(heading: ExportHeading): string[] {
   const who = [business.name, business.taxId && `NIF ${business.taxId}`]
     .filter(Boolean)
     .join(' · ');
-  return [who || 'Sin datos del negocio', `${heading.service} · ${heading.period}`];
+  return [who || 'Sin datos del negocio', `${heading.services} · ${heading.period}`];
 }
 
 /**
@@ -117,7 +114,7 @@ function headingLines(heading: ExportHeading): string[] {
 export async function writeXlsx(
   tables: readonly BlockTable[],
   heading: ExportHeading,
-  summary: ExportSummary,
+  summary: readonly ExportSummary[],
   out: Writable,
 ): Promise<void> {
   const { default: Excel } = await import('exceljs');
@@ -136,20 +133,22 @@ export async function writeXlsx(
   resumen.addRow([lines[1]]);
   resumen.addRow([`Generado el ${csvDate(heading.generatedAt).join(' ')}`]).font = { italic: true };
   resumen.addRow([]);
-  resumen.addRow(['Cifras del periodo']).font = { bold: true };
-  for (const figure of summary.figures) {
-    const row = resumen.addRow([
-      figure.label,
-      figure.kind === 'money' ? figure.value / 100 : figure.value,
-    ]);
-    if (figure.kind === 'money') row.getCell(2).numFmt = MONEY_FORMAT;
+  for (const part of summary) {
+    resumen.addRow([titleOf('Cifras del periodo', part, summary)]).font = { bold: true };
+    for (const figure of part.figures) {
+      const row = resumen.addRow([
+        figure.label,
+        figure.kind === 'money' ? figure.value / 100 : figure.value,
+      ]);
+      if (figure.kind === 'money') row.getCell(2).numFmt = MONEY_FORMAT;
+    }
+    resumen.addRow([]);
+    resumen.addRow([titleOf('Comprobaciones', part, summary)]).font = { bold: true };
+    for (const check of part.checks) {
+      resumen.addRow([check.label, check.ok ? 'Correcto' : 'Revisar', check.detail]);
+    }
+    resumen.addRow([]);
   }
-  resumen.addRow([]);
-  resumen.addRow(['Comprobaciones']).font = { bold: true };
-  for (const check of summary.checks) {
-    resumen.addRow([check.label, check.ok ? 'Correcto' : 'Revisar', check.detail]);
-  }
-  resumen.addRow([]);
   resumen.addRow(['Contenido']).font = { bold: true };
   for (const table of tables) resumen.addRow([table.title, table.rowCount, 'filas']);
   resumen.commit();
@@ -381,13 +380,13 @@ async function pdfTable(doc: Pdf, table: BlockTable, out: Writable): Promise<voi
 export async function writePdf(
   tables: readonly BlockTable[],
   heading: ExportHeading,
-  summary: ExportSummary,
+  summary: readonly ExportSummary[],
   out: Writable,
 ): Promise<void> {
   const { default: PDFDocument } = await import('pdfkit');
   const doc = new PDFDocument({
     ...PAGE,
-    info: { Title: `${heading.service} · ${heading.period}`, Author: heading.business.name },
+    info: { Title: `${heading.services} · ${heading.period}`, Author: heading.business.name },
   });
   doc.pipe(out);
   const lines = headingLines(heading).map(pdfSafe);
@@ -427,23 +426,26 @@ export async function writePdf(
     .font('Helvetica')
     .fontSize(11)
     .fillColor(INK)
-    .text(`Exportación de ${heading.service} · ${heading.period}`);
+    .text(`Exportación de ${heading.services} · ${heading.period}`);
   doc
     .fontSize(8)
     .fillColor(MUTED)
     .text(`Generado el ${csvDate(heading.generatedAt).join(' ')}. Importes en euros.`);
 
-  doc.moveDown(1).font('Helvetica-Bold').fontSize(10).fillColor(INK).text('Cifras del periodo');
-  doc.moveDown(0.3).font('Helvetica').fontSize(9);
-  for (const figure of summary.figures) {
-    const value =
-      figure.kind === 'money' ? `${AMOUNT.format(figure.value / 100)} €` : String(figure.value);
-    doc.text(`${figure.label}: ${value}`);
-  }
-  if (summary.checks.length) {
-    doc.moveDown(0.8).font('Helvetica-Bold').fontSize(10).text('Comprobaciones');
+  for (const part of summary) {
+    doc.moveDown(1).font('Helvetica-Bold').fontSize(10).fillColor(INK);
+    doc.text(titleOf('Cifras del periodo', part, summary));
     doc.moveDown(0.3).font('Helvetica').fontSize(9);
-    for (const check of summary.checks) {
+    for (const figure of part.figures) {
+      const value =
+        figure.kind === 'money' ? `${AMOUNT.format(figure.value / 100)} €` : String(figure.value);
+      doc.text(`${figure.label}: ${value}`);
+    }
+    if (!part.checks.length) continue;
+    doc.moveDown(0.8).font('Helvetica-Bold').fontSize(10);
+    doc.text(titleOf('Comprobaciones', part, summary));
+    doc.moveDown(0.3).font('Helvetica').fontSize(9);
+    for (const check of part.checks) {
       doc.text(`${check.ok ? 'Correcto' : 'Revisar'} · ${check.label}. ${check.detail}`);
     }
   }

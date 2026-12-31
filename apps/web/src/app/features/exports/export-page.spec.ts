@@ -1,13 +1,15 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { ExportPreview, ExportRequest } from '@rayrecords/shared';
+import type { ExportPreview, ExportRequest, SectionId } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import { AuthStore } from '../../core/auth/auth.store';
 import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 import { ExportPage } from './export-page';
 
-const preview: ExportPreview = {
+const sales: ExportPreview['services'][number] = {
+  service: 'management',
   figures: [
     { label: 'Cierres', kind: 'int', value: 30 },
     { label: 'Ventas', kind: 'money', value: 123456 },
@@ -35,20 +37,36 @@ const preview: ExportPreview = {
   ],
 };
 
+const appointments: ExportPreview['services'][number] = {
+  service: 'appointments',
+  figures: [{ label: 'Citas', kind: 'int', value: 12 }],
+  checks: [],
+  blocks: [{ id: 'appointments.list', columns: [], rows: [], rowCount: 0, footer: [] }],
+};
+
 describe('ExportPage', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  function setup() {
+  function setup(sections: SectionId[] = ['management.exports'], services = [sales]) {
     const api = {
-      exportPreview: vi.fn((_request: ExportRequest) => of(preview)),
+      exportPreview: vi.fn((_request: ExportRequest) => of({ services })),
       exportFile: vi.fn((_request: ExportRequest) => of(new Blob(['x']))),
     };
     TestBed.configureTestingModule({
       providers: [provideRouter([]), providePrimeNgTheme(), { provide: ApiClient, useValue: api }],
     });
+    TestBed.inject(AuthStore).user.set({
+      id: 'a'.repeat(24),
+      username: 'martin',
+      theme: 'system',
+      contrast: false,
+      role: 'user',
+      services: [],
+      sections,
+      mustChangePassword: false,
+    });
     const fixture = TestBed.createComponent(ExportPage);
-    fixture.componentRef.setInput('service', 'management');
     fixture.detectChanges();
     return { fixture, api };
   }
@@ -66,7 +84,7 @@ describe('ExportPage', () => {
       (node) => text(node) === label,
     )!;
 
-  it('lists the blocks of its service and previews the default ones for last month', () => {
+  it('lists the blocks of the only service and previews the default ones for last month', () => {
     const { fixture, api } = setup();
     const labels = [...el(fixture).querySelectorAll('.kind strong')].map(text);
     expect(labels).toEqual([
@@ -75,14 +93,37 @@ describe('ExportPage', () => {
       'Facturas emitidas',
       'Detalle de tickets',
     ]);
+    expect([...el(fixture).querySelectorAll('legend')].map(text)).toEqual(['Qué incluir']);
     const request = api.exportPreview.mock.calls.at(-1)![0];
     expect(request).toMatchObject({
-      service: 'management',
       blocks: ['management.closes', 'management.vat', 'management.invoices'],
       invoicesInSummary: false,
     });
     expect(request.from.endsWith('-01')).toBe(true);
     expect(request.formats).toBeUndefined();
+  });
+
+  it('joins the services the user exports, each with its blocks and its figures', () => {
+    const { fixture, api } = setup(
+      ['management.exports', 'appointments.exports'],
+      [sales, appointments],
+    );
+    const root = el(fixture);
+    expect([...root.querySelectorAll('legend')].map(text)).toEqual([
+      'Qué incluir de Gestión',
+      'Qué incluir de Citas',
+    ]);
+    expect(api.exportPreview.mock.calls.at(-1)![0].blocks).toEqual([
+      'management.closes',
+      'management.vat',
+      'management.invoices',
+      'appointments.list',
+      'appointments.services',
+    ]);
+    const parts = [...root.querySelectorAll('.service')];
+    expect(parts.map((part) => text(part.querySelector('h3')))).toEqual(['Gestión', 'Citas']);
+    expect(text(parts[1]!.querySelector('.stat-strip'))).toBe('Citas12');
+    expect(text(root.querySelector('.preview-foot .muted'))).toMatch(/^negocio-/);
   });
 
   it('shows the figures, the checks and the first rows with how many are left', () => {
@@ -92,23 +133,37 @@ describe('ExportPage', () => {
     expect(text(root.querySelector('.checks'))).toContain('Revisar · Cierres y tickets.');
     expect(root.querySelector('.checks .state-dot.success')).toBeNull();
     const block = root.querySelector('.block')!;
-    expect(text(block.querySelector('h3'))).toBe('Resumen de ventas por IVA 31 filas');
+    expect(text(block.querySelector('h4'))).toBe('Resumen de ventas por IVA 31 filas');
     expect(text(block.querySelector('.more'))).toBe('… 30 filas más');
   });
 
-  it('asks again when a block or its option changes, and remembers the choice', () => {
+  it('asks again, once, when a block and its option change, and remembers the choice', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { fixture, api } = setup();
     checkbox(fixture, 'Detalle de tickets').click();
     fixture.detectChanges();
     checkbox(fixture, 'Incluir las facturas en el resumen').click();
     fixture.detectChanges();
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(api.exportPreview).toHaveBeenCalledTimes(2);
     expect(api.exportPreview.mock.calls.at(-1)![0]).toMatchObject({
       blocks: ['management.closes', 'management.vat', 'management.invoices', 'management.tickets'],
       invoicesInSummary: true,
     });
-    const stored = JSON.parse(localStorage.getItem('rayrecords.exports.management')!);
+    const stored = JSON.parse(localStorage.getItem('rayrecords.exports')!);
     expect(stored.blocks).toContain('management.tickets');
     expect(stored.invoicesInSummary).toBe(true);
+  });
+
+  it('keeps what was picked when the session is closed on it', () => {
+    const { fixture } = setup();
+    checkbox(fixture, 'Detalle de tickets').click();
+    fixture.detectChanges();
+    TestBed.inject(AuthStore).user.set(null);
+    fixture.detectChanges();
+    const stored = JSON.parse(localStorage.getItem('rayrecords.exports')!);
+    expect(stored.blocks).toContain('management.tickets');
   });
 
   it('names the file by the packaging rule and downloads with the formats picked', () => {
