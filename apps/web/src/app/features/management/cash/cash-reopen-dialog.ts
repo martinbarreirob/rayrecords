@@ -42,17 +42,19 @@ import { formatCents } from '../../../core/format';
               apuntan como una salida para que el recuento cuadre.
             </p>
           }
-          <label class="field">
-            <span>Motivo</span>
-            <textarea
-              class="textarea"
-              rows="2"
-              maxlength="500"
-              placeholder="Opcional: faltaba un ticket, un pago mal marcado…"
-              [ngModel]="reason()"
-              (ngModelChange)="reason.set($event)"
-            ></textarea>
-          </label>
+          <div class="field-rows">
+            <label class="field">
+              <span>Motivo</span>
+              <textarea
+                class="textarea"
+                rows="2"
+                maxlength="500"
+                placeholder="Opcional: faltaba un ticket, un pago mal marcado…"
+                [ngModel]="reason()"
+                (ngModelChange)="reason.set($event)"
+              ></textarea>
+            </label>
+          </div>
           @if (error(); as message) {
             <p class="alert" role="alert">{{ message }}</p>
           }

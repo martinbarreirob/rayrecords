@@ -42,7 +42,7 @@
 
 @include bp.from(tablet) {
   :host {
-    padding-bottom: var(--space-4);
+    padding-bottom: var(--foot-gap);
   }
 
   .layout {
@@ -279,12 +279,16 @@
 
   .detail-sheet {
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden auto;
     overscroll-behavior: contain;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: var(--foot-gap);
 
     .detail-body {
-      padding-top: var(--space-4);
+      padding-block: var(--space-4) 0;
+    }
+
+    .detail-foot {
+      padding-bottom: 0;
     }
   }
 }

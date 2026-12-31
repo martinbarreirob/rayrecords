@@ -12,8 +12,6 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
   host: { class: 'field-rows' },
   imports: [FormsModule],
   styles: `
-    @use '../../core/ui/breakpoints' as bp;
-
     :host,
     fieldset {
       display: grid;
@@ -23,13 +21,6 @@ import { CONTACT_LIMITS, type ContactDraft, type ContactField } from './account-
 
     .wide {
       grid-column: 1 / -1;
-    }
-
-    @include bp.below(tablet) {
-      :host,
-      fieldset {
-        grid-template-columns: minmax(0, 1fr);
-      }
     }
   `,
   template: `

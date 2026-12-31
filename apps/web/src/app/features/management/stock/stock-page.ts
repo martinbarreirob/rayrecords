@@ -57,6 +57,7 @@ import { byName } from '../../../core/text';
 import { NoticeService } from '../../../core/ui/notice.service';
 import { withManufacturer } from '../manufacturers/manufacturers-logic';
 import { dangerQuestion } from '../../../core/ui/confirmations';
+import { prefersNativePickers } from '../../../core/ui/native-pickers';
 
 /**
  * The whole stock in one table, with a search box and a menu of filters. Products are added
@@ -143,6 +144,7 @@ import { dangerQuestion } from '../../../core/ui/confirmations';
                 [ngModel]="manufacturer()"
                 (ngModelChange)="setManufacturer($event)"
                 [filter]="manufacturerOptions().length > 8"
+                [autofocusFilter]="focusSearch"
                 filterBy="name"
                 filterPlaceholder="Buscar proveedor"
                 ariaLabelledBy="stock-filter-manufacturer"
@@ -335,6 +337,8 @@ import { dangerQuestion } from '../../../core/ui/confirmations';
   `,
 })
 export class StockPage {
+  protected readonly focusSearch = !prefersNativePickers();
+
   private readonly api = inject(ApiClient);
   private readonly notices = inject(NoticeService);
   private readonly route = inject(ActivatedRoute);

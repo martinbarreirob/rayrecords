@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { tableSetKey } from '@rayrecords/shared';
 import { SelectModule } from 'primeng/select';
 import { tableChoiceLabel, type TableChoice } from './reservations-logic';
+import { prefersNativePickers } from '../../core/ui/native-pickers';
 
 /**
  * Picks the table (or tables pushed together) of a reservation by hand, without dragging: each
@@ -13,6 +14,16 @@ import { tableChoiceLabel, type TableChoice } from './reservations-logic';
   selector: 'app-table-picker',
   host: { class: 'is-pick' },
   imports: [FormsModule, SelectModule],
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+
+    p-select {
+      width: 100%;
+    }
+  `,
   template: `
     <p-select
       [options]="options()"
@@ -23,6 +34,7 @@ import { tableChoiceLabel, type TableChoice } from './reservations-logic';
       [ngModelOptions]="{ standalone: true }"
       [ariaLabelledBy]="labelledBy()"
       [filter]="options().length > 8"
+      [autofocusFilter]="focusSearch"
       filterBy="label"
       appendTo="body"
       styleClass="w-full"
@@ -30,6 +42,8 @@ import { tableChoiceLabel, type TableChoice } from './reservations-logic';
   `,
 })
 export class TablePicker {
+  protected readonly focusSearch = !prefersNativePickers();
+
   readonly choices = input.required<readonly TableChoice[]>();
   /** The tables chosen now (empty: none). */
   readonly value = input<readonly string[]>([]);

@@ -30,7 +30,7 @@ const TAKE_STEPS = [-10, -5, -1] as const;
 /**
  * The phone's way to see and edit a product: a bottom sheet over the stock list. Peeking it shows
  * the product (its figures and the actions "Ajustar stock", "Editar", "Desactivar" and "Eliminar"; the stock
- * level tag sits at the right of the title); "Ajustar stock" swaps that for the current stock over
+ * level tag sits under the name and the cross at its right); "Ajustar stock" swaps that for the current stock over
  * a plain field with −10/−5/−1 on its left and +1/+5/+10 on its right (typed, a minus takes units
  * out); expanded it is the shared `ProductForm`. With no `row` it creates a new product, directly expanded.
  */
@@ -49,7 +49,12 @@ const TAKE_STEPS = [-10, -5, -1] as const;
 
     .level {
       flex: none;
-      align-self: flex-start;
+    }
+
+    .sub {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
     }
 
     .heading {
@@ -60,9 +65,8 @@ const TAKE_STEPS = [-10, -5, -1] as const;
     }
 
     .name {
-      font-size: var(--text-lg);
-      font-weight: 600;
-      line-height: 24px;
+      font-size: var(--text-xl);
+      line-height: 26px;
     }
 
     :is(.sub, .meta) {
@@ -126,6 +130,12 @@ const TAKE_STEPS = [-10, -5, -1] as const;
         min-width: 0;
       }
 
+      /* The buttons inside are 44 px tall. */
+      .segmented,
+      .input {
+        min-height: var(--form-row);
+      }
+
       .segmented > button {
         padding-inline: 0;
         font-variant-numeric: tabular-nums;
@@ -159,8 +169,8 @@ const TAKE_STEPS = [-10, -5, -1] as const;
     .scroll {
       flex: 1 1 auto;
       min-height: 0;
-      padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
-      overflow-y: auto;
+      padding: var(--space-3) var(--space-4) var(--foot-gap);
+      overflow: hidden auto;
       overscroll-behavior: contain;
     }
 
@@ -182,21 +192,31 @@ const TAKE_STEPS = [-10, -5, -1] as const;
           <div class="title">
             <app-category-badge size="xl" [look]="product.category ?? uncategorized" />
             <div class="heading">
-              <strong class="name truncate">{{ product.name }}</strong>
-              <span class="sub muted truncate">
-                {{ product.categoryName }}
-                @if (product.sku) {
-                  · Ref. {{ product.sku }}
+              <h2 class="name truncate">{{ product.name }}</h2>
+              <div class="sub muted">
+                <span class="truncate">
+                  {{ product.categoryName }}
+                  @if (product.sku) {
+                    · Ref. {{ product.sku }}
+                  }
+                </span>
+                @if (product.inactive) {
+                  <span class="badge level">Inactivo</span>
+                } @else if (product.level === 'out') {
+                  <span class="badge danger level">Agotado</span>
+                } @else if (product.level === 'low') {
+                  <span class="badge warning level">Bajo</span>
                 }
-              </span>
+              </div>
             </div>
-            @if (product.inactive) {
-              <span class="badge level">Inactivo</span>
-            } @else if (product.level === 'out') {
-              <span class="badge danger level">Agotado</span>
-            } @else if (product.level === 'low') {
-              <span class="badge warning level">Bajo</span>
-            }
+            <button
+              type="button"
+              class="btn icon"
+              aria-label="Cerrar"
+              (click)="state.set('closed')"
+            >
+              <app-icon name="x" />
+            </button>
           </div>
           @if (restocking()) {
             <form class="restock" (submit)="$event.preventDefault(); restock(product)">
@@ -287,22 +307,22 @@ const TAKE_STEPS = [-10, -5, -1] as const;
             @if (meta(product); as text) {
               <p class="meta muted">{{ text }}</p>
             }
-            <div class="action-list actions">
+            <div class="dd-menu actions">
               @if (product.level !== 'none') {
-                <button type="button" class="action-row" (click)="openRestock()">
+                <button type="button" class="dd-opt" (click)="openRestock()">
                   <app-icon name="plus" />
                   Ajustar stock
                 </button>
               }
-              <button type="button" class="action-row" (click)="state.set('expanded')">
+              <button type="button" class="dd-opt" (click)="state.set('expanded')">
                 <app-icon name="pencil" />
                 Editar producto
               </button>
-              <button type="button" class="action-row" (click)="saleToggled.emit(product)">
+              <button type="button" class="dd-opt" (click)="saleToggled.emit(product)">
                 <app-icon [name]="product.inactive ? 'eye' : 'eye-off'" />
                 {{ product.inactive ? 'Activar' : 'Desactivar' }}
               </button>
-              <button type="button" class="action-row danger" (click)="removed.emit(product)">
+              <button type="button" class="dd-opt danger" (click)="removed.emit(product)">
                 <app-icon name="trash" />
                 Eliminar
               </button>

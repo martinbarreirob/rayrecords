@@ -16,6 +16,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Icon } from './icon';
 import { GLIDE } from './smooth-height';
 import { prefersReducedMotion } from './viewport';
 
@@ -75,6 +76,7 @@ const stack: BottomSheet[] = [];
 
 @Component({
   selector: 'app-bottom-sheet',
+  imports: [Icon],
   host: { class: 'sheet-host' },
   styles: `
     @use './surface';
@@ -106,7 +108,7 @@ const stack: BottomSheet[] = [];
       --sheet-drag: 0px;
       --sheet-peek: 140px;
       /* Almost all of what is in sight: a little of the page shows behind, as in iOS. */
-      --sheet-max: calc(var(--sheet-room, 100dvh) - env(safe-area-inset-top, 0px) - 12px);
+      --sheet-max: calc(var(--sheet-room, 100dvh) - var(--safe-top) - 12px);
       position: fixed;
       right: 0;
       bottom: var(--sheet-keyboard, 0px);
@@ -207,6 +209,18 @@ const stack: BottomSheet[] = [];
       transform: translateX(-50%);
     }
 
+    /* Over the header: that one is a button itself, so the cross cannot be in it. */
+    .cross {
+      position: absolute;
+      z-index: 1;
+      top: calc(var(--space-5) + var(--space-1));
+      right: var(--space-4);
+    }
+
+    .crossed .toggle {
+      padding-right: calc(var(--touch-target) + 2 * var(--space-4));
+    }
+
     /* The summary and the body share the place under the grip. */
     .stage {
       display: grid;
@@ -230,7 +244,7 @@ const stack: BottomSheet[] = [];
     .peek {
       align-self: start;
       max-height: 100%;
-      padding: 0 var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+      padding: 0 var(--space-4) var(--foot-gap);
       touch-action: none;
       user-select: none;
     }
@@ -259,6 +273,25 @@ const stack: BottomSheet[] = [];
     .bare .body {
       border-top: 0;
     }
+
+    /* The options of a sheet, as the rows of its forms: one block split by hairlines. */
+    .sheet ::ng-deep .dd-menu {
+      @include surface.rule-between(var(--space-4), var(--space-4));
+
+      @include surface.form-block;
+
+      margin-inline: 0;
+      overflow: hidden;
+      border-top: 0;
+
+      .dd-opt.dd-opt {
+        min-height: var(--form-row);
+        margin-top: 0;
+        padding-inline: var(--space-4);
+        border-radius: 0;
+        font-size: var(--text-lg);
+      }
+    }
   `,
   template: `
     <div
@@ -283,10 +316,12 @@ const stack: BottomSheet[] = [];
       [class.stacked]="stacked()"
       [class.covered]="covered()"
       [class.bare]="bare()"
+      [class.crossed]="crossed()"
       [class.collapsible]="collapsible()"
       [style.--sheet-drag]="dragOffset() + 'px'"
       [style.--sheet-peek]="peekHeight() + 'px'"
       [style.--sheet-keyboard]="keyboard() + 'px'"
+      [style.--foot-gap]="keyboard() ? 'var(--space-4)' : null"
       [style.--sheet-room]="room()"
       (pointerdown)="onDown($event)"
       (dragstart)="$event.preventDefault()"
@@ -304,6 +339,11 @@ const stack: BottomSheet[] = [];
         <span class="grip" aria-hidden="true"></span>
         <ng-content select="[sheetHeader]" />
       </button>
+      @if (crossed()) {
+        <button type="button" class="btn icon cross" aria-label="Cerrar" (click)="tryClose()">
+          <app-icon name="x" />
+        </button>
+      }
       <div class="stage">
         <div
           class="body"
@@ -312,6 +352,15 @@ const stack: BottomSheet[] = [];
           [class.out]="open() === 0"
           [style.opacity]="bodyOpacity()"
         >
+          @if (heading(); as title) {
+            <header class="sheet-bar">
+              <span></span>
+              <h2>{{ title }}</h2>
+              <button type="button" class="btn icon" aria-label="Cerrar" (click)="tryClose()">
+                <app-icon name="x" />
+              </button>
+            </header>
+          }
           <ng-content />
         </div>
         @if (collapsible()) {
@@ -342,6 +391,9 @@ export class BottomSheet {
   /** No header: only the grip, and the body right under it. */
   readonly bare = input(false, { transform: booleanAttribute });
 
+  /** With `bare`, the title of one that only closes: a bar with it and a cross. */
+  readonly heading = input('');
+
   /** Opened from another sheet, it is a step in: it takes its place, and gives it back. */
   readonly step = input(false);
   /** It took the place of another one. */
@@ -368,6 +420,8 @@ export class BottomSheet {
   /** One is gone before the other is halfway in, so their texts are never read together. */
   protected readonly peekOpacity = computed(() => clamp(1 - this.open() * 2, 0, 1));
   protected readonly bodyOpacity = computed(() => clamp(this.open() * 2 - 0.6, 0, 1));
+  /** One that only opens and closes has a cross; one with a form (`bare`) brings its own. */
+  protected readonly crossed = computed(() => !this.bare() && !this.collapsible());
   protected readonly toggleLabel = computed(() => {
     if (!this.collapsible()) return 'Cerrar';
     return this.state() === 'expanded' ? 'Reducir' : 'Ampliar';

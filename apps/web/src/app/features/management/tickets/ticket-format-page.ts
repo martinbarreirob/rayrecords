@@ -211,7 +211,7 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
 
     @include bp.from(laptop) {
       :host {
-        padding-bottom: var(--space-4);
+        padding-bottom: var(--foot-gap);
       }
 
       .shell {
@@ -277,7 +277,7 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
 
       .preview-open {
         position: sticky;
-        bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+        bottom: var(--foot-gap);
         z-index: var(--z-nav);
         display: flex;
         width: fit-content;
@@ -285,14 +285,8 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
         box-shadow: var(--float-shadow);
       }
 
-      .sheet-title {
-        font-size: var(--text-lg);
-        font-weight: 600;
-      }
-
       .sheet-preview {
-        padding: var(--space-3) var(--space-4)
-          calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+        padding: 0 var(--space-4) var(--foot-gap);
 
         .scroller {
           flex: 0 1 auto;
@@ -575,10 +569,11 @@ const PREVIEW_MM: Record<PaperWidth, number> = { 58: 56, 80: 80 };
       </button>
       <app-bottom-sheet
         label="Vista previa del ticket"
+        heading="Vista previa"
+        bare
         [collapsible]="false"
         [(state)]="previewSheet"
       >
-        <span sheetHeader class="sheet-title">Vista previa</span>
         <div class="preview sheet-preview"><ng-container [ngTemplateOutlet]="receipt" /></div>
       </app-bottom-sheet>
     }

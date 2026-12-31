@@ -27,7 +27,7 @@
         <strong>{{ dayName() }}</strong>
         <span class="num truncate">{{ dayHours() }}</span>
       </span>
-      <app-icon name="chevron-down" />
+      <app-icon name="settings" />
     </button>
   } @else {
     @if (store.team()) {
@@ -92,15 +92,16 @@
   }
   @if (!isPhone() || view() === 'day') {
     <app-dropdown
-      [buttonClass]="tight() ? 'btn icon' : 'btn'"
+      [buttonClass]="walkInLabel() ? 'btn' : 'btn icon'"
       align="end"
       label="Ocupar ahora, para alguien sin cita"
       [attr.title]="tight() ? 'Ocupar ahora' : null"
     >
-      <ng-container trigger
-        ><app-icon name="clock" />{{ tight() ? '' : ' Ocupar ahora' }}</ng-container
-      >
+      <ng-container trigger><app-icon name="clock" /> {{ walkInLabel() }}</ng-container>
       <div panel class="dd-menu" role="menu">
+        @if (tight()) {
+          <p class="dd-title">Ocupar desde ahora</p>
+        }
         @if (everyone()) {
           <p class="dd-title">Con quién</p>
           @for (p of store.people(); track p.id) {
@@ -526,6 +527,8 @@
 @if (daySheet()) {
   <app-card-modal
     [label]="'Horario del ' + dayTitle(date())"
+    [heading]="dayTitle(date())"
+    [subheading]="dayLine(store.value(), date(), of(date()))"
     [guarded]="false"
     (closed)="daySheet.set(false)"
   >

@@ -106,14 +106,16 @@ const LONG_DATE = new Intl.DateTimeFormat('es-ES', {
           }
         </dl>
 
-        <div class="field">
-          <span id="mv-edit-category">Categoría</span>
-          <app-category-select
-            [options]="options()"
-            [value]="draft()"
-            (valueChange)="draft.set($event ?? '')"
-            ariaLabelledBy="mv-edit-category"
-          />
+        <div class="field-rows">
+          <div class="field">
+            <span id="mv-edit-category">Categoría</span>
+            <app-category-select
+              [options]="options()"
+              [value]="draft()"
+              (valueChange)="draft.set($event ?? '')"
+              ariaLabelledBy="mv-edit-category"
+            />
+          </div>
         </div>
       }
     </app-card-modal>

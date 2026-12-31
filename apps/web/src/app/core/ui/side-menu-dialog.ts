@@ -34,10 +34,10 @@ import { CardModal } from './card-modal';
         min-height: 0;
       }
 
-      /* In one row if they fit, or else in two: none is left out of sight. */
+      /* Only their names, so that they fit in one row. */
       app-side-menu {
-        --entry-gap: 6px;
-        --entry-pad: 10px;
+        --entry-pad: 14px;
+        --entry-icon-display: none;
 
         gap: var(--space-1);
         white-space: nowrap;

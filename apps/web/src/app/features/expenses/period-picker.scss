@@ -124,3 +124,19 @@
     padding: var(--space-4);
   }
 }
+
+// On a phone the page is what scrolls and clips the veil of the menu: this one covers the top bar too.
+@include bp.below(tablet) {
+  :host:has(.pp-pop)::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-popover);
+    background: var(--menu-dim);
+    pointer-events: none;
+  }
+
+  .pp-pop {
+    box-shadow: 0 12px 40px var(--float-tone);
+  }
+}

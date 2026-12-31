@@ -192,15 +192,21 @@
   }
 }
 
-// A native select: the chevron of the other fields and, where the browser lets it be styled
-// (`base-select`), a list like any other menu. Elsewhere the list is the system's.
-select:is(.input, .select) {
-  appearance: none;
+// What opens a list says so with its chevron.
+:is(select.input, .select) {
   padding-right: 40px;
   background-image: var(--chevron);
   background-position: right 14px center;
   background-repeat: no-repeat;
   background-size: 16px 16px;
+}
+
+// A native select: where the browser lets it be styled (`base-select`), a list like any other menu.
+// Elsewhere the list is the system's.
+select:is(.input, .select) {
+  appearance: none;
+  // One whose list is ours would take two lines for a long value.
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -212,6 +218,9 @@ select:is(.input, .select) {
 
   select:is(.input, .select) {
     align-items: center;
+    // A long value is cut before the arrow; out of its box it would make the form scroll sideways.
+    overflow: clip;
+    overflow-clip-margin: content-box;
 
     &::picker-icon {
       display: none;
@@ -804,7 +813,6 @@ select:is(.input, .select) {
   }
 }
 
-/* Compact switch, as tall as a .btn.sm. */
 @mixin segmented-fill {
   display: flex;
 
@@ -826,6 +834,23 @@ select:is(.input, .select) {
   }
 }
 
+/*
+ * In a sheet, a control smaller than a finger takes the room it lacks from around it, out of sight.
+ * `.tap` asks for the same on a button of a component.
+ */
+@media (width <= 767px) {
+  .sheet :where(.tap, .btn.sm, .chip, .segmented > button) {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, (100% - var(--touch-target)) / 2);
+    }
+  }
+}
+
+/* Compact switch, as tall as a .btn.sm. */
 .segmented.sm {
   min-height: var(--control-height-sm);
   padding: 3px;
@@ -1157,6 +1182,12 @@ select:is(.input, .select) {
 
   @media (width <= 767px) {
     grid-template-columns: minmax(0, 1fr);
+
+    // The blocks of rows part them already.
+    .wide.wide {
+      padding-top: 0;
+      border-top: 0;
+    }
 
     // As many choices as there are, in the width of the phone.
     .segmented > button {

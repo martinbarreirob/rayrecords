@@ -86,8 +86,9 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
     }
 
     @media (width <= 767px) {
-      .grid {
-        grid-template-columns: minmax(0, 1fr);
+      /* «Enlace de invitación» and «Contraseña temporal» fit side by side. */
+      .segmented > button {
+        padding-inline: var(--space-1);
       }
     }
   `,
@@ -101,7 +102,7 @@ type Field = 'username' | 'email' | 'phone' | 'password' | 'services';
       errorId="new-user-error"
       [saveLabel]="created() ? '' : saving() ? 'Creando…' : 'Crear usuario'"
       saveForm="new-user-form"
-      [saveDisabled]="saving()"
+      [saveDisabled]="saving() || !dirty()"
       [loss]="
         created()
           ? 'El enlace o la contraseña no se volverán a mostrar.'

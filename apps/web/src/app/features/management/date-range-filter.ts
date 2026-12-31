@@ -12,9 +12,11 @@ import {
 /** The days of a list, up to today, as fields of an `app-filter-menu`: the shortcuts and both ends. */
 @Component({
   selector: 'app-date-range-filter',
+  host: { class: 'field-rows' },
   imports: [DateField],
   styles: `
-    :host {
+    :host,
+    .ends {
       display: contents;
     }
   `,
@@ -34,23 +36,25 @@ import {
         }
       </div>
     </div>
-    <div class="field">
-      <label for="range-from">Desde</label>
-      <app-date-field
-        inputId="range-from"
-        [value]="range().from"
-        [max]="today"
-        (valueChange)="set({ from: $event, to: range().to })"
-      />
-    </div>
-    <div class="field">
-      <label for="range-to">Hasta</label>
-      <app-date-field
-        inputId="range-to"
-        [value]="range().to"
-        [max]="today"
-        (valueChange)="set({ from: range().from, to: $event })"
-      />
+    <div class="ends field-rows">
+      <div class="field">
+        <label for="range-from">Desde</label>
+        <app-date-field
+          inputId="range-from"
+          [value]="range().from"
+          [max]="today"
+          (valueChange)="set({ from: $event, to: range().to })"
+        />
+      </div>
+      <div class="field">
+        <label for="range-to">Hasta</label>
+        <app-date-field
+          inputId="range-to"
+          [value]="range().to"
+          [max]="today"
+          (valueChange)="set({ from: range().from, to: $event })"
+        />
+      </div>
     </div>
   `,
 })

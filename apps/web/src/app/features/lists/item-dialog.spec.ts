@@ -1,4 +1,4 @@
-import { modal } from '../../core/ui/modal.testing';
+import { modal, modalSave } from '../../core/ui/modal.testing';
 import { TestBed } from '@angular/core/testing';
 import type { CreateItem, Item, List } from '@rayrecords/shared';
 import { of } from 'rxjs';
@@ -47,9 +47,13 @@ describe('ItemDialog creating', () => {
     const body = document.body;
     expect(modal()!.textContent).toContain('Nuevo elemento');
     expect(body.querySelector('footer .btn.danger')).toBeNull();
+    // Without a title there is nothing to create.
+    expect(modalSave().disabled).toBe(true);
     const title = body.querySelector<HTMLInputElement>('form input.input')!;
     title.value = 'Reserva online';
     title.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(modalSave().disabled).toBe(false);
     body.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({

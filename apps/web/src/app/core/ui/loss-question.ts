@@ -55,7 +55,7 @@ import {
     @include bp.below(tablet) {
       :host {
         align-items: flex-end;
-        padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+        padding-bottom: var(--foot-gap);
       }
 
       .ask-card {

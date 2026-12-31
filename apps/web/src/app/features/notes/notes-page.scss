@@ -9,7 +9,7 @@
 /* On desktop it takes what is left of the window; notes that go lower scroll inside the canvas. */
 @include bp.from(tablet) {
   :host(.page) {
-    @include fit-viewport.screen(0px, var(--space-3));
+    @include fit-viewport.screen(0px, max(var(--space-3), var(--safe-bottom)));
   }
 }
 
@@ -77,6 +77,6 @@ app-toast {
   /* To the left of the floating «Nueva nota» button, at the same height. */
   app-toast {
     right: 96px;
-    bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+    bottom: max(var(--space-5), var(--foot-gap));
   }
 }

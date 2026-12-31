@@ -45,6 +45,7 @@ import {
 import { withManufacturer } from '../manufacturers/manufacturers-logic';
 import { SupplierPicker } from './supplier-picker';
 import { dangerQuestion } from '../../../core/ui/confirmations';
+import { prefersNativePickers } from '../../../core/ui/native-pickers';
 
 /**
  * What the shop has bought, newest first, with the chosen purchase opened next to the list. A new
@@ -114,6 +115,7 @@ import { dangerQuestion } from '../../../core/ui/confirmations';
               placeholder="Todos los proveedores"
               [showClear]="true"
               [filter]="manufacturers().length > 8"
+              [autofocusFilter]="focusSearch"
               filterBy="name"
               filterPlaceholder="Buscar proveedor"
               emptyMessage="Todavía no hay proveedores"
@@ -369,6 +371,8 @@ import { dangerQuestion } from '../../../core/ui/confirmations';
   `,
 })
 export class PurchasesPage {
+  protected readonly focusSearch = !prefersNativePickers();
+
   private readonly api = inject(ApiClient);
   private readonly notices = inject(NoticeService);
   private readonly router = inject(Router);

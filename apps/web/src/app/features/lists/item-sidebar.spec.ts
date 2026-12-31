@@ -10,6 +10,7 @@ import type {
 } from '@rayrecords/shared';
 import { of } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { PHONE_QUERY } from '../../core/ui/viewport';
 import { MarkdownEditor } from '../../core/ui/markdown-editor';
 import { draftCard } from './board-logic';
 import { ItemSidebar } from './item-sidebar';
@@ -107,6 +108,17 @@ describe('ItemSidebar', () => {
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(panel.getAttribute('aria-modal')).toBe('true');
     expect(panel.querySelector('button.close[aria-label="Cerrar"]')).not.toBeNull();
+  });
+
+  it('on a phone the bar of the sheet has the name and the cross', () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: media === PHONE_QUERY }));
+    try {
+      const root = el(setup());
+      expect(root.querySelector('.sheet-bar h2')!.textContent).toBe('Editar tarjeta');
+      expect(root.querySelectorAll('.sheet-bar [aria-label="Cerrar"]')).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows the state and the priority as chips that open a menu with the options', () => {

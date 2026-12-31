@@ -64,7 +64,7 @@ import { CashOpeningField } from './cash-opening-field';
 
           <app-cash-balance [expected]="expected()" [counted]="counted()" />
 
-          <div class="keep">
+          <div class="keep field-rows">
             <div class="field">
               <label for="cash-kept-again">Se deja en caja</label>
               <input
@@ -94,35 +94,38 @@ import { CashOpeningField } from './cash-opening-field';
             </p>
           }
 
-          <label class="field">
-            <span>
-              @if (figures().noteNeeded) {
-                Motivo del descuadre (obligatorio por encima de {{ money(threshold) }})
-              } @else {
-                Nota
-              }
-            </span>
-            <textarea
-              class="textarea"
-              rows="2"
-              maxlength="500"
-              placeholder="Opcional: un descuadre explicado, una incidencia…"
-              [ngModel]="note()"
-              (ngModelChange)="note.set($event)"
-            ></textarea>
-          </label>
+          <div class="texts field-rows">
+            <label class="field">
+              <span>
+                @if (figures().noteNeeded) {
+                  Motivo del descuadre (obligatorio por encima de {{ money(threshold) }})
+                } @else {
+                  Nota
+                }
+              </span>
+              <textarea
+                class="textarea"
+                rows="2"
+                maxlength="500"
+                placeholder="Opcional: un descuadre explicado, una incidencia…"
+                [ngModel]="note()"
+                (ngModelChange)="note.set($event)"
+              ></textarea>
+            </label>
 
-          <label class="field">
-            <span>Por qué se corrige</span>
-            <input
-              class="input"
-              maxlength="500"
-              autocomplete="off"
-              placeholder="Opcional: se contó mal un billete…"
-              [ngModel]="reason()"
-              (ngModelChange)="reason.set($event)"
-            />
-          </label>
+            <label class="field">
+              <span>Por qué se corrige</span>
+              <input
+                id="cash-recount-reason"
+                class="input"
+                maxlength="500"
+                autocomplete="off"
+                placeholder="Opcional"
+                [ngModel]="reason()"
+                (ngModelChange)="reason.set($event)"
+              />
+            </label>
+          </div>
 
           @if (error(); as message) {
             <p class="alert" role="alert">{{ message }}</p>

@@ -42,8 +42,6 @@ interface Draft {
   selector: 'app-item-dialog',
   imports: [CardModal, FormsModule, SelectModule, CheckboxModule, DateField],
   styles: `
-    @use '../../core/ui/breakpoints' as bp;
-
     .grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -67,12 +65,6 @@ interface Draft {
       color: var(--text);
       font-size: var(--text-base);
     }
-
-    @include bp.below(tablet) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-    }
   `,
   template: `
     <app-card-modal
@@ -84,7 +76,7 @@ interface Draft {
       [error]="error()"
       [saveLabel]="creating() ? 'Crear' : 'Guardar'"
       saveForm="item-form"
-      [saveDisabled]="saving()"
+      [saveDisabled]="saving() || !dirty() || (creating() && !draft()?.title?.trim())"
       (closed)="closed.emit()"
     >
       @if (draft(); as d) {
@@ -210,12 +202,13 @@ interface Draft {
           </label>
 
           <label class="field wide">
-            <span>Etiquetas (separadas por comas)</span>
+            <span>Etiquetas</span>
             <input
               #tagsInput
               class="input"
               type="text"
               autocomplete="off"
+              placeholder="Separadas por comas"
               [value]="d.tags"
               (input)="patch('tags', tagsInput.value)"
             />

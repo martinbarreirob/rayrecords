@@ -51,7 +51,7 @@
 
 .choosing {
   // What the card at the foot covers.
-  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(96px + var(--foot-gap));
 
   .about {
     @include booking.come-up;
@@ -162,7 +162,7 @@ app-free-times {
   position: fixed;
   z-index: var(--z-nav);
   right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: var(--foot-gap);
   left: 12px;
   display: flex;
   align-items: center;
@@ -219,7 +219,7 @@ app-free-times {
   }
 
   .bar {
-    bottom: 24px;
+    bottom: max(24px, var(--foot-gap));
 
     .btn {
       padding-inline: var(--space-6);

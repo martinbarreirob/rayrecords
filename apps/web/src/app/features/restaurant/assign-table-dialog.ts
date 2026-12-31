@@ -30,18 +30,20 @@ import { CardModal } from '../../core/ui/card-modal';
     >
       @if (reservation(); as r) {
         <p class="muted">{{ r.time }} · {{ party(r.partySize) }}</p>
-        <div class="field">
-          <label id="assign-table">Mesa</label>
-          <app-table-picker
-            labelledBy="assign-table"
-            noneLabel="Sin mesa: la asigna el planificador"
-            [choices]="choices()"
-            [value]="tableIds()"
-            (valueChange)="tableIds.set($event)"
-          />
-          <span class="hint"
-            >Una mesa elegida a mano queda fijada: el planificador no la mueve.</span
-          >
+        <div class="field-rows">
+          <div class="field">
+            <label id="assign-table">Mesa</label>
+            <app-table-picker
+              labelledBy="assign-table"
+              noneLabel="Sin mesa: la asigna el planificador"
+              [choices]="choices()"
+              [value]="tableIds()"
+              (valueChange)="tableIds.set($event)"
+            />
+            <span class="hint"
+              >Una mesa elegida a mano queda fijada: el planificador no la mueve.</span
+            >
+          </div>
         </div>
       }
     </app-card-modal>

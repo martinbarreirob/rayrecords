@@ -108,6 +108,21 @@ describe('ClientsPage', () => {
     fixture.destroy();
   });
 
+  it('shows the latest appointments and, when asked, all of them', async () => {
+    const visits = Array.from({ length: 13 }, (_, i) => ({
+      ...visit,
+      id: `${i}`.padStart(24, '0'),
+    }));
+    const { fixture, root, button, open } = await setup({ appointmentClient: () => of(visits) });
+    await open('Iria');
+    expect(root.querySelectorAll('.history li')).toHaveLength(10);
+    button('Ver todas (13)').click();
+    await fixture.whenStable();
+    expect(root.querySelectorAll('.history li')).toHaveLength(13);
+    expect(button('Ver todas (13)')).toBeUndefined();
+    fixture.destroy();
+  });
+
   it('erases a client only when it is confirmed, and says why it cannot', async () => {
     const message = 'Tiene alguna cita por venir';
     const refused = new HttpErrorResponse({

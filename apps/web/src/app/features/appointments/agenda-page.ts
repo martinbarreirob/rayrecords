@@ -65,6 +65,7 @@ import {
   countAppointments,
   dayAgendas,
   dayHoursLabel,
+  dayLine,
   daySummary,
   freeMinutes,
   fullness,
@@ -169,6 +170,7 @@ export class AgendaPage {
   readonly nueva = input<string>();
 
   protected readonly walkInMinutes = WALK_IN_MINUTES;
+  protected readonly dayLine = dayLine;
   protected readonly durationLabel = durationLabel;
   protected readonly timeSpan = timeSpan;
   protected readonly itemTitle = itemTitle;
@@ -176,8 +178,11 @@ export class AgendaPage {
   protected readonly dayTitle = dayTitle;
 
   protected readonly isPhone = injectIsPhone();
-  /** Little room for the header: «Ocupar ahora» is an icon, so the actions stay next to the title. */
+  /** Little room for the header: «Ocupar ahora» is an icon (one word on a phone), so the actions stay next to the title. */
   protected readonly tight = injectMediaQuery('(width < 1320px)');
+  protected readonly walkInLabel = computed(() =>
+    this.isPhone() ? 'Ocupar' : this.tight() ? '' : 'Ocupar ahora',
+  );
   protected readonly now = signal(wallTimeIn(DEFAULT_TIME_ZONE, new Date()));
   protected readonly today = computed(() => this.now().date);
   protected readonly date = signal(todayIn(DEFAULT_TIME_ZONE));

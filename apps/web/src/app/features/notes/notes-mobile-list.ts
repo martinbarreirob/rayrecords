@@ -64,7 +64,7 @@ import { NoteRow } from './note-row';
     .fab {
       position: fixed;
       right: var(--space-5);
-      bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+      bottom: max(var(--space-5), var(--foot-gap));
       z-index: var(--z-nav);
       width: 56px;
       height: 56px;

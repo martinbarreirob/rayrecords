@@ -276,13 +276,11 @@
 
   :host {
     --sheet-bar: 68px;
-    /* Room under the bar for the rounded corners and the home indicator of a phone. */
-    --sheet-gap: calc(env(safe-area-inset-bottom, 0px) + var(--space-5));
     display: block;
     height: auto;
     min-height: 0;
     /* The closed sheet bar must not hide the end of the list. */
-    padding-bottom: calc(var(--sheet-bar) + var(--sheet-gap) + var(--space-4));
+    padding-bottom: calc(var(--sheet-bar) + var(--foot-gap) + var(--space-4));
   }
 
   .layout {
@@ -293,7 +291,7 @@
   /* Above the closed bar of the cart (the toast already spans the width on a phone). */
   .toast-region {
     position: fixed;
-    bottom: calc(var(--sheet-bar) + var(--sheet-gap) + var(--space-3));
+    bottom: calc(var(--sheet-bar) + var(--foot-gap) + var(--space-3));
     max-width: none;
   }
 
@@ -354,7 +352,7 @@
     min-height: 0;
     max-height: min(80dvh, 640px);
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    transform: translateY(calc(100% - var(--sheet-bar) - var(--sheet-gap)));
+    transform: translateY(calc(100% - var(--sheet-bar) - var(--foot-gap)));
     transition: var(--motion-slow) var(--ease);
     transition-property: transform, translate;
 
@@ -384,11 +382,13 @@
 
   .cart-head {
     position: relative;
-    min-height: calc(var(--sheet-bar) + var(--sheet-gap));
-    padding: 0 0 var(--sheet-gap);
+    min-height: calc(var(--sheet-bar) + var(--foot-gap));
+    padding: 0 0 var(--foot-gap);
   }
 
   .cart.sheet-open .cart-head {
+    min-height: 0;
+    padding-bottom: var(--space-3);
     border-bottom: 1px solid var(--line);
   }
 
@@ -492,7 +492,7 @@
   }
 
   .cart-foot {
-    padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--foot-gap);
   }
 
   .stepper .btn.icon,

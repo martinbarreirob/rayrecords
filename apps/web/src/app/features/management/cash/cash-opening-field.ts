@@ -18,63 +18,49 @@ import { drawerCentsFrom, followField } from './cash-logic';
       display: block;
     }
 
-    .opening {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 160px;
-      align-items: center;
-      gap: var(--space-1) var(--space-3);
+    .input {
+      font-variant-numeric: tabular-nums;
+    }
 
-      label {
-        font-weight: 500;
-      }
+    .hint.danger {
+      color: var(--danger);
+    }
 
-      .input {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .hint {
-        grid-column: 1 / -1;
-
-        &.danger {
-          color: var(--danger);
-        }
-      }
-
-      .link {
-        margin-left: var(--space-1);
-        font-size: inherit;
-      }
+    .link {
+      margin-left: var(--space-1);
+      font-size: inherit;
     }
   `,
   template: `
-    <div class="opening">
-      <label [for]="inputId()">Fondo inicial</label>
-      <input
-        class="input num"
-        appNumeric="decimal"
-        inputmode="decimal"
-        autocomplete="off"
-        [id]="inputId()"
-        [attr.aria-invalid]="invalid() || null"
-        [attr.aria-describedby]="inputId() + '-hint'"
-        [ngModel]="text()"
-        (ngModelChange)="type($event)"
-      />
-      <p class="hint" [class.danger]="invalid()" [id]="inputId() + '-hint'">
-        @if (invalid()) {
-          Escribe una cantidad en euros.
-        } @else if (carried() === null) {
-          Lo que había en la caja al empezar.
-        } @else if (carried() === opening()) {
-          Lo que dejó el cierre anterior. Cámbialo si la caja se usó entre medias.
-        } @else {
-          El cierre anterior dejó {{ money(carried()!) }}.
-          <button type="button" class="link" (click)="openingChange.emit(carried()!)">
-            Usar ese
-          </button>
-        }
-      </p>
+    <div class="field-rows">
+      <div class="field">
+        <label [for]="inputId()">Fondo inicial</label>
+        <input
+          class="input num"
+          appNumeric="decimal"
+          inputmode="decimal"
+          autocomplete="off"
+          [id]="inputId()"
+          [attr.aria-invalid]="invalid() || null"
+          [attr.aria-describedby]="inputId() + '-hint'"
+          [ngModel]="text()"
+          (ngModelChange)="type($event)"
+        />
+        <p class="hint" [class.danger]="invalid()" [id]="inputId() + '-hint'">
+          @if (invalid()) {
+            Escribe una cantidad en euros.
+          } @else if (carried() === null) {
+            Lo que había en la caja al empezar.
+          } @else if (carried() === opening()) {
+            Lo que dejó el cierre anterior. Cámbialo si la caja se usó entre medias.
+          } @else {
+            El cierre anterior dejó {{ money(carried()!) }}.
+            <button type="button" class="link" (click)="openingChange.emit(carried()!)">
+              Usar ese
+            </button>
+          }
+        </p>
+      </div>
     </div>
   `,
 })

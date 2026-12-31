@@ -75,8 +75,8 @@ interface Choice {
     /* Bottom left, past the side bar: the right corner is where the side panels keep their buttons. */
     .fab {
       position: fixed;
-      left: max(var(--rail-width), var(--page-gutter));
-      bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+      left: calc(var(--safe-left) + max(var(--rail-width), var(--page-gutter)));
+      bottom: var(--foot-gap);
       z-index: var(--z-inspector-top);
     }
 

@@ -83,6 +83,12 @@ const BRING_BACK = { status: 'confirmed' as const, label: 'Recuperar la cita', i
       }
     }
 
+    @include bp.below(tablet) {
+      dl {
+        border-radius: var(--radius-xl);
+      }
+    }
+
     @include bp.from(tablet) {
       .acts {
         --control-height: var(--control-height-lg);
@@ -176,7 +182,7 @@ const BRING_BACK = { status: 'confirmed' as const, label: 'Recuperar la cita', i
     </div>
 
     @if (item().status !== 'cancelled') {
-      <div class="dd-menu ruled">
+      <div class="dd-menu">
         <button type="button" class="dd-opt" (click)="edit.emit()">
           <app-icon name="pencil" /> Editar la cita
         </button>

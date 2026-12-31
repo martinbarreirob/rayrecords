@@ -251,7 +251,8 @@
     right: 0;
     left: 0;
     height: var(--vv-height, 100dvh);
-    padding: var(--space-2);
+    padding: max(var(--space-2), var(--safe-top)) var(--space-2)
+      max(var(--space-2), var(--safe-bottom));
   }
 
   .panel {

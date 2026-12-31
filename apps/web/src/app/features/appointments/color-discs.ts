@@ -12,6 +12,8 @@ import { Icon } from '../../core/ui/icon';
   imports: [Icon],
   host: { role: 'group', '[attr.aria-labelledby]': 'labelledBy()' },
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
+
     :host {
       display: flex;
       justify-content: space-between;
@@ -36,12 +38,19 @@ import { Icon } from '../../core/ui/icon';
         outline-offset: 2px;
       }
     }
+
+    @include bp.below(tablet) {
+      :host {
+        max-width: none;
+        padding: 0 4px;
+      }
+    }
   `,
   template: `
     @for (color of colors; track color) {
       <button
         type="button"
-        [class]="'hue-' + color"
+        [class]="'tap hue-' + color"
         [attr.aria-label]="labels[color]"
         [title]="labels[color]"
         [attr.aria-pressed]="color === value()"

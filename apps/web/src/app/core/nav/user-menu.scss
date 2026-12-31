@@ -69,8 +69,8 @@
 // Fixed, so the bar that clips its own names does not clip it: beside the open bar, from its foot up.
 .actions {
   position: fixed;
-  bottom: var(--bar-gap);
-  left: calc(var(--bar-gap) + var(--bar-open-width) + var(--space-2));
+  bottom: max(var(--bar-gap), var(--safe-bottom));
+  left: calc(var(--safe-left) + var(--bar-gap) + var(--bar-open-width) + var(--space-2));
   z-index: var(--z-nav);
   display: none;
   flex-direction: column;

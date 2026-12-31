@@ -8,7 +8,7 @@
 // again instead of squeezing its content to nothing. `$in-page` is for a screen that sits inside a
 // `.page`: it takes back the padding the page keeps under its content, which would otherwise push
 // its last row out of the window.
-@mixin screen($min-height: 0px, $bottom: var(--space-4), $in-page: false) {
+@mixin screen($min-height: 0px, $bottom: var(--foot-gap), $in-page: false) {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -32,10 +32,10 @@
 }
 
 // The grid of a list and what is beside it, down to the foot of the window: each pane scrolls its own
-// content. Needs `appFitViewport` on the grid and `padding-bottom: var(--space-4)` on the screen. The
+// content. Needs `appFitViewport` on the grid and `padding-bottom: var(--foot-gap)` on the screen. The
 // floor is only for a window too short to hold the head and the foot of a pane.
 @mixin panes {
-  height: max(20rem, calc(100dvh - var(--fit-top, 0px) - var(--space-4)));
+  height: max(20rem, calc(100dvh - var(--fit-top, 0px) - var(--foot-gap)));
 }
 
 // A box that takes the room left in a fitted screen and scrolls its own content.

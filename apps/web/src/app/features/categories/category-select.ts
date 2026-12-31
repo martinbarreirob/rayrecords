@@ -3,6 +3,7 @@ import { Component, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { Icon } from '../../core/ui/icon';
+import { prefersNativePickers } from '../../core/ui/native-pickers';
 import type { CategoryLook } from './category-badge';
 import { CategoryLabel } from './category-label';
 import { NO_CATEGORY } from './uncategorized';
@@ -50,6 +51,7 @@ export interface CategoryOption {
       [showClear]="showClear()"
       [disabled]="disabled()"
       [filter]="options().length > 8"
+      [autofocusFilter]="focusSearch"
       filterBy="label"
       filterPlaceholder="Buscar categoría"
       [inputId]="inputId()"
@@ -86,6 +88,8 @@ export interface CategoryOption {
   `,
 })
 export class CategorySelect {
+  protected readonly focusSearch = !prefersNativePickers();
+
   readonly options = input.required<CategoryOption[]>();
   readonly value = input<string | null>(null);
   readonly placeholder = input(NO_CATEGORY);

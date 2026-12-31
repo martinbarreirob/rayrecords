@@ -43,8 +43,18 @@
   --space-7: 48px;
   --card-pad: 20px;
   --gap: 16px; // between cards
+  // What the hardware takes from each edge of a phone: the camera, the corners, the home indicator.
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  // From the end of a sheet, or a bar that floats at the foot, to the edge of the screen: the usual
+  // margin or the room of the home indicator, never one on top of the other.
+  --foot-gap: max(var(--space-4), var(--safe-bottom));
+  --head-gap: calc(var(--safe-top) + var(--space-4));
+  --form-row: 52px; // a row of a form on a phone
   // Room the page keeps under its content; a screen that fits the window takes it back.
-  --page-pad-bottom: var(--space-6);
+  --page-pad-bottom: max(var(--space-6), var(--foot-gap));
 
   // What the column measures in a laptop of 1536 px. A bigger screen gets margins, not wider content.
   --page-max: 1456px;

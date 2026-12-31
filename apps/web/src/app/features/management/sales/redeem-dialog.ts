@@ -105,7 +105,7 @@ type Found = { kind: 'ticket'; ticket: Ticket } | { kind: 'voucher'; voucher: Vo
           autocapitalize="characters"
           spellcheck="false"
           aria-label="Número de ticket o código"
-          placeholder="142, RG-K3Q9XA o VL-7Q3K2M"
+          placeholder="142 o RG-K3Q9XA"
           [ngModel]="query()"
           (ngModelChange)="query.set($event)"
         />

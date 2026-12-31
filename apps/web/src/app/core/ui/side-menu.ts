@@ -17,7 +17,7 @@ export interface SideMenuSection<Id extends string = string> {
  * The sections of a screen or a dialog, in a column at the left of the one on screen; on a phone
  * they flow in rows above it. The host names it with `aria-label` and, as the element itself is the
  * flex box, says there what it does otherwise (gap, weight, how it wraps). `--entry-gap`,
- * `--entry-pad`, `--entry-bg` and `--entry-icon` reach inside the entries.
+ * `--entry-pad`, `--entry-bg`, `--entry-icon` and `--entry-icon-display` reach inside the entries.
  */
 @Component({
   selector: 'app-side-menu',
@@ -70,6 +70,7 @@ export interface SideMenuSection<Id extends string = string> {
     }
 
     app-icon {
+      display: var(--entry-icon-display, block);
       flex: none;
       font-size: 18px;
     }

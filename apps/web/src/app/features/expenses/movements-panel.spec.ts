@@ -12,6 +12,7 @@ import {
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { modal } from '../../core/ui/modal.testing';
+import { PHONE_QUERY } from '../../core/ui/viewport';
 import { ApiClient } from '../../core/api/api-client';
 import { providePrimeNgTheme } from '../../core/theme/provide-primeng';
 import { MovementsPanel } from './movements-panel';
@@ -100,6 +101,28 @@ describe('MovementsPanel', () => {
       text(section.querySelector('.section-name')),
     );
     expect(names).toEqual(['Todas', 'Hogar', 'Ocio', 'Salud', 'Sin categoría']);
+  });
+
+  it('on a phone one button says the category chosen and opens the list of them', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: media === PHONE_QUERY }));
+    try {
+      const { fixture } = setup();
+      await settle(fixture);
+      expect(el(fixture).querySelector('.section')).toBeNull();
+      const button = el(fixture).querySelector<HTMLButtonElement>('.cat-pick button')!;
+      expect(text(button)).toContain('Todas');
+      button.click();
+      await settle(fixture);
+      [...document.querySelectorAll<HTMLButtonElement>('.cat-menu .section')]
+        .find((row) => text(row).includes('Hogar'))!
+        .click();
+      await settle(fixture);
+      expect(document.querySelector('.cat-menu')).toBeNull();
+      expect(text(button)).toContain('Hogar');
+      fixture.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('opens the summary with the count of movements and keeps the counts out of each category', async () => {

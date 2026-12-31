@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -56,8 +57,10 @@ import {
   type Period,
   type SectionFilter,
 } from './movements-logic';
+import { Dropdown } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
 import { FitViewport } from '../../core/ui/fit-viewport';
+import { ScrollFade } from '../../core/ui/scroll-fade';
 import { injectIsPhone } from '../../core/ui/viewport';
 import { DEFAULT_PAGE_SIZE, MIN_PAGE_SIZE, fitPageSize, rowsPad } from '../../core/ui/page-size';
 import { NoticeService } from '../../core/ui/notice.service';
@@ -95,6 +98,8 @@ const DAY_FALLBACK = 40;
     CategoryBadge,
     CategoryLabel,
     CategorySelect,
+    Dropdown,
+    NgTemplateOutlet,
     MovementDialog,
     Icon,
     FormsModule,
@@ -102,6 +107,7 @@ const DAY_FALLBACK = 40;
     PaginatorModule,
     SelectModule,
     PeriodPicker,
+    ScrollFade,
   ],
   styleUrls: ['./movements-panel.scss', './movements-table.scss', './movements-bulk.scss'],
   // On a desktop the screen takes what is left of the window, so the paginator never scrolls away.
@@ -126,48 +132,68 @@ const DAY_FALLBACK = 40;
               }
             </div>
           } @else {
-            <div class="sections" role="group" aria-label="Filtrar por categoría">
-              <button
-                type="button"
-                class="section"
-                [class.active]="section() === 'all'"
-                [attr.aria-pressed]="section() === 'all'"
-                (click)="pick('all')"
-              >
-                <app-category-badge class="section-icon" size="md" [look]="allLook()" />
-                <span class="section-name truncate">Todas</span>
-                <span class="section-total num" [class.positive]="totals().balanceCents > 0">
-                  {{ money(totals().balanceCents) }}
+            @if (phone()) {
+              <app-dropdown class="cat-pick" block label="Filtrar por categoría">
+                <span trigger class="cat-now">
+                  <app-category-badge size="sm" [look]="chosen().look" />
+                  <span class="truncate">{{ chosen().name }}</span>
+                  <span class="section-total num" [class.positive]="chosen().totalCents > 0">
+                    {{ money(chosen().totalCents) }}
+                  </span>
                 </span>
-                <span class="section-bar" aria-hidden="true"><i style="width: 100%"></i></span>
-              </button>
-              @for (card of sections(); track card.id) {
+                <div panel class="cat-menu" appScrollFade>
+                  <ng-container [ngTemplateOutlet]="list" />
+                </div>
+              </app-dropdown>
+            } @else {
+              <ng-container [ngTemplateOutlet]="list" />
+            }
+            <ng-template #list>
+              <div class="sections" role="group" aria-label="Filtrar por categoría">
                 <button
                   type="button"
                   class="section"
-                  [class.active]="section() === card.id"
-                  [attr.aria-pressed]="section() === card.id"
-                  (click)="pick(card.id)"
+                  [class.active]="section() === 'all'"
+                  [attr.aria-pressed]="section() === 'all'"
+                  data-pick
+                  (click)="pick('all')"
                 >
-                  <app-category-badge
-                    class="section-icon"
-                    size="md"
-                    [look]="card.look ?? uncategorized"
-                  />
-                  <span class="section-name truncate">{{ card.name }}</span>
-                  @if (card.count) {
-                    <span class="section-total num" [class.positive]="card.totalCents > 0">
-                      {{ money(card.totalCents) }}
-                    </span>
-                  } @else {
-                    <span class="section-total muted">vacía</span>
-                  }
-                  <span class="section-bar" aria-hidden="true">
-                    <i [style.width.%]="bar(card)"></i>
+                  <app-category-badge class="section-icon" size="md" [look]="allLook()" />
+                  <span class="section-name truncate">Todas</span>
+                  <span class="section-total num" [class.positive]="totals().balanceCents > 0">
+                    {{ money(totals().balanceCents) }}
                   </span>
+                  <span class="section-bar" aria-hidden="true"><i style="width: 100%"></i></span>
                 </button>
-              }
-            </div>
+                @for (card of sections(); track card.id) {
+                  <button
+                    type="button"
+                    class="section"
+                    [class.active]="section() === card.id"
+                    [attr.aria-pressed]="section() === card.id"
+                    data-pick
+                    (click)="pick(card.id)"
+                  >
+                    <app-category-badge
+                      class="section-icon"
+                      size="md"
+                      [look]="card.look ?? uncategorized"
+                    />
+                    <span class="section-name truncate">{{ card.name }}</span>
+                    @if (card.count) {
+                      <span class="section-total num" [class.positive]="card.totalCents > 0">
+                        {{ money(card.totalCents) }}
+                      </span>
+                    } @else {
+                      <span class="section-total muted">vacía</span>
+                    }
+                    <span class="section-bar" aria-hidden="true">
+                      <i [style.width.%]="bar(card)"></i>
+                    </span>
+                  </button>
+                }
+              </div>
+            </ng-template>
           }
           <div class="cats-foot">
             <button
@@ -235,7 +261,7 @@ const DAY_FALLBACK = 40;
               type="search"
               autocomplete="off"
               enterkeyhint="search"
-              placeholder="Filtrar por descripción…"
+              placeholder="Filtrar…"
               [ngModel]="query()"
               (ngModelChange)="setQuery($event)"
             />
@@ -252,13 +278,13 @@ const DAY_FALLBACK = 40;
           </button>
           <button
             type="button"
-            class="btn fig-toggle"
+            class="btn icon-phone fig-toggle"
             aria-controls="mv-figures"
             [attr.aria-expanded]="figuresOpen()"
             (click)="figuresOpen.set(!figuresOpen())"
           >
             <app-icon name="wallet" />
-            <span>Totales</span>
+            <span class="label">Totales</span>
           </button>
           <div id="mv-options" class="options" [class.open]="options()">
             <p-select
@@ -724,6 +750,14 @@ export class MovementsPanel {
       ...shown.filter((card) => card.id !== 'none').sort(byAmount),
       ...shown.filter((card) => card.id === 'none'),
     ];
+  });
+
+  /** What the table is filtered by, for the button that says it on a phone. */
+  protected readonly chosen = computed(() => {
+    const card = this.sections().find((one) => one.id === this.section());
+    return card
+      ? { ...card, look: card.look ?? UNCATEGORIZED_LOOK }
+      : { name: 'Todas', look: this.allLook(), totalCents: this.totals().balanceCents };
   });
 
   private readonly maxSection = computed(() =>

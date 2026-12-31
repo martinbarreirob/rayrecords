@@ -18,7 +18,7 @@
   // Down to the foot of the window, whichever hours it draws.
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - var(--fit-top, 0px) - var(--space-4));
+  min-height: calc(100dvh - var(--fit-top, 0px) - var(--foot-gap));
 
   // More people than fit side by side: the days of the page do not scroll sideways, this box does.
   &.many {
@@ -588,7 +588,7 @@
 .float-bar {
   position: fixed;
   right: var(--page-gutter);
-  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  bottom: var(--foot-gap);
   left: var(--page-gutter);
   z-index: var(--z-nav);
   display: flex;
@@ -637,6 +637,10 @@
   margin-right: auto;
   padding: 0 var(--space-4);
 
+  app-icon {
+    color: var(--muted);
+  }
+
   strong {
     color: var(--text);
     font-size: var(--text-base);
@@ -663,6 +667,17 @@
 
 .turn {
   color: var(--muted);
+
+  // It takes the margin of the page too, so the finger finds it and the days stay in line.
+  &:first-child {
+    margin-left: calc(-1 * var(--page-gutter));
+    padding-left: var(--page-gutter);
+  }
+
+  &:last-child {
+    margin-right: calc(-1 * var(--page-gutter));
+    padding-right: var(--page-gutter);
+  }
 }
 
 .strip-day {
@@ -732,7 +747,7 @@
 @include bp.below(tablet) {
   :host {
     // What the bar covers of the end of the page.
-    padding-bottom: 96px;
+    padding-bottom: calc(var(--float-bar, 0px) + var(--space-3) + var(--foot-gap));
   }
 
   .toolbar .chip {

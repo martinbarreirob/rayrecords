@@ -9,6 +9,7 @@ import {
 import { eurosToCents } from '../../core/format';
 import { Icon } from '../../core/ui/icon';
 import { NumericInput } from '../../core/ui/numeric-input';
+import { injectIsPhone } from '../../core/ui/viewport';
 import { ColorDiscs } from './color-discs';
 import { priceField } from './service-look';
 
@@ -24,6 +25,7 @@ let forms = 0;
   selector: 'app-service-form',
   imports: [ColorDiscs, Icon, NumericInput],
   styles: `
+    @use '../../core/ui/breakpoints' as bp;
     @use '../../core/ui/surface';
 
     :host {
@@ -32,16 +34,19 @@ let forms = 0;
     }
 
     form {
-      display: flex;
-      flex: 1 1 auto;
-      flex-direction: column;
-      gap: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px var(--space-3);
+
+      > .wide {
+        grid-column: 1 / -1;
+      }
     }
 
-    .pair {
+    .options {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: var(--space-3);
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
     }
 
     .stepper {
@@ -109,13 +114,48 @@ let forms = 0;
       }
     }
 
-    .alert {
-      margin: 0;
+    @include bp.below(tablet) {
+      .stepper {
+        justify-content: flex-end;
+        padding-right: var(--space-1);
+        background: none;
+        font-size: var(--text-lg);
+
+        &:focus-within {
+          outline: 0;
+        }
+
+        span {
+          font-weight: 400;
+        }
+      }
+
+      /* The other block of rows: its switches and what the till charges it as. */
+      .options {
+        @include surface.form-block;
+        @include surface.rule-between(var(--space-4), var(--space-4));
+
+        gap: 0;
+      }
+
+      .switches {
+        margin-inline: var(--space-4);
+        border-top: 0;
+
+        label {
+          min-height: var(--form-row);
+          font-size: var(--text-lg);
+        }
+      }
+
+      .options > .field-rows {
+        --control: transparent;
+      }
     }
   `,
   template: `
     <form id="service-form" class="field-rows" novalidate (submit)="submit($event)">
-      <label class="field">
+      <label class="field wide">
         <span>Nombre</span>
         <input
           class="input"
@@ -127,45 +167,43 @@ let forms = 0;
           (input)="patch({ name: $any($event.target).value })"
         />
       </label>
-      <div class="pair field-rows">
-        <div class="field">
-          <label [for]="id + '-minutes'">Duración</label>
-          <div class="stepper">
-            <button type="button" aria-label="Cinco minutos menos" (click)="step(-5)">
-              <app-icon name="minus" />
-            </button>
-            <span
-              ><input
-                inputmode="numeric"
-                maxlength="3"
-                appNumeric="integer"
-                aria-label="Duración en minutos"
-                [id]="id + '-minutes'"
-                [value]="fields().minutes || ''"
-                (input)="patch({ minutes: +$any($event.target).value })"
-              />
-              min</span
-            >
-            <button type="button" aria-label="Cinco minutos más" (click)="step(5)">
-              <app-icon name="plus" />
-            </button>
-          </div>
-        </div>
-        <label class="field">
-          <span>Precio (€)</span>
-          <input
-            class="input num"
-            inputmode="decimal"
-            autocomplete="off"
-            appNumeric="decimal"
-            placeholder="Sin mostrar"
-            [id]="id + '-price'"
-            [value]="fields().price"
-            (input)="patch({ price: $any($event.target).value })"
-          />
-        </label>
-      </div>
       <div class="field">
+        <label [for]="id + '-minutes'">Duración</label>
+        <div class="stepper" [class.is-pick]="phone()">
+          <button type="button" aria-label="Cinco minutos menos" (click)="step(-5)">
+            <app-icon name="minus" />
+          </button>
+          <span
+            ><input
+              inputmode="numeric"
+              maxlength="3"
+              appNumeric="integer"
+              aria-label="Duración en minutos"
+              [id]="id + '-minutes'"
+              [value]="fields().minutes || ''"
+              (input)="patch({ minutes: +$any($event.target).value })"
+            />
+            min</span
+          >
+          <button type="button" aria-label="Cinco minutos más" (click)="step(5)">
+            <app-icon name="plus" />
+          </button>
+        </div>
+      </div>
+      <label class="field">
+        <span>Precio (€)</span>
+        <input
+          class="input num"
+          inputmode="decimal"
+          autocomplete="off"
+          appNumeric="decimal"
+          placeholder="Sin mostrar"
+          [id]="id + '-price'"
+          [value]="fields().price"
+          (input)="patch({ price: $any($event.target).value })"
+        />
+      </label>
+      <div class="field wide">
         <span [id]="id + '-color'">Color en la agenda</span>
         <app-color-discs
           [labelledBy]="id + '-color'"
@@ -173,44 +211,48 @@ let forms = 0;
           (valueChange)="patch({ color: $event })"
         />
       </div>
-      <div class="switches">
-        <label>
-          El precio es «desde»
-          <input
-            type="checkbox"
-            role="switch"
-            [disabled]="!fields().price"
-            [checked]="fields().fromPrice && !!fields().price"
-            (change)="patch({ fromPrice: $any($event.target).checked })"
-          />
-        </label>
-        <label>
-          Reserva online
-          <input
-            type="checkbox"
-            role="switch"
-            [checked]="fields().online"
-            (change)="patch({ online: $any($event.target).checked })"
-          />
-        </label>
+      <div class="options wide">
+        <div class="switches">
+          <label>
+            El precio es «desde»
+            <input
+              type="checkbox"
+              role="switch"
+              [disabled]="!fields().price"
+              [checked]="fields().fromPrice && !!fields().price"
+              (change)="patch({ fromPrice: $any($event.target).checked })"
+            />
+          </label>
+          <label>
+            Reserva online
+            <input
+              type="checkbox"
+              role="switch"
+              [checked]="fields().online"
+              (change)="patch({ online: $any($event.target).checked })"
+            />
+          </label>
+        </div>
+        @if (products().length > 0) {
+          <div class="field-rows">
+            <label class="field">
+              <span>En la caja es</span>
+              <select
+                class="select"
+                [id]="id + '-product'"
+                (change)="patch({ productId: $any($event.target).value || undefined })"
+              >
+                <option value="" [selected]="!fields().productId">No se cobra</option>
+                @for (product of products(); track product.id) {
+                  <option [value]="product.id" [selected]="product.id === fields().productId">
+                    {{ product.name }}
+                  </option>
+                }
+              </select>
+            </label>
+          </div>
+        }
       </div>
-      @if (products().length > 0) {
-        <label class="field">
-          <span>En la caja es</span>
-          <select
-            class="select"
-            [id]="id + '-product'"
-            (change)="patch({ productId: $any($event.target).value || undefined })"
-          >
-            <option value="" [selected]="!fields().productId">No se cobra en la caja</option>
-            @for (product of products(); track product.id) {
-              <option [value]="product.id" [selected]="product.id === fields().productId">
-                {{ product.name }}
-              </option>
-            }
-          </select>
-        </label>
-      }
     </form>
   `,
 })
@@ -220,6 +262,7 @@ export class ServiceForm {
   readonly products = input<readonly Pick<Product, 'id' | 'name'>[]>([]);
   readonly saved = output<AppointmentService>();
 
+  protected readonly phone = injectIsPhone();
   protected readonly id = `service-${forms++}`;
 
   /** The price as it is being typed; the rest, as it will be saved. */

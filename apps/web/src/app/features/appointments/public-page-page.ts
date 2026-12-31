@@ -123,6 +123,11 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
       grid-column: 1 / -1;
     }
 
+    .seen {
+      display: grid;
+      gap: var(--space-4);
+    }
+
     .switch-row {
       display: flex;
       align-items: center;
@@ -222,9 +227,10 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
       }
     }
 
+    /* On the narrowest phones the buttons go under the QR. */
     .link {
-      display: grid;
-      grid-template-columns: 124px minmax(0, 1fr);
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--space-4);
       padding: 0 var(--space-2) var(--space-2);
@@ -232,6 +238,8 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
 
     /* A QR is always dark on white, or many cameras do not read it. */
     .qr {
+      flex: none;
+      width: 124px;
       padding: var(--space-1);
       border-radius: var(--radius-md);
       background: #fff;
@@ -244,6 +252,7 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
     }
 
     .actions {
+      flex: 1 1 0;
       display: grid;
       gap: var(--space-2);
     }
@@ -269,8 +278,40 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
         flex: 1 1 auto;
       }
 
-      .fields {
-        grid-template-columns: minmax(0, 1fr);
+      .seen {
+        gap: 0;
+        padding-block: var(--space-1);
+      }
+
+      .switch-row {
+        padding-block: var(--space-3);
+      }
+
+      .settings .fields {
+        padding-block: 0;
+      }
+
+      /* Rows of the card itself, up to its edges. */
+      .card > .fields {
+        --control: transparent;
+        --hint-gap: -8px;
+
+        margin-inline: calc(-1 * var(--card-pad));
+      }
+
+      /* It is one block: a note does not end it. */
+      .fields > :is(.hint, .field:has(> .hint)) + .field::after {
+        content: '';
+        z-index: 1;
+        grid-area: 1 / 1 / 2 / -1;
+        align-self: start;
+        height: 1px;
+        margin-inline: var(--space-4);
+        background: var(--line);
+      }
+
+      .card > .fields::before {
+        inset-inline: var(--card-pad);
       }
 
       .share {
@@ -323,8 +364,8 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
           aria-label="Página pública"
           (submit)="$event.preventDefault(); save()"
         >
-          <section class="card fields field-rows" aria-label="Lo que ve tu cliente">
-            <label class="switch-row wide">
+          <section class="card seen" aria-label="Lo que ve tu cliente">
+            <label class="switch-row">
               <span
                 ><strong>Aceptar reservas online</strong><br />
                 <span class="hint"
@@ -339,89 +380,91 @@ const NOTICES = [0, 60, 120, 180, 360, 720, 1440, 2880];
                 (change)="patch({ enabled: $any($event.target).checked })"
               />
             </label>
-            <label class="field">
-              <span>Nombre</span>
-              <input
-                id="page-name"
-                class="input"
-                maxlength="80"
-                [value]="draft().name"
-                (input)="patch({ name: $any($event.target).value })"
-              />
-            </label>
-            <label class="field">
-              <span>Teléfono</span>
-              <input
-                id="page-phone"
-                class="input"
-                type="tel"
-                maxlength="32"
-                [value]="draft().phone"
-                (input)="patch({ phone: $any($event.target).value })"
-              />
-            </label>
-            <div class="field wide">
-              <label for="page-slug">Enlace</label>
-              <label class="input address">
-                <span>{{ root }}</span>
+            <div class="fields field-rows">
+              <label class="field">
+                <span>Nombre</span>
                 <input
-                  id="page-slug"
-                  [attr.maxlength]="slugMax"
-                  autocapitalize="none"
-                  autocomplete="off"
-                  spellcheck="false"
-                  aria-describedby="slug-hint"
-                  [attr.aria-invalid]="slugProblem() !== ''"
-                  [placeholder]="suggestion()"
-                  [value]="draft().slug"
-                  (input)="patch({ slug: $any($event.target).value.trim().toLowerCase() })"
+                  id="page-name"
+                  class="input"
+                  maxlength="80"
+                  [value]="draft().name"
+                  (input)="patch({ name: $any($event.target).value })"
                 />
-                @if (free()) {
-                  <span class="free" role="status"><app-icon name="check" /> Libre</span>
-                }
               </label>
-              <p id="slug-hint" class="hint" [class.problem]="slugProblem() !== ''">
-                {{ slugProblem() || 'Si lo cambias, el anterior seguirá llevando aquí.' }}
+              <label class="field">
+                <span>Teléfono</span>
+                <input
+                  id="page-phone"
+                  class="input"
+                  type="tel"
+                  maxlength="32"
+                  [value]="draft().phone"
+                  (input)="patch({ phone: $any($event.target).value })"
+                />
+              </label>
+              <div class="field wide">
+                <label for="page-slug">Enlace</label>
+                <label class="input address">
+                  <span>{{ root }}</span>
+                  <input
+                    id="page-slug"
+                    [attr.maxlength]="slugMax"
+                    autocapitalize="none"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-describedby="slug-hint"
+                    [attr.aria-invalid]="slugProblem() !== ''"
+                    [placeholder]="suggestion()"
+                    [value]="draft().slug"
+                    (input)="patch({ slug: $any($event.target).value.trim().toLowerCase() })"
+                  />
+                  @if (free()) {
+                    <span class="free" role="status"><app-icon name="check" /> Libre</span>
+                  }
+                </label>
+                <p id="slug-hint" class="hint" [class.problem]="slugProblem() !== ''">
+                  {{ slugProblem() || 'Si lo cambias, el anterior seguirá llevando aquí.' }}
+                </p>
+              </div>
+              <label class="field">
+                <span>Dirección</span>
+                <input
+                  id="page-address"
+                  class="input"
+                  maxlength="200"
+                  [value]="draft().address"
+                  (input)="patch({ address: $any($event.target).value })"
+                />
+              </label>
+              <label class="field">
+                <span>Email</span>
+                <input
+                  id="page-email"
+                  class="input"
+                  type="email"
+                  maxlength="254"
+                  aria-describedby="email-hint"
+                  [value]="draft().email"
+                  (input)="patch({ email: $any($event.target).value.trim() })"
+                />
+              </label>
+              <p id="email-hint" class="hint wide">
+                Al email te llega cada reserva y cancelación. No sale en la página, pero sí lo ve
+                quien responda a su confirmación.
               </p>
+              <label class="field wide">
+                <span>Descripción</span>
+                <textarea
+                  placeholder="Opcional"
+                  id="page-intro"
+                  class="textarea"
+                  rows="2"
+                  maxlength="500"
+                  [value]="draft().intro"
+                  (input)="patch({ intro: $any($event.target).value })"
+                ></textarea>
+              </label>
             </div>
-            <label class="field">
-              <span>Dirección</span>
-              <input
-                id="page-address"
-                class="input"
-                maxlength="200"
-                [value]="draft().address"
-                (input)="patch({ address: $any($event.target).value })"
-              />
-            </label>
-            <label class="field">
-              <span>Email</span>
-              <input
-                id="page-email"
-                class="input"
-                type="email"
-                maxlength="254"
-                aria-describedby="email-hint"
-                [value]="draft().email"
-                (input)="patch({ email: $any($event.target).value.trim() })"
-              />
-            </label>
-            <p id="email-hint" class="hint wide">
-              Al email te llega cada reserva y cancelación. No sale en la página, pero sí lo ve
-              quien responda a su confirmación.
-            </p>
-            <label class="field wide">
-              <span>Descripción</span>
-              <textarea
-                placeholder="Opcional"
-                id="page-intro"
-                class="textarea"
-                rows="2"
-                maxlength="500"
-                [value]="draft().intro"
-                (input)="patch({ intro: $any($event.target).value })"
-              ></textarea>
-            </label>
           </section>
 
           @if (settings.loaded()) {

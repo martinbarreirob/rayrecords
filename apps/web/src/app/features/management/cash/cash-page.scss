@@ -37,7 +37,7 @@
 /* The closes scroll in what is left of the window, never in less than a few rows. */
 @include bp.from(laptop) {
   :host {
-    padding-bottom: var(--space-4);
+    padding-bottom: var(--foot-gap);
   }
 
   .layout {

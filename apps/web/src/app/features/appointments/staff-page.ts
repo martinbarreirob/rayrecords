@@ -56,11 +56,18 @@ import { daysLabel, weekSpan, weekTotal } from './week-groups';
       --avatar: 44px;
     }
 
-    .sum {
+    p.sum {
       display: flex;
       justify-content: space-between;
       gap: var(--space-3);
       margin: 14px 0;
+    }
+
+    /* At the foot of their hours. */
+    span.sum {
+      display: block;
+      flex: 1 1 0;
+      text-wrap: balance;
     }
 
     app-week-chart {

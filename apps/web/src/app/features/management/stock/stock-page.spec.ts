@@ -456,13 +456,17 @@ describe('StockPage', () => {
     expect(sheet.getAttribute('role')).toBe('dialog');
     expect(sheet.getAttribute('aria-label')).toBe('Producto: Café molido');
     expect(sheet.querySelector('.stat-strip')?.textContent).toContain('12');
+    // Its cross closes it.
+    sheet.querySelector<HTMLButtonElement>('.title [aria-label="Cerrar"]')!.click();
+    fixture.detectChanges();
+    expect(sheet.classList.contains('is-closed')).toBe(true);
+    el(fixture).querySelectorAll<HTMLElement>('tbody tr')[1]!.click();
+    fixture.detectChanges();
     const toggle = sheet.querySelector<HTMLButtonElement>('.toggle')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
     // Editar expands it to the form.
-    const [, edit, , remove] = [
-      ...sheet.querySelectorAll<HTMLButtonElement>('.actions .action-row'),
-    ];
+    const [, edit, , remove] = [...sheet.querySelectorAll<HTMLButtonElement>('.actions .dd-opt')];
     expect(edit?.textContent?.trim()).toBe('Editar producto');
     edit!.click();
     fixture.detectChanges();
@@ -521,7 +525,7 @@ describe('StockPage', () => {
     const sheet = el(fixture).querySelector<HTMLElement>('app-bottom-sheet .sheet')!;
     // The summary has no adjust box until "Ajustar stock" swaps it for the amount picker.
     expect(sheet.querySelector('.restock')).toBeNull();
-    sheet.querySelector<HTMLButtonElement>('.actions .action-row')!.click();
+    sheet.querySelector<HTMLButtonElement>('.actions .dd-opt')!.click();
     fixture.detectChanges();
     expect(sheet.querySelector('.stat-strip')).toBeNull();
     expect(sheet.querySelector('.restock-now')?.textContent).toContain('12');

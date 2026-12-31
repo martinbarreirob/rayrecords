@@ -5,6 +5,7 @@
   :host {
     display: block;
     flex: none;
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
     background: var(--warning-soft);
     color: var(--text);
   }

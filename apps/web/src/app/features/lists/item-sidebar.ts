@@ -206,7 +206,7 @@ import {
 
     @include bp.below(tablet) {
       .content {
-        padding: 0 var(--space-4);
+        padding: 0;
       }
 
       .description {
@@ -232,11 +232,25 @@ import {
       .title {
         min-height: var(--touch-target);
       }
+
+      .tags {
+        gap: var(--space-2) var(--space-1);
+      }
+
+      .tags .tag-chip {
+        min-height: 32px;
+      }
+
+      /* As far as the next chip lets it. */
+      .tag-chip button {
+        --touch-target: 40px;
+      }
     }
   `,
   template: `
     <app-card-modal
-      [label]="draft() ? 'Nueva tarjeta' : 'Editar tarjeta'"
+      [label]="name()"
+      [heading]="phone() ? name() : ''"
       [guarded]="false"
       (closing)="commit()"
       (closed)="closed.emit()"
@@ -332,6 +346,7 @@ import {
                   ><span [class]="dot(tag)"></span>{{ tag }}
                   <button
                     type="button"
+                    class="tap"
                     [attr.aria-label]="'Quitar la etiqueta ' + tag"
                     (click)="toggleTag(tag)"
                   >
@@ -409,6 +424,8 @@ export class ItemSidebar {
 
   /** The card is being written and does not exist yet. */
   protected readonly draft = computed(() => this.item().id === DRAFT_ID);
+
+  protected readonly name = computed(() => (this.draft() ? 'Nueva tarjeta' : 'Editar tarjeta'));
 
   protected readonly phone = injectIsPhone();
   protected readonly title = signal('');

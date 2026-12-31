@@ -49,6 +49,19 @@ const MARGIN = 8;
       cursor: help;
     }
 
+    /* As wide as a finger, without taking more room. */
+    @media (pointer: coarse) {
+      .trigger {
+        position: relative;
+
+        &::after {
+          content: '';
+          position: absolute;
+          inset: -10px;
+        }
+      }
+    }
+
     .trigger:hover,
     .trigger.on {
       color: var(--text);

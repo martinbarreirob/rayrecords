@@ -251,6 +251,7 @@ import { StaffAvatar } from './staff-avatar';
         [error]="fields.error()"
         [saveLabel]="s.id ? 'Guardar' : 'Añadir servicio'"
         saveForm="service-form"
+        [saveDisabled]="!fields.dirty()"
         (closed)="form.set(null)"
       >
         <app-service-form

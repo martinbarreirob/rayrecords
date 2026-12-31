@@ -21,6 +21,7 @@ import { AgendaPage } from './agenda-page';
 import { AppointmentDialog } from './appointment-dialog';
 import { CloseDays } from './close-days';
 import { DayHours } from './day-hours';
+import { PHONE_QUERY } from '../../core/ui/viewport';
 import { AppointmentSettingsStore } from './appointment-settings.store';
 import { PublicPagePage } from './public-page-page';
 import { ServicesPage } from './services-page';
@@ -150,6 +151,33 @@ describe('AgendaPage', () => {
       'Horas disponibles para citas online',
     );
     fixture.destroy();
+  });
+
+  it('on a phone the day opens with its name and its appointments, and «Abierto» as a row', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: media === PHONE_QUERY }));
+    try {
+      configure({ ...settingsApi(), appointments: () => of([cita]) });
+      const fixture = TestBed.createComponent(AgendaPage);
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const walkIn = [...root.querySelectorAll('button')].filter((b) =>
+        b.textContent?.includes('Ocupar'),
+      );
+      expect(walkIn).toHaveLength(1);
+      root.querySelector<HTMLElement>('.day-button')!.click();
+      await fixture.whenStable();
+      const bar = document.querySelector('.sheet-bar')!;
+      expect(bar.querySelector('h2')?.textContent).toBeTruthy();
+      expect(bar.querySelector('p')?.textContent).toMatch(/cita/);
+      expect(bar.querySelector('[aria-label="Cerrar"]')).not.toBeNull();
+      const hours = document.querySelector('app-day-hours')!;
+      expect(hours.querySelector('h2')).toBeNull();
+      expect(hours.querySelector('.line')?.textContent?.trim()).toBe('Abierto');
+      expect(hours.querySelector('.line input[role=switch]')).not.toBeNull();
+      fixture.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('asks for the time of a new appointment, filled in with the one pressed', async () => {
@@ -483,7 +511,10 @@ describe('ServicesPage', () => {
     buttonIn(root, 'Añadir servicio').click();
     await fixture.whenStable();
     const form = modal()!;
-    // Nothing without a name is saved.
+    // There is nothing to save yet, and then nothing without a name is.
+    expect(buttonIn(form, 'Añadir servicio').disabled).toBe(true);
+    type(field(form, 'price'), '8');
+    await fixture.whenStable();
     buttonIn(form, 'Añadir servicio').click();
     await fixture.whenStable();
     expect(form.textContent).toContain('Escribe el nombre del servicio');

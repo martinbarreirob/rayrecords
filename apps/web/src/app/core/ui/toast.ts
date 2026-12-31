@@ -26,7 +26,7 @@ export const TOAST_MS = 8_000;
     :host {
       position: fixed;
       /* Over the bar a screen may float at its foot (--float-bar, in styles/_base.scss). */
-      bottom: calc(var(--space-4) + var(--float-bar, 0px) + env(safe-area-inset-bottom, 0px));
+      bottom: calc(var(--foot-gap) + var(--float-bar, 0px));
       left: 50%;
       z-index: var(--z-toast);
       width: max-content;

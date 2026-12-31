@@ -500,8 +500,8 @@
   }
 
   /*
-   * The category chips scroll sideways, out to the edges of the screen, and stand on the page (not
-   * on a card); the manager is a round button at their right.
+   * One button says the category chosen and opens the list of them, with their amounts. It stands on
+   * the page (not on a card); the manager is a round button at its right.
    */
   .cats {
     --control: var(--page-control);
@@ -516,23 +516,41 @@
     background: none;
   }
 
-  .sections {
+  .cat-pick,
+  .cats > .sections {
     flex: 1 1 0;
-    flex-direction: row;
     min-width: 0;
+  }
+
+  .cat-now {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
     gap: var(--space-2);
-    overflow-x: auto;
-    scrollbar-width: none;
+    min-width: 0;
+
+    .section-total {
+      margin-left: auto;
+    }
+  }
+
+  /* It scrolls inside the panel, so its edge fades and says there is more. */
+  .cat-menu {
+    max-height: inherit;
+    padding: var(--menu-gap);
+    overflow: hidden auto;
   }
 
   .ghost-section {
-    flex: none;
-    width: 132px;
     height: var(--touch-target);
     border-radius: var(--radius-pill);
+
+    &:not(:first-child) {
+      display: none;
+    }
   }
 
-  /* Its children join the row of chips: the round manager button, then the review notice below. */
+  /* Its children join the row of that button: the round manager button, then the review notice below. */
   .cats-foot {
     display: contents;
   }
@@ -549,27 +567,6 @@
   .review-link {
     flex: 1 1 100%;
     margin-top: 0;
-  }
-
-  /* A chip: icon, name and amount in a row, no bar. */
-  .section {
-    flex: none;
-    grid-template-areas: 'icon name total';
-    column-gap: var(--space-2);
-    width: auto;
-    min-height: var(--touch-target);
-    padding: 0 var(--space-4) 0 6px;
-    border-radius: var(--radius-pill);
-    background: var(--control);
-
-    &.active {
-      background: var(--page-tint);
-      color: var(--page-tint-text);
-    }
-  }
-
-  .section-bar {
-    display: none;
   }
 
   /* The group switch is just its icon on a phone. */

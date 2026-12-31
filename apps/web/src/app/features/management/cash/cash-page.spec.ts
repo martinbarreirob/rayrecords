@@ -907,7 +907,7 @@ describe('CashPage', () => {
     expect(text(fix)).toMatch(/Al banco\s*20,00\s€/);
     type(
       fixture,
-      fix.querySelector<HTMLInputElement>('input[placeholder^="Opcional: se contó mal"]')!,
+      fix.querySelector<HTMLInputElement>('#cash-recount-reason')!,
       'Un billete pegado',
     );
 

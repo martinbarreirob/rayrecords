@@ -79,11 +79,17 @@ const layers = signal<readonly CardModal[]>([]);
   styles: `
     @use './modal';
 
+    /* It is only what it opens: closed, it takes no gap of the row it is in. */
+    :host {
+      display: contents;
+    }
+
     .backdrop {
       @include modal.backdrop(calc(var(--z-overlay) + var(--layer, 0)));
 
       align-items: center;
-      padding: var(--space-6);
+      padding: max(var(--space-6), var(--safe-top)) max(var(--space-6), var(--safe-right))
+        max(var(--space-6), var(--safe-bottom)) max(var(--space-6), var(--safe-left));
       animation: fade-in var(--motion) var(--ease);
     }
 
@@ -203,7 +209,8 @@ const layers = signal<readonly CardModal[]>([]);
     .sheet-body {
       flex: 0 1 auto;
       min-height: 0;
-      overflow-y: auto;
+      /* Down only: nothing in a sheet may move it sideways. */
+      overflow: hidden auto;
       overscroll-behavior: contain;
       scroll-padding-block: var(--space-6);
       /* The line being written is never dimmed. */
@@ -211,7 +218,22 @@ const layers = signal<readonly CardModal[]>([]);
 
       .framed {
         overflow: visible;
-        padding: var(--space-1) var(--space-4) var(--space-4);
+        padding: var(--space-1) var(--space-4) 0;
+      }
+
+      /* What scrolls goes on under the home indicator and ends over it, unless a foot is there. */
+      padding-bottom: var(--foot-gap);
+
+      ~ .sheet-more {
+        bottom: var(--foot-gap);
+      }
+
+      &:has(~ .sheet-foot *) {
+        padding-bottom: var(--space-4);
+
+        ~ .sheet-more {
+          bottom: 0;
+        }
       }
     }
 
@@ -230,6 +252,11 @@ const layers = signal<readonly CardModal[]>([]);
       padding-bottom: 0;
     }
 
+    /* Nor over what is being written, or what is suggested for it. */
+    .whole:has(:is(input:not([type='checkbox'], [readonly]), textarea):focus) > .sheet-more {
+      display: none;
+    }
+
     .sheet-title {
       padding: 0 var(--space-4) var(--space-2);
       font-size: var(--text-xl);
@@ -241,7 +268,7 @@ const layers = signal<readonly CardModal[]>([]);
       flex: none;
       flex-direction: column;
       gap: var(--space-2);
-      padding: var(--space-2) var(--space-4) var(--space-3);
+      padding: var(--space-2) var(--space-4) var(--foot-gap);
 
       &:not(:has(*)) {
         display: none;
@@ -249,11 +276,6 @@ const layers = signal<readonly CardModal[]>([]);
 
       /* Also the projected ones. */
       --control-height: 50px;
-    }
-
-    .safe {
-      flex: none;
-      height: env(safe-area-inset-bottom, 0px);
     }
   `,
   template: `
@@ -399,7 +421,6 @@ const layers = signal<readonly CardModal[]>([]);
                 }
               }
             </footer>
-            <div class="safe"></div>
           </div>
           @if (asking()) {
             <ng-container *ngTemplateOutlet="ask" />

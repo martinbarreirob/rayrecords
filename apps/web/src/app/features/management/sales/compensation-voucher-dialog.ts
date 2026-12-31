@@ -61,7 +61,7 @@ import { eurosToCents, formatCents } from '../../../core/format';
             name="reason"
             autocomplete="off"
             maxlength="200"
-            placeholder="Opcional: por ejemplo, un disco que llegó rayado"
+            placeholder="Opcional: llegó rayado"
             [ngModel]="reason()"
             (ngModelChange)="reason.set($event ?? '')"
           />

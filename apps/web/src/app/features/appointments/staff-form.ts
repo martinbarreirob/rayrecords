@@ -37,6 +37,15 @@ let forms = 0;
       gap: 6px;
     }
 
+    /* A long name takes the lines it needs. */
+    .chip {
+      max-width: 100%;
+      padding-block: 6px;
+      border-radius: calc(var(--control-height-sm) / 2);
+      text-align: left;
+      white-space: normal;
+    }
+
     .written {
       display: flex;
       gap: var(--space-2);
@@ -72,7 +81,6 @@ let forms = 0;
       cursor: pointer;
     }
 
-    .alert,
     .note {
       margin: 0;
     }

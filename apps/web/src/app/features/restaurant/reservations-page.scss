@@ -290,7 +290,7 @@
   .zoom {
     position: fixed;
     right: var(--space-4);
-    bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    bottom: var(--foot-gap);
     z-index: var(--z-popover);
 
     .btn {

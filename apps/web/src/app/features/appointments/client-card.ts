@@ -25,6 +25,9 @@ import { Icon } from '../../core/ui/icon';
 import { NoticeService } from '../../core/ui/notice.service';
 import { visitLabel } from './clients-logic';
 
+/** Appointments of the history shown before asking for all of them. */
+const LATEST = 10;
+
 /**
  * The record of a client: how to reach them, what they have come for and what the business notes
  * down. Their data can be erased here, when they ask for it.
@@ -51,8 +54,12 @@ import { visitLabel } from './clients-logic';
       text-overflow: ellipsis;
     }
 
-    .field {
+    .field-rows {
       margin: var(--space-4) 0;
+    }
+
+    .all {
+      margin-left: calc(-1 * var(--space-4));
     }
 
     h3 {
@@ -131,23 +138,25 @@ import { visitLabel } from './clients-logic';
         </div>
       </dl>
 
-      <label class="field">
-        <span>Notas (solo las ves tú)</span>
-        <textarea
-          id="client-note"
-          class="textarea"
-          rows="3"
-          maxlength="1000"
-          placeholder="Lo que conviene recordar: su tinte, cómo le gusta el corte…"
-          [value]="note()"
-          (input)="note.set($any($event.target).value)"
-        ></textarea>
-      </label>
+      <div class="field-rows">
+        <label class="field">
+          <span>Notas (solo las ves tú)</span>
+          <textarea
+            id="client-note"
+            class="textarea"
+            rows="3"
+            maxlength="1000"
+            placeholder="Lo que conviene recordar: su tinte, cómo le gusta el corte…"
+            [value]="note()"
+            (input)="note.set($any($event.target).value)"
+          ></textarea>
+        </label>
+      </div>
 
       <h3 id="client-history">Sus citas</h3>
       @if (history(); as visits) {
         <ul class="history" aria-labelledby="client-history">
-          @for (visit of visits; track visit.id) {
+          @for (visit of whole() ? visits : visits.slice(0, latest); track visit.id) {
             <li>
               <a
                 class="visit"
@@ -167,6 +176,11 @@ import { visitLabel } from './clients-logic';
             </li>
           }
         </ul>
+        @if (!whole() && visits.length > latest) {
+          <button type="button" class="btn ghost all" (click)="whole.set(true)">
+            Ver todas ({{ visits.length }})
+          </button>
+        }
       } @else if (!error()) {
         <p class="muted" role="status">Cargando sus citas…</p>
       }
@@ -214,6 +228,9 @@ export class ClientCard {
   private readonly today = todayIn(DEFAULT_TIME_ZONE);
 
   protected readonly history = signal<Appointment[] | null>(null);
+  protected readonly latest = LATEST;
+  /** All of the history, and not only the latest. */
+  protected readonly whole = signal(false);
   protected readonly note = signal('');
   protected readonly saving = signal(false);
   protected readonly erasing = signal(false);

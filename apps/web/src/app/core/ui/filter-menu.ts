@@ -43,15 +43,19 @@ import { injectIsPhone } from './viewport';
       border-top: 1px solid var(--line);
     }
 
-    .title {
-      font-size: var(--text-lg);
-      font-weight: 600;
-    }
-
     .body {
-      overflow-y: auto;
+      overflow: hidden auto;
       overscroll-behavior: contain;
-      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-bottom: var(--foot-gap);
+
+      .filter-fields,
+      .foot {
+        padding-bottom: 0;
+      }
+
+      .foot {
+        margin-top: var(--card-pad);
+      }
     }
 
     .count {
@@ -80,7 +84,7 @@ import { injectIsPhone } from './viewport';
   `,
   template: `
     <ng-template #fields>
-      <div class="filter-fields"><ng-content /></div>
+      <div class="filter-fields field-rows"><ng-content /></div>
       @if (count()) {
         <div class="foot">
           <button type="button" class="btn" (click)="cleared.emit()">Quitar filtros</button>
@@ -104,8 +108,13 @@ import { injectIsPhone } from './viewport';
           <span class="count" aria-hidden="true">{{ count }}</span>
         }
       </button>
-      <app-bottom-sheet label="Filtros" [collapsible]="false" [(state)]="sheet">
-        <span sheetHeader class="title">Filtros</span>
+      <app-bottom-sheet
+        label="Filtros"
+        heading="Filtros"
+        bare
+        [collapsible]="false"
+        [(state)]="sheet"
+      >
         <div class="body"><ng-container *ngTemplateOutlet="fields" /></div>
       </app-bottom-sheet>
     } @else {

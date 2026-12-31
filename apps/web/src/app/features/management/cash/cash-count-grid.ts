@@ -40,14 +40,12 @@ import {
 
     .total {
       display: grid;
-      max-width: 260px;
       margin-bottom: var(--space-4);
 
       .input {
         min-height: var(--control-height-lg);
         font-size: var(--text-xl);
         font-weight: 600;
-        text-align: right;
       }
     }
 
@@ -101,6 +99,10 @@ import {
       .denoms {
         grid-template-columns: minmax(0, 1fr);
       }
+
+      .denom .input {
+        min-height: var(--touch-target);
+      }
     }
   `,
   template: `
@@ -114,19 +116,21 @@ import {
     </div>
 
     @if (total() !== null) {
-      <div class="total field">
-        <label [for]="idPrefix() + '-total'">Total contado</label>
-        <input
-          class="input num"
-          appNumeric="decimal"
-          inputmode="decimal"
-          autocomplete="off"
-          [id]="idPrefix() + '-total'"
-          [ngModel]="totalText()"
-          (ngModelChange)="setTotal($event)"
-          (focus)="select($event)"
-          (keydown.enter)="done($event)"
-        />
+      <div class="total field-rows">
+        <div class="field">
+          <label [for]="idPrefix() + '-total'">Total contado</label>
+          <input
+            class="input num"
+            appNumeric="decimal"
+            inputmode="decimal"
+            autocomplete="off"
+            [id]="idPrefix() + '-total'"
+            [ngModel]="totalText()"
+            (ngModelChange)="setTotal($event)"
+            (focus)="select($event)"
+            (keydown.enter)="done($event)"
+          />
+        </div>
       </div>
     } @else {
       <div class="denoms">

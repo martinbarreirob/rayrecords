@@ -466,3 +466,17 @@ export function clientProblem(name: string, phone: string): string {
   if (!name.trim()) return 'Escribe el nombre del cliente';
   return !phone.trim() || isPhone(phone.trim()) ? '' : 'El teléfono no es válido';
 }
+
+/** «3 citas» of a day or, when it is `shut`, «Cerrado · Festivo · 1 cita». */
+export function dayLine(
+  settings: AppointmentSettings,
+  day: string,
+  items: readonly Appointment[],
+  shut = openingHours(settings, day).length === 0,
+): string {
+  const count = countAppointments(items);
+  const appointments = count > 0 ? countLabel(count, 'cita', 'citas') : 'Sin citas';
+  if (!shut) return appointments;
+  const label = exceptionOn(settings, day)?.label;
+  return ['Cerrado', label, count > 0 && appointments].filter(Boolean).join(' · ');
+}

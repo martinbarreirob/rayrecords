@@ -148,7 +148,7 @@ import {
                 autocomplete="off"
                 autocapitalize="none"
                 maxlength="20"
-                placeholder="Opcional: sin espacios, p. ej. libro"
+                placeholder="Opcional"
                 [attr.aria-invalid]="aliasProblem() ? 'true' : null"
                 [value]="alias()"
                 (input)="alias.set(aliasInput.value)"

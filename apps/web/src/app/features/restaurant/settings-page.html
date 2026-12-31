@@ -70,6 +70,7 @@
                     <label [for]="'svc-start-' + i">Inicio</label>
                     <app-time-field
                       [inputId]="'svc-start-' + i"
+                      [required]="true"
                       [value]="s.start"
                       (valueChange)="setService(i, { start: $event })"
                     />
@@ -78,6 +79,7 @@
                     <label [for]="'svc-last-' + i">Última entrada</label>
                     <app-time-field
                       [inputId]="'svc-last-' + i"
+                      [required]="true"
                       [value]="s.lastSeating"
                       (valueChange)="setService(i, { lastSeating: $event })"
                     />
@@ -86,6 +88,7 @@
                     <label [for]="'svc-end-' + i">Fin</label>
                     <app-time-field
                       [inputId]="'svc-end-' + i"
+                      [required]="true"
                       [value]="s.end"
                       (valueChange)="setService(i, { end: $event })"
                     />

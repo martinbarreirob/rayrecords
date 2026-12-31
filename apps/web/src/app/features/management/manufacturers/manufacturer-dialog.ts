@@ -82,12 +82,6 @@ import {
     .hint {
       margin: var(--space-2) 0 0;
     }
-
-    @media (width <= 767px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-    }
   `,
   template: `
     <app-card-modal

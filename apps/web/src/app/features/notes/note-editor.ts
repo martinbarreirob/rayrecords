@@ -86,7 +86,7 @@ export interface NoteDraft {
     @include bp.below(tablet) {
       .content {
         height: auto;
-        padding: 0 var(--space-4);
+        padding: 0;
       }
 
       .title {
@@ -100,7 +100,8 @@ export interface NoteDraft {
   `,
   template: `
     <app-card-modal
-      [label]="card() ? 'Editar nota' : 'Nueva nota'"
+      [label]="name()"
+      [heading]="phone() ? name() : ''"
       [guarded]="false"
       (closing)="saved.emit(draft())"
       (closed)="closed.emit()"
@@ -218,6 +219,7 @@ export class NoteEditor {
   protected readonly phone = injectIsPhone();
   protected readonly modal = viewChild.required(CardModal);
   protected readonly icon = tileIcon;
+  protected readonly name = computed(() => (this.card() ? 'Editar nota' : 'Nueva nota'));
 
   private readonly parts = computed(() =>
     splitNoteText(this.card()?.text ?? this.start()?.text ?? ''),

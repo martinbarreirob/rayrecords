@@ -5,7 +5,8 @@
  *
  * - On its own, and always on a computer, the name is at the top of the box and the value under it.
  * - On a phone, the fields of a `.field-rows` are the rows of one block split by hairlines: the name
- *   on the left and the value next to it, or at the end of the row when it is picked from a list.
+ *   on the left and the value next to it, or at the end of the row when it is picked from a list. A
+ *   time or a date is a pill there (`core/ui/_field-pill.scss`).
  * - What comes after the control (a hint, an error) goes under the box.
  * - A control that is not a box (a switch of views, colours) keeps its name above it.
  *
@@ -22,6 +23,8 @@ $box: '#{$text}, #{$pick}, #{$area}';
 // The boxes themselves, some inside their component.
 $drawn: '.input, .select, .textarea, .p-select, .p-inputtext';
 $name: ':is(span, label):first-child';
+// It ends the block of rows: a hint or an error under its box.
+$noted: ':has(> :is(.hint, .help, .field-error))';
 
 .field {
   display: flex;
@@ -79,7 +82,7 @@ $name: ':is(span, label):first-child';
 
   // A hint or an error, under the box.
   > :not(#{$name}, #{$box}, .field-clear, :empty) {
-    margin: 6px var(--space-4) 0;
+    margin: var(--hint-gap, 6px) var(--space-4) 0;
   }
 
   :is(#{$drawn}) {
@@ -175,27 +178,30 @@ input[type='search']::-webkit-search-cancel-button {
 
 /* The rows of a form on a phone. */
 @include bp.below(tablet) {
-  :root .field-rows.field-rows.field-rows {
+  :root:root:root .field-rows {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: fit-content(62%) minmax(0, 1fr);
     gap: 0;
 
-    > * {
-      grid-column: 1;
+    // Over the columns that a form gives its fields on a computer.
+    &.field-rows.field-rows > * {
+      grid-column: 1 / -1;
     }
 
     // Anything else between the rows parts them into two blocks.
-    > :not(.field),
-    > .field:not(:has(> :is(#{$box}))) {
-      margin-block: var(--space-4);
+    > * {
+      margin-block: var(--space-4) 0;
     }
 
+    > .field:has(> :is(#{$box})):not(#{$noted}) + .field:has(> :is(#{$box})),
     > :first-child {
       margin-top: 0;
     }
 
-    > :last-child {
-      margin-bottom: 0;
+    // Under a field it is about it.
+    > .field + .hint {
+      margin-top: var(--hint-gap, 6px);
+      margin-inline: var(--space-4);
     }
 
     > .field:has(> :is(#{$box})) {
@@ -208,6 +214,7 @@ input[type='search']::-webkit-search-cancel-button {
         content: '';
         grid-area: 1 / 1 / 2 / -1;
         align-self: stretch;
+        border-radius: var(--radius-xl);
         background: var(--control);
         transition: background-color var(--motion-fast);
       }
@@ -236,7 +243,7 @@ input[type='search']::-webkit-search-cancel-button {
       }
 
       :is(#{$drawn}) {
-        min-height: 52px;
+        min-height: var(--form-row);
         border-radius: 0;
         background-color: transparent;
         font-size: var(--text-lg);
@@ -245,6 +252,23 @@ input[type='search']::-webkit-search-cancel-button {
 
       :is(.input, .p-inputtext) {
         padding: 0 var(--space-4) 0 var(--space-3);
+      }
+
+      // Room for the cross that empties it.
+      &:has(> .field-clear) > .input {
+        padding-right: var(--touch-target);
+      }
+
+      // A number is short: at the end of the row, in line with what is picked.
+      > .input:is([type='number'], [inputmode='numeric'], [inputmode='decimal']) {
+        text-align: right;
+      }
+    }
+
+    // What is written starts at the same point in every row, past the longest of their names.
+    @supports (grid-template-columns: subgrid) {
+      > .field:has(> :is(#{$text})) {
+        grid-template-columns: subgrid;
       }
     }
 
@@ -264,11 +288,7 @@ input[type='search']::-webkit-search-cancel-button {
 
       // Its calendar is at the end, over the box.
       .p-datepicker-input {
-        padding-right: 44px;
-      }
-
-      ::-webkit-date-and-time-value {
-        text-align: right;
+        padding-right: var(--touch-target);
       }
 
       .p-select .p-select-label {
@@ -280,6 +300,29 @@ input[type='search']::-webkit-search-cancel-button {
 
       .p-select:has(.p-select-clear-icon) .p-select-label {
         padding-right: 36px;
+      }
+
+      // Where the list is ours the value is a flex item: too long, it starts by its beginning.
+      > select.select {
+        justify-content: safe flex-end;
+        padding-right: 36px;
+        overflow: clip;
+      }
+
+      // iOS keeps the value of its list at the left whatever `text-align` says: there the box is as
+      // wide as the value and it is the box that goes to the end. Its name opens it too.
+      @supports (-webkit-touch-callout: none) {
+        &:has(> select) > #{$name} {
+          pointer-events: auto;
+        }
+
+        > select {
+          justify-self: end;
+          width: auto;
+          max-width: 64%;
+          padding-left: 0;
+          field-sizing: content;
+        }
       }
     }
 
@@ -316,8 +359,13 @@ input[type='search']::-webkit-search-cancel-button {
       }
     }
 
+    // The name of what is not a box, in line with those of the rows.
+    > .field:not(:has(> :is(#{$box}))) > #{$name} {
+      padding-inline: var(--space-4);
+    }
+
     // The hairline between two rows, from where the names start.
-    > .field:has(> :is(#{$box})) + .field:has(> :is(#{$box}))::after {
+    > .field:has(> :is(#{$box})):not(#{$noted}) + .field:has(> :is(#{$box}))::after {
       content: '';
       z-index: 1;
       grid-area: 1 / 1 / 2 / -1;
@@ -327,34 +375,21 @@ input[type='search']::-webkit-search-cancel-button {
       background: var(--line);
     }
 
-    // The first and the last row of a block round it.
-    > .field:has(> :is(#{$box})):not(.field:has(> :is(#{$box})) + .field)::before {
-      border-top-left-radius: var(--radius-xl);
-      border-top-right-radius: var(--radius-xl);
+    // Each row is round, and flat where another one follows; with a hint or an error under it the
+    // block ends there. Said this way round because Safari does not read a `:has()` inside a
+    // `:not()` with a sibling in it.
+    > .field:has(> :is(#{$box})):not(#{$noted}) + .field:has(> :is(#{$box}))::before {
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
     }
 
-    > .field:not(:has(+ .field > :is(#{$box})))::before {
-      border-bottom-left-radius: var(--radius-xl);
-      border-bottom-right-radius: var(--radius-xl);
+    > .field:not(#{$noted}):has(+ .field > :is(#{$box}))::before {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
     }
 
-    // With a hint or an error under it the block ends there and the next row starts another.
-    > .field:has(> :is(.hint, .help, .field-error)) {
-      margin-bottom: var(--space-4);
-
-      &::before {
-        border-bottom-left-radius: var(--radius-xl);
-        border-bottom-right-radius: var(--radius-xl);
-      }
-
-      + .field::before {
-        border-top-left-radius: var(--radius-xl);
-        border-top-right-radius: var(--radius-xl);
-      }
-
-      + .field.field::after {
-        display: none;
-      }
+    > .field:has(> :is(app-time-field, app-date-field)) > #{$name} {
+      pointer-events: auto;
     }
   }
 }

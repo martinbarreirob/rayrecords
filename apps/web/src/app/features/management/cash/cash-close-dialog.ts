@@ -161,7 +161,7 @@ export interface CashCloseChoice {
               </button>
             </app-cash-balance>
 
-            <div class="keep">
+            <div class="keep field-rows">
               <div class="field">
                 <label for="cash-kept">Se deja en caja</label>
                 <input
@@ -203,27 +203,29 @@ export interface CashCloseChoice {
               </p>
             }
 
-            <label class="field">
-              <span>
-                @if (figures().noteNeeded) {
-                  Motivo del descuadre (obligatorio por encima de {{ money(threshold) }})
-                } @else {
-                  Nota
-                }
-              </span>
-              <textarea
-                class="textarea"
-                rows="2"
-                maxlength="500"
-                [placeholder]="
-                  figures().noteNeeded
-                    ? 'Un cambio mal dado, un cobro repetido…'
-                    : 'Un descuadre explicado, una incidencia…'
-                "
-                [ngModel]="note()"
-                (ngModelChange)="note.set($event)"
-              ></textarea>
-            </label>
+            <div class="field-rows">
+              <label class="field">
+                <span>
+                  @if (figures().noteNeeded) {
+                    Motivo del descuadre (obligatorio por encima de {{ money(threshold) }})
+                  } @else {
+                    Nota
+                  }
+                </span>
+                <textarea
+                  class="textarea"
+                  rows="2"
+                  maxlength="500"
+                  [placeholder]="
+                    figures().noteNeeded
+                      ? 'Un cambio mal dado, un cobro repetido…'
+                      : 'Un descuadre explicado, una incidencia…'
+                  "
+                  [ngModel]="note()"
+                  (ngModelChange)="note.set($event)"
+                ></textarea>
+              </label>
+            </div>
           }
 
           @if (error(); as message) {

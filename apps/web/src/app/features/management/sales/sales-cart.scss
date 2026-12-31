@@ -126,6 +126,10 @@
 /* The secondary actions at the bottom of the cart, as links (the global .link). */
 .link {
   min-height: 32px;
+
+  @media (width <= 767px) {
+    min-height: var(--touch-target);
+  }
 }
 
 /* The lines: name over its unit price, the quantity, what they add up to and the bin, on one row. */

@@ -22,7 +22,7 @@
 
   position: fixed;
   left: 50%;
-  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  bottom: max(var(--space-5), var(--foot-gap));
   z-index: var(--z-nav);
   display: flex;
   align-items: center;
@@ -47,7 +47,7 @@
   .bulk {
     left: var(--space-4);
     right: var(--space-4);
-    bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    bottom: var(--foot-gap);
     flex-wrap: wrap;
     max-width: none;
     padding: var(--space-4);

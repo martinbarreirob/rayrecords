@@ -77,6 +77,7 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
 
     form {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--space-4);
     }
 
@@ -215,8 +216,18 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
     }
 
     @include bp.below(tablet) {
-      .client {
-        grid-template-columns: 1fr;
+      .label {
+        padding-inline: var(--space-4);
+      }
+
+      /* In line with the names of the fields. */
+      .clients {
+        margin-inline: 0;
+
+        button {
+          min-height: var(--touch-target);
+          padding-inline: var(--space-4);
+        }
       }
 
       .foot {
@@ -271,7 +282,7 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
           />
         </div>
         @if (fit()) {
-          <p class="muted fit" [class.wide]="!pinned()" role="status">{{ fit() }}</p>
+          <p class="hint fit" [class.wide]="!pinned()" role="status">{{ fit() }}</p>
         }
       </div>
 
@@ -319,7 +330,7 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
         </div>
       }
 
-      <div class="pair client field-rows">
+      <div class="pair field-rows">
         <label class="field">
           <span>Nombre</span>
           <input
@@ -328,7 +339,7 @@ export type SpotStay = Pick<Spot, 'time' | 'staffId'> & { minutes: number };
             maxlength="80"
             autocomplete="off"
             [attr.data-autofocus]="pinned() ? '' : null"
-            [attr.placeholder]="knowsClients ? 'Escribe o elige un cliente' : null"
+            [attr.placeholder]="knowsClients ? 'Escribe o elige' : null"
             [value]="name()"
             (focus)="readClients()"
             (input)="name.set($any($event.target).value); known.set(false)"

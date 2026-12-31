@@ -13,7 +13,7 @@
   left: 0;
   // Over the bars and notices that the screens float at the level of --z-nav.
   z-index: calc(var(--z-nav) + 2);
-  padding: var(--bar-gap);
+  padding: var(--bar-gap) var(--bar-gap) max(var(--bar-gap), var(--safe-bottom));
 }
 
 // Everything that changes between rest and open follows one number, `--rest` (1 and 0), and three
@@ -254,8 +254,8 @@
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
-  padding: env(safe-area-inset-top, 0px) var(--page-gutter) 0;
+  height: calc(var(--topbar-height) + var(--shell-top));
+  padding: var(--shell-top) var(--page-gutter) 0;
 
   .title {
     flex: 1;
@@ -287,8 +287,7 @@
   // The logo is where the button that opened it was.
   .bar {
     width: 100%;
-    padding: env(safe-area-inset-top, 0px) var(--page-gutter)
-      max(var(--space-3), env(safe-area-inset-bottom, 0px));
+    padding: var(--safe-top) var(--page-gutter) var(--foot-gap);
     border-radius: 0;
     transition: none;
   }

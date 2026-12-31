@@ -93,17 +93,17 @@ type View = 'quick' | 'read' | 'move' | 'write';
       grid-column: 1 / -1;
     }
 
+    .email {
+      grid-column: span 2;
+    }
+
     .segmented {
       justify-self: start;
     }
 
     @include bp.below(tablet) {
-      .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .when-date {
-        grid-column: 1 / -1;
+      .segmented {
+        justify-self: stretch;
       }
     }
   `,
@@ -120,7 +120,7 @@ type View = 'quick' | 'read' | 'move' | 'write';
       [error]="shownError()"
       [saveLabel]="saveLabel()"
       saveForm="appointment-form"
-      [saveDisabled]="saving() || (!!item() && !dirty())"
+      [saveDisabled]="saving() || (item() ? !dirty() : !isBlock() && !fields().name.trim())"
       (closed)="closed.emit()"
     >
       @if (quick(); as form) {
@@ -147,7 +147,7 @@ type View = 'quick' | 'read' | 'move' | 'write';
           (submit)="submit($event)"
         >
           @if (!item()) {
-            <div class="segmented wide" role="group" aria-label="Qué se añade">
+            <div class="segmented fill-phone wide" role="group" aria-label="Qué se añade">
               <button
                 type="button"
                 [attr.aria-pressed]="!isBlock()"
@@ -205,7 +205,7 @@ type View = 'quick' | 'read' | 'move' | 'write';
               </select>
             </label>
           }
-          <div class="field when-date">
+          <div class="field">
             <label for="appointment-date">Día</label>
             <app-date-field
               inputId="appointment-date"
@@ -218,6 +218,7 @@ type View = 'quick' | 'read' | 'move' | 'write';
             <label for="appointment-time">Hora</label>
             <app-time-field
               inputId="appointment-time"
+              [required]="true"
               [value]="fields().time"
               (valueChange)="patch({ time: $event })"
             />
@@ -229,6 +230,7 @@ type View = 'quick' | 'read' | 'move' | 'write';
                 id="appointment-minutes"
                 class="input"
                 type="number"
+                inputmode="numeric"
                 min="5"
                 step="5"
                 [max]="maxMinutes()"
@@ -262,7 +264,7 @@ type View = 'quick' | 'read' | 'move' | 'write';
                   (input)="patch({ phone: $any($event.target).value })"
                 />
               </label>
-              <label class="field" style="grid-column: span 2">
+              <label class="field email">
                 <span>Email</span>
                 <input
                   placeholder="Opcional"

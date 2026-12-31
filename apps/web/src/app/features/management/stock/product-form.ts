@@ -26,9 +26,9 @@ import { eurosToCents, formatCents, formatUnits } from '../../../core/format';
 import { readStored, writeStored } from '../../../core/storage';
 import { Icon } from '../../../core/ui/icon';
 import { InfoTip } from '../../../core/ui/info-tip';
-import { prefersNativePickers } from '../../../core/ui/native-pickers';
 import { NumericInput } from '../../../core/ui/numeric-input';
 import { NoticeService } from '../../../core/ui/notice.service';
+import { prefersNativePickers } from '../../../core/ui/native-pickers';
 import {
   CategoriesDialog,
   type CategoryOps,
@@ -183,15 +183,10 @@ function lastPick(key: string, known: readonly string[]): string | null {
     }
 
     @media (width <= 767px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-
-      .grid > *,
-      .grid > .two,
-      .grid > .half,
-      .grid > .wide {
-        grid-column: auto;
+      .calculated,
+      .calculated:hover {
+        justify-content: flex-end;
+        background: none;
       }
 
       .modes {
@@ -292,6 +287,7 @@ function lastPick(key: string, known: readonly string[]): string | null {
           placeholder="Sin proveedor"
           [showClear]="true"
           [filter]="manufacturerOptions().length > 8"
+          [autofocusFilter]="focusSearch"
           filterBy="name"
           filterPlaceholder="Buscar proveedor"
           emptyMessage="Todavía no hay proveedores"
@@ -589,6 +585,8 @@ function lastPick(key: string, known: readonly string[]): string | null {
   `,
 })
 export class ProductForm {
+  protected readonly focusSearch = !prefersNativePickers();
+
   private readonly api = inject(ApiClient);
   private readonly notices = inject(NoticeService);
 

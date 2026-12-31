@@ -5,7 +5,7 @@
 // The editor fills the window under the header: the canvas takes the whole width and the tools,
 // the popover and the sheets float on it; only a sheet's body scrolls.
 .shell {
-  @include fit-viewport.screen(520px, var(--space-4), true);
+  @include fit-viewport.screen(520px, $in-page: true);
 }
 
 .picker {

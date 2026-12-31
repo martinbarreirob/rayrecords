@@ -93,6 +93,14 @@
 }
 
 /// A hairline from side to side between the items of a list, inset by `$from` and `$to`.
+/// A block of rows in a form on a phone, as those of `.field-rows`; with `$pad` it is not up to
+/// its rows to leave the edges.
+@mixin form-block($pad: 0px) {
+  padding: 0 $pad;
+  border-radius: var(--radius-xl);
+  background: var(--control);
+}
+
 @mixin rule-between($from: 0px, $to: 0px) {
   > * {
     position: relative;

@@ -15,7 +15,8 @@
     max-width: 560px;
     min-height: 100dvh;
     margin: 0 auto;
-    padding: var(--space-6) var(--space-4) var(--space-5);
+    padding: max(var(--space-6), var(--head-gap)) var(--space-4)
+      max(var(--space-5), var(--foot-gap));
   }
 
   h1 {

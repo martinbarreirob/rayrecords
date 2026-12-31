@@ -372,10 +372,6 @@
     margin-bottom: var(--space-2);
   }
 
-  .pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .cell {
     min-height: var(--touch-target);
   }

@@ -17,14 +17,15 @@ import { Icon } from './icon';
       display: block;
     }
 
-    /* Always one row: eleven equal columns that shrink with the dialog instead of wrapping. */
+    /* One row of eleven equal columns that shrink with the dialog; on a phone two, for the finger. */
     .pairs {
       display: grid;
       grid-template-columns: repeat(11, minmax(0, 1fr));
       gap: var(--space-2);
 
       @include bp.below(tablet) {
-        gap: var(--space-1);
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        justify-items: center;
       }
     }
 
@@ -33,6 +34,7 @@ import { Icon } from './icon';
       align-items: center;
       justify-content: center;
       aspect-ratio: 1;
+      width: 100%;
       max-width: var(--pair-size, 34px);
       padding: 0;
       border: 0;
@@ -40,6 +42,10 @@ import { Icon } from './icon';
       font-size: var(--pair-text, var(--text-sm));
       font-weight: 700;
       cursor: pointer;
+
+      @include bp.below(tablet) {
+        max-width: 40px;
+      }
 
       &[aria-pressed='true'] {
         outline: 2px solid var(--accent-text);
