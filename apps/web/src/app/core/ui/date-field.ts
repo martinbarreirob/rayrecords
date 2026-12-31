@@ -14,14 +14,15 @@ import { FormsModule, NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angu
 import { PrimeNG } from 'primeng/config';
 import { DatePicker, DatePickerModule } from 'primeng/datepicker';
 import { useSpanishTexts } from '../../features/expenses/primeng-es';
-import { parseIsoDate, toIsoDate } from './date-time-logic';
+import { displayDate, parseIsoDate, toIsoDate } from './date-time-logic';
 import { prefersNativePickers } from './native-pickers';
 
 /**
  * Date field. The value is a `YYYY-MM-DD` string (empty = `''`), the same one an
  * `<input type="date">` gives, so it replaces that input without touching the rest of the code.
  *
- * - Touch or no cursor: the native `<input type="date">`.
+ * - Touch or no cursor: the calendar of the system. Its `<input type="date">` is there to be pressed
+ *   but not seen, over a text of ours: the one of iOS takes a width of its own, wider than its form.
  * - Desktop: `p-datepicker` (dropdown calendar in Spanish, week starting Monday, `dd/mm/aaaa`,
  *   "Hoy" button, panel appended to `body` so no dialog clips it). It opens on click on the
  *   field or with the down arrow; Esc closes it without also closing the enclosing dialog or form.
@@ -34,18 +35,21 @@ import { prefersNativePickers } from './native-pickers';
   imports: [FormsModule, DatePickerModule],
   template: `
     @if (native) {
-      <input
-        class="input"
-        type="date"
-        [attr.id]="inputId() ?? null"
-        [attr.min]="min() || null"
-        [attr.max]="max() || null"
-        [required]="required()"
-        [disabled]="disabled()"
-        [value]="value()"
-        (input)="commit($any($event.target).value)"
-        (blur)="touched()"
-      />
+      <div class="select rr-date-native">
+        <span aria-hidden="true" [class.none]="!value()">{{ shownDate() }}</span>
+        <input
+          type="date"
+          [attr.id]="inputId() ?? null"
+          [attr.min]="min() || null"
+          [attr.max]="max() || null"
+          [required]="required()"
+          [disabled]="disabled()"
+          [value]="value()"
+          (click)="openNative($any($event.target))"
+          (input)="commit($any($event.target).value)"
+          (blur)="touched()"
+        />
+      </div>
     } @else {
       <div class="rr-date-box" (keydown)="onKeydown($event)" (click)="onClick($event)">
         <p-datepicker
@@ -98,6 +102,7 @@ export class DateField implements ControlValueAccessor {
   private readonly picker = viewChild(DatePicker);
 
   protected readonly date = computed(() => parseIsoDate(this.value()));
+  protected readonly shownDate = computed(() => displayDate(this.value()) || this.placeholder());
   protected readonly minDate = computed(() => parseIsoDate(this.min()));
   protected readonly maxDate = computed(() => parseIsoDate(this.max()));
 
@@ -133,6 +138,15 @@ export class DateField implements ControlValueAccessor {
 
   protected pick(date: Date | Date[] | null | undefined): void {
     this.commit(date instanceof Date ? toIsoDate(date) : '');
+  }
+
+  /** Where a press on the input does not open it by itself. */
+  protected openNative(input: HTMLInputElement): void {
+    try {
+      input.showPicker?.();
+    } catch {
+      // The browser opens it, or not, its own way.
+    }
   }
 
   protected touched(): void {

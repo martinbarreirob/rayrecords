@@ -1,0 +1,37 @@
+// A time or a date in a row of a form on a phone: a grey pill at the end of it, as in iOS. It is
+// here, and not with the rest of the rows (`styles/_fields.scss`), so that only the screens with one
+// load it; `$field` is the component, with no encapsulation.
+@use './breakpoints' as bp;
+
+@mixin pill($field) {
+  @include bp.below(tablet) {
+    :root:root:root .field-rows > .field > #{$field} {
+      grid-area: 1 / 2;
+      justify-self: end;
+      align-self: center;
+      width: auto;
+      margin-right: calc(var(--space-4) - 3px);
+
+      // 38 px in sight; the rest, up to what a finger needs, is its clear border.
+      .select.select.select {
+        width: auto;
+        min-height: var(--touch-target);
+        padding: 0 14px;
+        border: 3px solid transparent;
+        border-radius: var(--radius-pill);
+        background: var(--surface-3) padding-box;
+        text-align: center;
+      }
+
+      input.select.select.select {
+        width: calc(5rem + 6px);
+        padding-inline: 0;
+      }
+
+      :is([aria-expanded='true'], :focus-within).select.select.select {
+        background: var(--accent-soft) padding-box;
+        color: var(--accent-text);
+      }
+    }
+  }
+}

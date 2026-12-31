@@ -112,6 +112,170 @@ describe('app-time-field (desktop)', () => {
   });
 });
 
+describe('the wheel of app-time-field', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+  const rerender = async (): Promise<void> => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const input = () => fixture.nativeElement.querySelector('#t') as HTMLInputElement;
+  const wheel = () => fixture.nativeElement.querySelector('app-time-wheel') as HTMLElement | null;
+  const button = (name: string) =>
+    [...fixture.nativeElement.querySelectorAll('.rr-time-wheel button')].find(
+      (b) => b.textContent.trim() === name,
+    ) as HTMLButtonElement | undefined;
+  const list = (name: string) => wheel()!.querySelector(`[aria-label="${name}"]`)!;
+  const chosen = () =>
+    [...wheel()!.querySelectorAll('[aria-selected="true"]')].map((o) => o.textContent.trim());
+  const pick = async (name: string, text: string) => {
+    const option = [...list(name).querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (o) => o.textContent.trim() === text,
+    );
+    option!.click();
+    await rerender();
+  };
+  const open = async (time = '') => {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    host.time.set(time);
+    fixture.detectChanges();
+    await rerender();
+    input().click();
+    await rerender();
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('opens at the time of the field, and a press on a row chooses it', async () => {
+    await open('10:30');
+    expect(chosen()).toEqual(['10', '30']);
+    await pick('Hora', '16');
+    await pick('Minutos', '45');
+    expect(host.time()).toBe('16:45');
+    expect(input().value).toBe('16:45');
+    button('Listo')!.click();
+    await rerender();
+    expect(wheel()).toBeNull();
+  });
+
+  it('is turned with the arrows and goes round', async () => {
+    await open('23:55');
+    const down = () =>
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    list('Hora').dispatchEvent(down());
+    await rerender();
+    expect(host.time()).toBe('00:55');
+    list('Minutos').dispatchEvent(down());
+    await rerender();
+    expect(host.time()).toBe('00:00');
+  });
+
+  it('keeps a time that is off its steps', async () => {
+    await open('10:07');
+    expect(chosen()).toEqual(['10', '07']);
+    await pick('Hora', '11');
+    expect(host.time()).toBe('11:07');
+  });
+
+  it('says nothing of an empty field until it is accepted, and empties it again', async () => {
+    await open();
+    expect(host.time()).toBe('');
+    expect(button('Borrar')).toBeUndefined();
+    button('Listo')!.click();
+    await rerender();
+    expect(host.time()).toBe('09:00');
+    input().click();
+    await rerender();
+    button('Borrar')!.click();
+    await rerender();
+    expect(host.time()).toBe('');
+    expect(wheel()).toBeNull();
+  });
+
+  it('Enter on «Borrar» is not taken by the wheel', async () => {
+    await open('10:30');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    button('Borrar')!.dispatchEvent(enter);
+    await rerender();
+    expect(enter.defaultPrevented).toBe(false);
+    expect(wheel()).not.toBeNull();
+    list('Hora').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await rerender();
+    expect(wheel()).toBeNull();
+    expect(host.time()).toBe('10:30');
+  });
+
+  it('«Listo» takes what is being typed, however short', async () => {
+    await open('16:00');
+    input().value = '17';
+    input().dispatchEvent(new Event('input'));
+    await rerender();
+    button('Listo')!.click();
+    await rerender();
+    expect(host.time()).toBe('17:00');
+  });
+
+  it('closed while it still turns, it keeps the rows it is on', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+    const flick = (name: string, rows: number) => {
+      list(name).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      list(name).scrollTop += rows * 40;
+    };
+    await open('16:00');
+    list('Hora').scrollTop = 40 * (24 + 16);
+    list('Minutos').scrollTop = 0;
+    flick('Hora', 2);
+    button('Listo')!.click();
+    await rerender();
+    expect(host.time()).toBe('18:00');
+
+    input().click();
+    await rerender();
+    list('Hora').scrollTop = 40 * (24 + 18);
+    list('Minutos').scrollTop = 0;
+    flick('Minutos', 3);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await rerender();
+    expect(wheel()).toBeNull();
+    expect(host.time()).toBe('18:15');
+    height.mockRestore();
+  });
+
+  it('Escape closes it and goes no further; a press outside closes it too', async () => {
+    await open('10:30');
+    const heard = vi.fn();
+    document.addEventListener('keydown', heard);
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.removeEventListener('keydown', heard);
+    await rerender();
+    expect(wheel()).toBeNull();
+    expect(heard).not.toHaveBeenCalled();
+    input().click();
+    await rerender();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await rerender();
+    expect(wheel()).toBeNull();
+  });
+
+  it('with a finger the field is not written in, and the date is that of the system', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('coarse'),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await open('10:30');
+    expect(input().readOnly).toBe(true);
+    expect(wheel()).not.toBeNull();
+    const date = fixture.nativeElement.querySelector('.rr-date-native') as HTMLElement;
+    expect(date.textContent.trim()).toBe('04/11/2026');
+    type(date.querySelector('input')!, '2026-12-05');
+    await rerender();
+    expect(host.date()).toBe('2026-12-05');
+    expect(date.textContent.trim()).toBe('05/12/2026');
+  });
+});
+
 describe('app-date-field (desktop)', () => {
   it('shows the date as dd/mm/aaaa', async () => {
     const fixture = TestBed.createComponent(Host);

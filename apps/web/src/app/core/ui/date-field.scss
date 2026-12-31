@@ -1,7 +1,10 @@
+@use './field-pill' as *;
 @use './surface';
 
 // Styles for `app-date-field` (no encapsulation: the PrimeNG panel is appended to `body`). Everything hangs from
 // `.rr-date-field` (the field) or `.rr-date-panel` (the dropdown calendar), and only uses tokens.
+
+@include pill('app-date-field:has(.rr-date-native)');
 
 .rr-date-field {
   display: block;
@@ -24,17 +27,57 @@
   // On touch: 44 px touch target and 16 px type (iOS zooms the page with less).
   @media (width <= 767px), (pointer: coarse) {
     .p-datepicker-input,
-    input[type='date'] {
+    .rr-date-native {
       min-height: var(--touch-target);
       font-size: max(16px, var(--text-base));
     }
   }
 
-  // The native (touch) field matches the height of the other controls.
-  input[type='date'] {
-    min-height: var(--control-height);
-    font-family: inherit;
+  // The text of ours, as any other field, with the one of the system over it, out of sight. It is
+  // out of the layout too: whatever size it takes, it moves nothing.
+  .rr-date-native {
+    position: relative;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
     font-size: var(--text-base);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    &:focus-within {
+      outline: 2px solid var(--accent-text);
+    }
+
+    &:has(:disabled) {
+      opacity: 0.5;
+    }
+
+    > span {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+
+      &.none {
+        color: var(--muted);
+      }
+    }
+
+    > input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+      font-size: 16px;
+      appearance: none;
+      cursor: pointer;
+    }
   }
 }
 
